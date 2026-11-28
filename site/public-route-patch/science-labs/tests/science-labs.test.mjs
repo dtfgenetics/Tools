@@ -80,3 +80,14 @@ test('quantitative lab dispatch rejects uncontrolled module method names',()=>{
   assert.match(quantitative,/default\s*:\s*return\s*;/);
   assert.match(quantitative,/render\(slot\)/);
 });
+
+
+test('quantitative results announce complete values and explicit PPFD units',()=>{
+  for(const target of ['out','result']) {
+    for(const [attribute,value] of [['role','status'],['aria-live','polite'],['aria-atomic','true']]) {
+      assert.ok(quantitative.includes(target+".setAttribute('"+attribute+"','"+value+"')"));
+    }
+  }
+  assert.ok(quantitative.includes("fmt(Math.min(...a),0)+' µmol m⁻² s⁻¹"));
+  assert.ok(quantitative.includes("fmt(Math.max(...a),0)+' µmol m⁻² s⁻¹"));
+});
