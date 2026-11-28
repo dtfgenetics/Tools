@@ -91,3 +91,16 @@ test('quantitative results announce complete values and explicit PPFD units',()=
   assert.ok(quantitative.includes("fmt(Math.min(...a),0)+' µmol m⁻² s⁻¹"));
   assert.ok(quantitative.includes("fmt(Math.max(...a),0)+' µmol m⁻² s⁻¹"));
 });
+
+
+test('VPD chart covers signed extremes without clipping',()=>{
+  assert.match(html,/const lower=Math.min\(0,Math.floor\(atHumidity\(100\)\)\),upper=Math.max\(1,Math.ceil\(atHumidity\(20\)\)\)/);
+  assert.match(html,/my=yFor\(v\)/);
+  assert.doesNotMatch(html,/Math.max\(-.5,Math.min\(4,/);
+  for(let air=10;air<=40;air+=.5)for(let offset=-6;offset<=6;offset+=.5){
+    const at=rh=>es(air+offset)-es(air)*rh/100;
+    const lower=Math.min(0,Math.floor(at(100))),upper=Math.max(1,Math.ceil(at(20)));
+    const y=v=>224-(v-lower)/(upper-lower)*189;
+    for(const rh of [20,60,100])assert.ok(y(at(rh))>=35-1e-9&&y(at(rh))<=224+1e-9);
+  }
+});
