@@ -31,3 +31,14 @@ class GLBTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 write_glb(p,[(0,0,0)],[(0,1,2)])
             self.assertFalse(p.exists())
+
+    def test_normal_direction(self):
+        with TemporaryDirectory() as d:
+            p=Path(d)/"triangle.glb"
+            write_glb(p,[(0,0,0),(1,0,0),(0,1,0)],[(0,1,2)])
+            data=p.read_bytes()
+            size=struct.unpack_from("<I",data,12)[0]
+            doc=json.loads(data[20:20+size])
+            a=doc["accessors"][doc["meshes"][0]["primitives"][0]["attributes"]["NORMAL"]]
+            view=doc["bufferViews"][a["bufferView"]]
+            self.assertEqual(struct.unpack_from("<9f",data,28+size+view["byteOffset"]),(0.,0.,1.)*3)
