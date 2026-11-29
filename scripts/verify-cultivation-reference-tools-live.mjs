@@ -114,7 +114,7 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
   }
   // Tools pages may remain educationally visible, but purchasing navigation
   // must not return while seed sales are on hold. Check canonical and editorial routes.
-  if (hasShopNavigation(body)) {
+  if (hasShopNavigation(body, url)) {
     errors.push(`${route.path}: published Shop navigation violates the seed-sales hold`);
   }
   for (const marker of route.markers) {
