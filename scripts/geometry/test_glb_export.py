@@ -17,6 +17,8 @@ class GLBTests(unittest.TestCase):
             size,kind=struct.unpack_from("<I4s",data,12)
             self.assertEqual(kind,b"JSON")
             doc=json.loads(data[20:20+size])
+            self.assertEqual(doc["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"],2)
+            self.assertEqual(doc["accessors"][2]["count"],len(mesh[0]))
             self.assertEqual(doc["accessors"][0]["count"],len(mesh[0]))
             self.assertEqual(doc["accessors"][1]["count"],3*len(mesh[1]))
             self.assertEqual(struct.unpack_from("<I4s",data,20+size)[1],b"BIN\0")
