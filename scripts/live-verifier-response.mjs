@@ -52,7 +52,7 @@ export function canonicalRouteInventoryErrors(manifestRoutes, verifiedPaths) {
 
 
 /** Fail a live educational-tool release when public HTML exposes a commerce destination. */
-export function hasShopNavigation(html) {
+export function hasShopNavigation(html, pageUrl = 'https://dtfseeds.com/tools/') {
   // Preserve the exported name for existing callers. The sales hold covers all
   // first-party purchasing entry points, including query strings and fragments.
   // Accept quoted and unquoted href values; ignore data-href and other attributes.
@@ -148,7 +148,7 @@ export function hasShopNavigation(html) {
     // checkout just like root-relative links. External domains are not ours.
     // URL parsing also normalizes dot segments before route classification.
     let destination;
-    try { destination = new URL(decodedHref, 'https://dtfseeds.com/tools/'); }
+    try { destination = new URL(decodedHref, pageUrl); }
     catch { continue; }
     // HTTP links to our own hostname still lead to the same purchasing endpoints
     // after redirects; never exempt them merely because the scheme differs.
