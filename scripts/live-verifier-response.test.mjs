@@ -281,3 +281,13 @@ test('commerce links resolve against the actual nested educational route', () =>
   assert.equal(hasShopNavigation('<form action="../../cart/"></form>', page), true);
   assert.equal(hasShopNavigation('<a href="../mineral-nutrition/">Lesson</a>', page), false);
 });
+
+test('commerce guard follows browser first-attribute semantics', () => {
+  assert.equal(hasShopNavigation('<a href="/checkout/" href="/tools/">Link</a>'), true);
+  assert.equal(hasShopNavigation('<a href="/tools/" HREF="/checkout/">Link</a>'), false);
+  assert.equal(hasShopNavigation('<form action="/cart/" action="/tools/"></form>'), true);
+  assert.equal(hasShopNavigation('<button class="ajax_add_to_cart" class="lesson">Add</button>'), true);
+  assert.equal(hasShopNavigation('<button name="lesson" NAME="add-to-cart">Read</button>'), false);
+  assert.equal(hasShopNavigation('<a href href="/checkout/">Link</a>'), false);
+  assert.equal(hasShopNavigation('<meta http-equiv="refresh" http-equiv="description" content="0;url=/checkout/">'), true);
+});
