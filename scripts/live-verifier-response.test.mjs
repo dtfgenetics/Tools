@@ -268,8 +268,16 @@ test('live verifier checks sales hold on editorial routes and rejects asset redi
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('./verify-cultivation-reference-tools-live.mjs', import.meta.url), 'utf8');
   assert.ok(source.includes('for (const route of [...routes, ...atlasLessonRoutes])'));
-  assert.ok(source.includes('if (hasShopNavigation(body)) {'));
+  assert.ok(source.includes('if (hasShopNavigation(body, url)) {'));
   assert.ok(!source.includes('manifest.publicRoutes.includes(route.path) && hasShopNavigation'));
   const assetLoop = source.slice(source.indexOf('for (const asset of assets)'));
   assert.ok(assetLoop.includes("response.headers.get('location')"));
+});
+
+test('commerce links resolve against the actual nested educational route', () => {
+  const page = 'https://dtfseeds.com/atlas/anatomy-explorer/';
+  assert.equal(hasShopNavigation('<a href="../../checkout/">Checkout</a>', page), true);
+  assert.equal(hasShopNavigation('<a href="../checkout/">Educational topic</a>', page), false);
+  assert.equal(hasShopNavigation('<form action="../../cart/"></form>', page), true);
+  assert.equal(hasShopNavigation('<a href="../mineral-nutrition/">Lesson</a>', page), false);
 });
