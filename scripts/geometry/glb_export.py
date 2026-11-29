@@ -23,6 +23,15 @@ def write_glb(path, vertices, faces, tints=None, uvs=None):
                        "min":[min(v[k] for v in coords) for k in range(3)],
                        "max":[max(v[k] for v in coords) for k in range(3)]},
                       {"bufferView":1,"componentType":5125,"count":3*len(faces),"type":"SCALAR"}]}
+    if tints is not None:
+        if len(tints)!=len(vertices) or any(len(c)!=3 or any(not math.isfinite(x) or not 0<=x<=1 for x in c) for c in tints):
+            raise ValueError("Invalid RGB vertex colors")
+        colors=struct.pack("<"+"f"*3*len(tints),*(x for c in tints for x in c))
+        doc["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(colors),"target":34962})
+        doc["accessors"].append({"bufferView":2,"componentType":5126,"count":len(vertices),"type":"VEC3"})
+        doc["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"]=2
+        binary+=colors
+    doc["buffers"][0]["byteLength"]=len(binary)
     meta=json.dumps(doc,separators=(",",":")).encode()
     meta+=b" "*(-len(meta)%4)
     binary+=b"\0"*(-len(binary)%4)
