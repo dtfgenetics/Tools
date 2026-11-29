@@ -9,6 +9,10 @@ Ownership: Tools implementation lane owns existing tool code PRs; Thc release ga
 
 ## Application integration queue — 2026-11-29
 
+- Tools #337 subsequently merged at `c217abe895014be9a49428345d91f85718cadc40`; supersedes open status below. Postmerge and production acceptance remain unverified.
+
+- Tools #325 subsequently merged at `9607a3b1279ab9e048dc584a13b05530a08f6ef6`; supersedes open status below. Postmerge and production acceptance remain unverified.
+
 - [Tools #337](https://github.com/dtfgenetics/Tools/pull/337) head `ac5ecc9275822a77873b4d7596b6f060e91b9fac`, state open, mergeable=true; returned workflows: Full Tools deterministic suite=success; Canonical tool ownership guard=success; CodeQL Security=success. Geometry exporter: Tools engineering owns integration and GLB viewer acceptance. Production acceptance unverified.
 - [Tools #325](https://github.com/dtfgenetics/Tools/pull/325) head `af8777521fd6d25149a46d8be845e0c8e0cc4c29`, state open, mergeable=true; returned workflows: Live verifier regression=success; Full Tools deterministic suite=success; Canonical tool ownership guard=success; CodeQL Security=success. Production verifier: Release Gate owns branch reconciliation; Production Health owns live sales denial verification. Production acceptance unverified.
 - [Tools #339](https://github.com/dtfgenetics/Tools/pull/339) head `9415b0e18c1a5b02c3a6e33bb16dec37c5c45684`, state open, mergeable=false; returned workflows: Full Tools deterministic suite=success; Canonical tool ownership guard=success; CodeQL Security=success. Search source: Tools engineering owns compilation and Encyclopedia integration. Production acceptance unverified.
