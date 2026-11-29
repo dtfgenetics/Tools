@@ -31,6 +31,16 @@ def write_glb(path, vertices, faces, tints=None, uvs=None):
         doc["accessors"].append({"bufferView":2,"componentType":5126,"count":len(vertices),"type":"VEC3"})
         doc["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"]=2
         binary+=colors
+    if uvs is not None:
+        if len(uvs)!=len(vertices) or any(len(uv)!=2 or not all(math.isfinite(x) for x in uv) for uv in uvs):
+            raise ValueError("Invalid texture coordinates")
+        texture=struct.pack("<"+"f"*2*len(uvs),*(x for uv in uvs for x in uv))
+        view=len(doc["bufferViews"])
+        accessor=len(doc["accessors"])
+        doc["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(texture),"target":34962})
+        doc["accessors"].append({"bufferView":view,"componentType":5126,"count":len(vertices),"type":"VEC2"})
+        doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]=accessor
+        binary+=texture
     doc["buffers"][0]["byteLength"]=len(binary)
     meta=json.dumps(doc,separators=(",",":")).encode()
     meta+=b" "*(-len(meta)%4)
