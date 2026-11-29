@@ -41,6 +41,25 @@ def write_glb(path, vertices, faces, tints=None, uvs=None):
         doc["accessors"].append({"bufferView":view,"componentType":5126,"count":len(vertices),"type":"VEC2"})
         doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]=accessor
         binary+=texture
+    normals=[[0.0,0.0,0.0] for _ in vertices]
+    for a,b,c in faces:
+        u=[coords[b][k]-coords[a][k] for k in range(3)]
+        v=[coords[c][k]-coords[a][k] for k in range(3)]
+        n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]
+        for i in (a,b,c):
+            for k in range(3):
+                normals[i][k]+=n[k]
+    unit=[]
+    for n in normals:
+        length=math.hypot(*n)
+        unit.extend(x/length for x in n) if length else unit.extend((0.0,1.0,0.0))
+    data=struct.pack("<"+"f"*len(unit),*unit)
+    view=len(doc["bufferViews"])
+    accessor=len(doc["accessors"])
+    doc["bufferViews"].append({"buffer":0,"byteOffset":len(binary),"byteLength":len(data),"target":34962})
+    doc["accessors"].append({"bufferView":view,"componentType":5126,"count":len(vertices),"type":"VEC3"})
+    doc["meshes"][0]["primitives"][0]["attributes"]["NORMAL"]=accessor
+    binary+=data
     doc["buffers"][0]["byteLength"]=len(binary)
     meta=json.dumps(doc,separators=(",",":")).encode()
     meta+=b" "*(-len(meta)%4)
