@@ -1,0 +1,30 @@
+"""Self-contained glTF 2.0 binary export for triangular educational meshes."""
+import json
+import math
+import struct
+from pathlib import Path
+
+def write_glb(path, vertices, faces, tints=None, uvs=None):
+    if not vertices or not faces or any(len(v)!=3 or not all(math.isfinite(x) for x in v) for v in vertices):
+        raise ValueError("Invalid vertices or empty mesh")
+    if any(len(f)!=3 or any(type(i) is not int or not 0<=i<len(vertices) for i in f) for f in faces):
+        raise ValueError("Invalid triangle indices")
+    positions=struct.pack("<"+"f"*3*len(vertices),*(x for v in vertices for x in v))
+    coords=list(struct.iter_unpack("<fff",positions))
+    indices=struct.pack("<"+"I"*3*len(faces),*(i for f in faces for i in f))
+    binary=positions+indices
+    doc={"asset":{"version":"2.0","generator":"THC educational geometry"},
+         "scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+         "meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"mode":4}]}],
+         "buffers":[{"byteLength":len(binary)}],
+         "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":len(positions),"target":34962},
+                        {"buffer":0,"byteOffset":len(positions),"byteLength":len(indices),"target":34963}],
+         "accessors":[{"bufferView":0,"componentType":5126,"count":len(vertices),"type":"VEC3",
+                       "min":[min(v[k] for v in coords) for k in range(3)],
+                       "max":[max(v[k] for v in coords) for k in range(3)]},
+                      {"bufferView":1,"componentType":5125,"count":3*len(faces),"type":"SCALAR"}]}
+    meta=json.dumps(doc,separators=(",",":")).encode()
+    meta+=b" "*(-len(meta)%4)
+    binary+=b"\0"*(-len(binary)%4)
+    chunks=struct.pack("<I4s",len(meta),b"JSON")+meta+struct.pack("<I4s",len(binary),b"BIN\0")+binary
+    Path(path).write_bytes(struct.pack("<4sII",b"glTF",2,12+len(chunks))+chunks)
