@@ -76,17 +76,17 @@ def tube(points, radii, segments=10, cap_start=False, cap_end=True, tint_fn=None
         for s in range(segments):
             p1, p2 = i*cols+s, i*cols+s+1
             p3, p4 = (i+1)*cols+s, (i+1)*cols+s+1
-            faces.append((p1, p3, p2))
-            faces.append((p2, p3, p4))
+            faces.append((p1, p2, p3))
+            faces.append((p2, p4, p3))
     if cap_start:
         c = len(verts); verts.append(points[0]); tints.append(tint_fn(0, n_rings) if tint_fn else WHITE); uvs.append((0.5, 0.0))
         for s in range(segments):
-            faces.append((c, s, s+1))
+            faces.append((c, s+1, s))
     if cap_end:
         c = len(verts); verts.append(points[-1]); tints.append(tint_fn(n_rings-1, n_rings) if tint_fn else WHITE); uvs.append((0.5, arc/v_scale_mm))
         base = (len(points)-1)*cols
         for s in range(segments):
-            faces.append((c, base+s+1, base+s))
+            faces.append((c, base+s, base+s+1))
     return verts, faces, tints, uvs
 
 def merge(meshes):
