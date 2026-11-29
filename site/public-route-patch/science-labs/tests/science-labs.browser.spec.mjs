@@ -70,3 +70,17 @@ test('diagnostic observations explain matching evidence and reset correctly',asy
  await expect(exercise).toContainText('Begin with observations');
  await expect(exercise.locator('.detail')).toHaveCount(0);
 });
+
+test('light uniformity identifies sample positions and handles zero mean',async ({page})=>{
+ await page.locator('#navigation button',{hasText:'Light laboratory'}).click();
+ const lab=page.locator('[data-quantitative-lab]');
+ const inputs=lab.locator('input[type=number]');
+ const summary=lab.locator('.metricbox');
+ await expect(lab.getByRole('spinbutton',{name:/Center PPFD/})).toBeVisible();
+ for(const input of await inputs.all()) await input.fill('100');
+ await expect(summary).toContainText('Minimum/mean 100.0%');
+ await inputs.first().fill('0');
+ await expect(summary).toContainText('Minimum/mean 0.0%');
+ for(const input of await inputs.all()) await input.fill('0');
+ await expect(summary).toContainText('Minimum/mean undefined at zero mean');
+});
