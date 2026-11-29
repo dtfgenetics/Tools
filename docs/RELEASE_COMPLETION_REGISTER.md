@@ -9,6 +9,14 @@ Ownership: Tools implementation lane owns existing tool code PRs; Thc release ga
 
 ## Application integration queue — 2026-11-29
 
+- [Thc #2688](https://github.com/dtfgenetics/Thc/pull/2688) merged at `7c706d296ab463e3b099a2eac0927a0ff6ead44e`, head `c40c8af28f282ce8207ca7b6271ae66bc89fa6db`; nine successful PR workflows and parallel safety skipped. Postmerge and production acceptance unverified.
+
+- [Thc #2687](https://github.com/dtfgenetics/Thc/pull/2687) merged at `02aa00bab4fcab154bcb6c4e46b4568d5ab06987`, head `c053c0098ecabe2b76d9db365db7454f8b1c107b`; nine successful PR workflows and parallel safety skipped. Postmerge and production acceptance unverified.
+
+- [Thc #2686](https://github.com/dtfgenetics/Thc/pull/2686) merged at `04ad30dd92b5065f0e9390337af7c40ac4db2b20`, head `fbb49c9281f903a72d42c504bb3097629a1e1c60`; nine successful PR workflows and parallel safety skipped. Postmerge and production acceptance unverified.
+
+- [Thc #2685](https://github.com/dtfgenetics/Thc/pull/2685) merged at `c20f35bd13597ff87c890afba232fc8c266f2ebe`, head `37d21f1dd67910554ab7c102b07e424a8fe24c29`; nine successful PR workflows and parallel safety skipped. Postmerge and production acceptance unverified.
+
 - Tools #337 subsequently merged at `c217abe895014be9a49428345d91f85718cadc40`; supersedes open status below. Postmerge and production acceptance remain unverified.
 
 - Tools #325 subsequently merged at `9607a3b1279ab9e048dc584a13b05530a08f6ef6`; supersedes open status below. Postmerge and production acceptance remain unverified.
