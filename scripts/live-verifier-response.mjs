@@ -74,6 +74,7 @@ export function hasShopNavigation(html, pageUrl = 'https://dtfseeds.com/tools/')
     let classValue = '';
     let controlName = '';
     let httpEquiv = '';
+    const seenAttributes = new Set();
     while (i < anchor.length - 1) {
       while (/[\s/]/.test(anchor[i] ?? '')) i++;
       const nameStart = i;
@@ -81,6 +82,8 @@ export function hasShopNavigation(html, pageUrl = 'https://dtfseeds.com/tools/')
       if (i === nameStart) { i++; continue; }
       const name = anchor.slice(nameStart, i).toLowerCase();
       while (/\s/.test(anchor[i] ?? '')) i++;
+      const duplicate = seenAttributes.has(name);
+      seenAttributes.add(name);
       if (anchor[i] !== '=') continue;
       i++;
       while (/\s/.test(anchor[i] ?? '')) i++;
@@ -96,6 +99,8 @@ export function hasShopNavigation(html, pageUrl = 'https://dtfseeds.com/tools/')
         while (i < anchor.length && !/[\s>]/.test(anchor[i])) i++;
         value = anchor.slice(valueStart, i);
       }
+      // HTML parsers retain the first occurrence of a duplicate attribute.
+      if (duplicate) continue;
       if (name === 'class') classValue = value;
       if (name === 'name') controlName = value;
       if (name === 'http-equiv') httpEquiv = value;
