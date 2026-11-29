@@ -262,3 +262,14 @@ test('live HTML pages must contain a complete HTML document', () => {
     assert.equal(isCompleteHtmlDocument(bad), false, bad);
   }
 });
+
+// Guard the live runner integration, not just the HTML classifier.
+test('live verifier checks sales hold on editorial routes and rejects asset redirect headers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('./verify-cultivation-reference-tools-live.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('for (const route of [...routes, ...atlasLessonRoutes])'));
+  assert.ok(source.includes('if (hasShopNavigation(body)) {'));
+  assert.ok(!source.includes('manifest.publicRoutes.includes(route.path) && hasShopNavigation'));
+  const assetLoop = source.slice(source.indexOf('for (const asset of assets)'));
+  assert.ok(assetLoop.includes("response.headers.get('location')"));
+});
