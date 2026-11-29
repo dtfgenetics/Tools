@@ -113,8 +113,8 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
     errors.push(`${route.path}: response is suspiciously small (${body.length} bytes)`);
   }
   // Tools pages may remain educationally visible, but purchasing navigation
-  // must not return while seed sales are on hold. Check ALL canonical routes.
-  if (manifest.publicRoutes.includes(route.path) && hasShopNavigation(body)) {
+  // must not return while seed sales are on hold. Check canonical and editorial routes.
+  if (hasShopNavigation(body)) {
     errors.push(`${route.path}: published Shop navigation violates the seed-sales hold`);
   }
   for (const marker of route.markers) {
@@ -150,6 +150,9 @@ for (const asset of assets) {
   if (response.status !== 200) {
     errors.push(`${asset.path}: expected HTTP 200, received ${response.status}`);
     continue;
+  }
+  if (response.headers.get('location')) {
+    errors.push(`${asset.path}: unexpected redirect to ${response.headers.get('location')}`);
   }
   if (body.length < 50) {
     errors.push(`${asset.path}: asset response is suspiciously small (${body.length} bytes)`);
