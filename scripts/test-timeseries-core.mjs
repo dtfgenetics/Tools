@@ -38,6 +38,11 @@ const band=bandSummary([{v:1.0},{v:1.7},{v:1.8},{v:1.9},{v:1.5}], 'v', {low:.8,h
 assert.equal(band.episodes,1);
 assert.equal(band.activeState,'normal');
 
+const immediateBand=bandSummary([{v:1.8},{v:null},{v:1.0},{v:1.9}], 'v', {low:.8,high:1.6,sustainSamples:1,clearMargin:.05});
+assert.deepEqual(immediateBand,{count:3,inBandCount:1,inBandPercent:1/3*100,episodes:2,activeState:'high'});
+const immediateLow=bandSummary([{v:.6}], 'v', {low:.8,high:1.6,sustainSamples:1,clearMargin:.05});
+assert.deepEqual(immediateLow,{count:1,inBandCount:0,inBandPercent:0,episodes:1,activeState:'low'});
+
 console.log('timeseries core: ok');
 
 
