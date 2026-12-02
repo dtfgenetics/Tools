@@ -40,4 +40,26 @@ assert.equal(Math.round(band.inBandPercent),57);
 const noFlap=evaluateBandSeries([1.61,1.59,1.62,1.58,1.61],{low:.8,high:1.6,sustainSamples:2,clearMargin:.05});
 assert.equal(noFlap.episodes,0);
 
+// Threshold one must activate on the first excursion, with inclusive bounds.
+const singleOptions={low:.8,high:1.6,sustainSamples:1,clearMargin:.05};
+for(const [values,episodes,activeState,inBandCount] of [
+  [[1.8],1,'high',0], [[.6],1,'low',0],
+  [[1.8,1.0,1.9],2,'high',1], [[.6,1.0,.5],2,'low',1],
+  [[.8,1.6],0,'normal',2], [[],0,'normal',0],
+  [[1.8,1.9],1,'high',0], [[.6,.5],1,'low',0],
+  [[1.8,1.59],1,'high',1], [[.6,.81],1,'low',1]
+]){
+  assert.deepEqual(evaluateBandSeries(values,singleOptions),{
+    count:values.length,inBandCount,inBandPercent:values.length?inBandCount/values.length*100:0,episodes,activeState
+  });
+}
+for(const [values,episodes,activeState] of [
+  [[1.8,1.9],0,'normal'], [[1.8,1.9,2],1,'high'],
+  [[1.8,1,1.9],0,'normal'], [[.6,.5,.4],1,'low']
+]){
+  const result=evaluateBandSeries(values,{...singleOptions,sustainSamples:3});
+  assert.equal(result.episodes,episodes);
+  assert.equal(result.activeState,activeState);
+}
+
 console.log('measurement core: ok');
