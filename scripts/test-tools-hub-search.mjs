@@ -237,3 +237,9 @@ console.log('Encoded-path and traversal search navigation regression checks pass
  assert.deepEqual(t.visited,['/vpd-chart/']);
 }
 console.log('Tools search query-string purchase mutation guard passed.');
+
+// Keep direct application access ahead of extended workflow guidance.
+assert.ok(page.indexOf('id="expanded-tools"')>=0 && page.indexOf('id="expanded-tools"')<page.indexOf('id="task-workflows"'));
+assert.match(page, /href="#expanded-tools">Browse all tools/);
+const sharedCss=readFileSync(new URL('../site/public-route-patch/assets/thc-tool-suite-v1.css',import.meta.url),'utf8');
+for(const token of ['font-variant-numeric:tabular-nums','overscroll-behavior-inline:contain','.tabs a{display:inline-flex;align-items:center;min-height:44px']) assert.ok(sharedCss.includes(token), 'Shared workbench contract: '+token);
