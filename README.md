@@ -27,4 +27,6 @@ New tool features, fixes, datasets, shared UI/runtime changes, and cultivation m
 
 Run `npm test`.
 
+See [VPD release acceptance](docs/VPD_RELEASE_ACCEPTANCE.md) for the local/production browser workflow and exact deployed-module byte checks.
+
 Validation is deterministic and does not use Playwright.

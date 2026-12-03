@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 // Shared HTTP-response classifier for fail-closed cultivation release checks.
 // Inspect only the document prefix; an HTML error page may begin with a UTF-8 BOM,
 // XML declaration, or an injected hosting-provider comment.
@@ -26,6 +28,43 @@ export function matchesAssetMime(path, contentType) {
     'application/x-javascript', 'text/ecmascript', 'application/ecmascript',
   ].includes(mime);
   return false; // Unexpected file types are not assumed safe.
+}
+
+/** Inspect fetched bytes without executing remote JavaScript. Expected bytes are
+ * supplied by the caller's immutable canonical candidate, never by the server. */
+export async function liveAssetResponseErrors(response, asset, expectedBytes) {
+  if (response.status !== 200) return [`${asset.path}: expected HTTP 200, received ${response.status}`];
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const body = bytes.toString('utf8');
+  const errors = [];
+  if (response.headers.get('location')) errors.push(`${asset.path}: unexpected redirect to ${response.headers.get('location')}`);
+  if (bytes.length < 50) errors.push(`${asset.path}: asset response is suspiciously small (${bytes.length} bytes)`);
+  const mime = mediaType(response.headers.get('content-type'));
+  if (!matchesAssetMime(asset.path, mime)) errors.push(`${asset.path}: wrong content-type ${mime || '(missing)'} for asset extension`);
+  if (isHtmlFallback(body)) errors.push(`${asset.path}: HTML fallback served in place of static asset`);
+  for (const marker of asset.markers) if (!body.includes(marker)) errors.push(`${asset.path}: missing live asset marker: ${marker}`);
+  if (expectedBytes !== undefined) {
+    if (!(expectedBytes instanceof Uint8Array) || expectedBytes.length === 0) throw new Error('Canonical asset bytes must be nonempty');
+    if (!bytes.equals(Buffer.from(expectedBytes))) {
+      const hash = value => createHash('sha256').update(value).digest('hex');
+      errors.push(`${asset.path}: canonical byte mismatch; expected SHA-256 ${hash(expectedBytes)}, received ${hash(bytes)}`);
+    }
+  }
+  return errors;
+}
+
+/** Local browser previews may serve Git's CRLF checkout expansion. Verify that
+ * it differs only in line endings before selecting those exact local bytes.
+ * Public hosts always use the immutable Git blob, with no remote normalization. */
+export function browserAssetExpectedBytes(origin, checkoutBytes, committedBytes) {
+  for (const value of [checkoutBytes, committedBytes]) {
+    if (!(value instanceof Uint8Array) || !value.length) throw new Error('Canonical asset bytes must be nonempty');
+  }
+  const decode = value => new TextDecoder('utf-8', {fatal:true,ignoreBOM:true}).decode(value).replace(/\r\n/g, '\n');
+  if (decode(checkoutBytes) !== decode(committedBytes)) throw new Error('Local module differs from the committed canonical candidate');
+  const url = new URL(origin);
+  const loopback = ['http:', 'https:'].includes(url.protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  return Buffer.from(loopback ? checkoutBytes : committedBytes);
 }
 
 /** Prevent a green live check if a canonical public route was never requested. */
