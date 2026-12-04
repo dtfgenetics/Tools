@@ -8,6 +8,7 @@ import {
   leafVpd,
   dilutionStockVolume,
   serialDilution,
+  serialDilutionBySteps,
   dewPoint,
   airChangesPerHour,
   deliveredCfmForAirChanges,
@@ -48,6 +49,18 @@ assert.deepEqual(serialDilution({initialConcentration:1000,targetConcentration:1
  {from:100,to:10,stockVolume:1,diluentVolume:9,finalVolume:10},
  {from:10,to:1,stockVolume:1,diluentVolume:9,finalVolume:10}
 ]);
+for(let steps=1;steps<=10;steps++){
+ const plan=serialDilutionBySteps({initialConcentration:1000,targetConcentration:100,steps,finalVolume:10});
+ assert.equal(plan.length,steps);
+ assert.equal(plan[0].from,1000);
+ assert.equal(plan.at(-1).to,100);
+ for(const [i,stage] of plan.entries()){
+   if(i)assert.equal(stage.from,plan[i-1].to);
+   near(stage.stockVolume+stage.diluentVolume,10);
+   near(stage.from*stage.stockVolume/10,stage.to);
+ }
+}
+assert.throws(()=>serialDilutionBySteps({initialConcentration:1000,targetConcentration:100,steps:2.5,finalVolume:10}),/integer/);
 near(dewPoint(24,65),17.0,0.3);
 near(airChangesPerHour(300,10*10*8),22.5);
 near(deliveredCfmForAirChanges(22.5,10*10*8),300);
