@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import {execFileSync} from 'node:child_process';
+import {liveAssetResponseErrors,browserAssetExpectedBytes} from './live-verifier-response.mjs';
 
 const origin=process.env.VPD_BROWSER_ORIGIN||'http://127.0.0.1:8765';
 const errors=[];
@@ -12,6 +14,8 @@ const browser=await puppeteer.launch({
  args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']
 });
 const work=await mkdtemp(path.join(os.tmpdir(),'vpd-browser-'));
+const evidence=process.env.VPD_BROWSER_EVIDENCE_DIR;
+if(evidence) await mkdir(evidence,{recursive:true});
 try{
  const page=await browser.newPage();
  const chartRequests=[];
@@ -25,8 +29,20 @@ try{
    errors.push('Failed application asset: '+response.status()+' '+response.url());
  });
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});
+ const measurementPath='/assets/thc-measurement-core-v1.mjs';
+ const committedMeasurement=execFileSync('git',['show','HEAD:site/public-route-patch'+measurementPath],{cwd:new URL('../',import.meta.url)});
+ const expectedMeasurement=browserAssetExpectedBytes(origin,
+  await readFile(new URL('../site/public-route-patch'+measurementPath,import.meta.url)),committedMeasurement);
+ // Handle early navigation/HTTP failure without a dangling rejected waiter.
+ const measurementResponse=page.waitForResponse(response=>new URL(response.url()).pathname===measurementPath,{timeout:30000}).catch(()=>null);
  const response=await page.goto(origin+'/vpd-chart/',{waitUntil:'networkidle2',timeout:30000});
  assert.equal(response?.status(),200,'VPD HTML must return HTTP 200');
+ const servedMeasurement=await measurementResponse;
+ assert.ok(servedMeasurement,'VPD page must request its measurement module');
+ assert.deepEqual(await liveAssetResponseErrors(new Response(await servedMeasurement.buffer(),{
+  status:servedMeasurement.status(),headers:servedMeasurement.headers()
+ }),{path:measurementPath,markers:['export function evaluateBandSeries','export function normalizeHeader']},expectedMeasurement),[],
+ 'Browser must receive the exact canonical measurement module, not stale marker-compatible JavaScript');
  await page.waitForSelector('#vout .vpd-main',{timeout:15000});
  const initial=await page.$eval('#vout',node=>node.innerText);
  assert.match(initial,/Leaf VPD/);
@@ -173,6 +189,23 @@ try{
  await page.waitForFunction(()=>document.querySelector('#trendCount').textContent==='1',{timeout:10000});
  assert.equal(await page.$eval('#trendMetrics',el=>el.hidden),false,'Valid quoted fallback CSV must restore metrics');
 
+ // Exercise the actual file input, page handler and rendered excursion count.
+ // Only this fresh browser profile is changed; CSV data stays client-side.
+ for(const [id,value] of [['vpdTargetLow','0.8'],['vpdTargetHigh','1.6'],['vpdSustainSamples','1'],['vpdClearMargin','0.05']]){
+  await page.$eval('#'+id,(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));},value);
+ }
+ for(const [label,humidities,episodes] of [
+  ['high-single',[20],1],['low-single',[90],1],
+  ['high-separated',[20,60,20],2],['low-separated',[90,60,90],2]
+ ]){
+  const file=path.join(work,label+'.csv');
+  await writeFile(file,'timestamp,temp,rh\n'+humidities.map((humidity,index)=>label+'-'+index+',26,'+humidity).join('\n')+'\n');
+  await (await page.$('#trendFile')).uploadFile(file);
+  await page.waitForFunction(label=>document.querySelector('#trendBody tr td')?.textContent===label+'-0',{timeout:10000},label);
+  assert.equal(await page.$eval('#trendCount',el=>Number(el.textContent)),humidities.length,label+' must preserve sample count');
+  assert.equal(await page.$eval('#trendExcursions',el=>Number(el.textContent)),episodes,label+' must activate immediately and count separate excursions');
+ }
+
  // Saved profile must reject empty temperature, and preserve deliberate zero margin.
  await page.$eval('#temp',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.click('#saveVpdProfile');
@@ -189,10 +222,12 @@ try{
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
  if(overflow>2){const offenders=await page.evaluate(()=>[...document.querySelectorAll('body *')].filter(el=>{const r=el.getBoundingClientRect();return r.right>innerWidth+2||r.left< -2}).slice(0,15).map(el=>({tag:el.tagName,id:el.id,cls:el.className?.toString().slice(0,80),right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})));console.error('Mobile overflow suspects:',JSON.stringify(offenders));}
  assert.ok(overflow<=2,'Mobile page should not overflow the viewport: '+overflow+'px');
+ if(evidence) await page.screenshot({path:path.join(evidence,'vpd-mobile.png'),fullPage:true});
  await page.setViewport({width:1280,height:900,deviceScaleFactor:1});
  assert.ok((await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth))<=2,'Desktop page must not overflow viewport');
+ if(evidence) await page.screenshot({path:path.join(evidence,'vpd-desktop.png'),fullPage:true});
  assert.deepEqual(errors,[],'Browser runtime and local asset loads must be error-free');
- console.log('VPD browser acceptance passed: calculated science, dew margin, invalid UI, temperature units, CSV import, logger clearing, saved profiles, and mobile/desktop layout.');
+ console.log('VPD browser acceptance passed at '+origin+': exact measurement bytes, sustain-one excursions, calculated science, dew margin, invalid UI, temperature units, CSV import, logger clearing, saved profiles, and mobile/desktop layout.');
 }finally{
  await browser.close();
  await rm(work,{recursive:true,force:true});

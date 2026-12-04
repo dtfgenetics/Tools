@@ -1,6 +1,46 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, isHtmlFallback, matchesAssetMime, mediaType } from './live-verifier-response.mjs';
+import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, isHtmlFallback, matchesAssetMime, mediaType, liveAssetResponseErrors, browserAssetExpectedBytes } from './live-verifier-response.mjs';
+
+test('only parsed loopback browser previews may expect verified CRLF checkout bytes', async () => {
+  const committed = Buffer.from('export function evaluateBandSeries(){ return 1; }\n// canonical module\n');
+  const checkout = Buffer.from(committed.toString().replace(/\n/g, '\r\n'));
+  const asset = {path:'/assets/module.mjs', markers:['export function evaluateBandSeries']};
+  for (const origin of ['http://localhost:8765','http://127.0.0.1:8765','http://[::1]:8765']) {
+    const expected = browserAssetExpectedBytes(origin, checkout, committed);
+    assert.deepEqual(expected, checkout);
+    assert.deepEqual(await liveAssetResponseErrors(new Response(checkout,{headers:{'content-type':'text/javascript'}}),asset,expected),[]);
+  }
+  for (const origin of ['https://dtfseeds.com','https://localhost.example.com','https://127.0.0.1.example.com','https://localhost@dtfseeds.com']) {
+    const expected = browserAssetExpectedBytes(origin, checkout, committed);
+    assert.deepEqual(expected, committed);
+    assert.match((await liveAssetResponseErrors(new Response(checkout,{headers:{'content-type':'text/javascript'}}),asset,expected)).join('\n'),/canonical byte mismatch/);
+  }
+  for (const origin of ['http://localhost:8765','https://dtfseeds.com']) {
+    assert.throws(()=>browserAssetExpectedBytes(origin,Buffer.from(checkout.toString().replace('return 1','return 2')),committed),/differs from the committed/);
+    assert.throws(()=>browserAssetExpectedBytes(origin,Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),checkout]),committed),/differs from the committed/);
+  }
+});
+
+test('live measurement bytes must equal the canonical candidate even when stale JS has every marker', async () => {
+  const { readFileSync } = await import('node:fs');
+  const current = readFileSync(new URL('../site/public-route-patch/assets/thc-measurement-core-v1.mjs', import.meta.url));
+  const asset = { path: '/assets/thc-measurement-core-v1.mjs', markers: ['export function evaluateBandSeries', 'export function normalizeHeader'] };
+  const response = (body, status = 200, type = 'application/javascript') => new Response(body, { status, headers: { 'content-type': type } });
+  assert.deepEqual(await liveAssetResponseErrors(response(current), asset, current), []);
+  // An older marker-compatible implementation must not qualify as this release.
+  const stale = current.toString().replace('count>=sustain', 'count>sustain');
+  assert.notEqual(stale, current.toString(), 'fixture must change the real threshold condition');
+  for (const marker of asset.markers) assert.ok(stale.includes(marker));
+  assert.match((await liveAssetResponseErrors(response(stale), asset, current)).join('\n'), /canonical byte mismatch; expected SHA-256 [a-f\d]{64}, received [a-f\d]{64}/);
+  const changedByte = Buffer.concat([current, Buffer.from('\n')]);
+  assert.match((await liveAssetResponseErrors(response(changedByte), asset, current)).join('\n'), /canonical byte mismatch/);
+  assert.match((await liveAssetResponseErrors(response(current, 503), asset, current)).join('\n'), /expected HTTP 200/);
+  assert.match((await liveAssetResponseErrors(response(current, 200, 'text/html'), asset, current)).join('\n'), /wrong content-type/);
+  assert.match((await liveAssetResponseErrors(new Response(current, {headers:{'content-type':'application/javascript',location:'/fallback/'}}), asset, current)).join('\n'), /unexpected redirect/);
+  assert.match((await liveAssetResponseErrors(response('<!doctype html><html><body>fallback</body></html>'), asset, current)).join('\n'), /HTML fallback/);
+  await assert.rejects(liveAssetResponseErrors(response(current), asset, Buffer.alloc(0)), /nonempty/);
+});
 
 test('detects HTML fallback for missing JS/CSS/SVG assets', () => {
   for (const html of [
@@ -271,7 +311,8 @@ test('live verifier checks sales hold on editorial routes and rejects asset redi
   assert.ok(source.includes('if (hasShopNavigation(body, url)) {'));
   assert.ok(!source.includes('manifest.publicRoutes.includes(route.path) && hasShopNavigation'));
   const assetLoop = source.slice(source.indexOf('for (const asset of assets)'));
-  assert.ok(assetLoop.includes("response.headers.get('location')"));
+  assert.ok(assetLoop.includes('liveAssetResponseErrors(response, asset,'));
+  assert.ok(assetLoop.includes("asset.path === '/assets/thc-measurement-core-v1.mjs' ? expectedMeasurement : undefined"));
 });
 
 test('commerce links resolve against the actual nested educational route', () => {

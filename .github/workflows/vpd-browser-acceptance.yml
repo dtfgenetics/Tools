@@ -5,6 +5,7 @@ on:
       - 'site/public-route-patch/vpd-chart/**'
       - 'site/public-route-patch/assets/**'
       - 'scripts/test-vpd-browser.mjs'
+      - 'scripts/live-verifier-response.mjs'
       - '.github/workflows/vpd-browser-acceptance.yml'
   push:
     branches: [main]
@@ -12,14 +13,23 @@ on:
       - 'site/public-route-patch/vpd-chart/**'
       - 'site/public-route-patch/assets/**'
       - 'scripts/test-vpd-browser.mjs'
+      - 'scripts/live-verifier-response.mjs'
       - '.github/workflows/vpd-browser-acceptance.yml'
   workflow_dispatch:
+    inputs:
+      target:
+        description: 'Local canonical candidate or deployed production (fresh browser profile only)'
+        type: choice
+        options: [local, production]
+        default: local
+        required: true
 
 permissions:
   contents: read
 
 jobs:
   vpd-browser:
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'production' && 'vpd-production-browser' || 'vpd-browser' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -34,6 +44,7 @@ jobs:
       - name: Install browser test dependency
         run: npm install --no-save --package-lock=false --ignore-scripts puppeteer-core@24.20.0
       - name: Serve canonical site assets
+        if: github.event_name != 'workflow_dispatch' || inputs.target != 'production'
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory site/public-route-patch > /tmp/vpd-http.log 2>&1 &
           echo $! > /tmp/vpd-http.pid
@@ -48,8 +59,16 @@ jobs:
       - name: Verify VPD calculator, CSV, keyboard and responsive layout in Chrome
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
-          VPD_BROWSER_ORIGIN: http://127.0.0.1:8765
+          VPD_BROWSER_ORIGIN: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'production' && 'https://dtfseeds.com' || 'http://127.0.0.1:8765' }}
+          VPD_BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/vpd-browser-evidence
         run: node scripts/test-vpd-browser.mjs
+      - name: Retain browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vpd-browser-${{ github.run_id }}
+          path: ${{ runner.temp }}/vpd-browser-evidence
+          if-no-files-found: ignore
       - name: Show server logs on failure
-        if: failure()
+        if: failure() && (github.event_name != 'workflow_dispatch' || inputs.target != 'production')
         run: cat /tmp/vpd-http.log || true

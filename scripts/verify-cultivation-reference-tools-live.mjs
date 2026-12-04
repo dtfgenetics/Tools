@@ -1,10 +1,22 @@
 #!/usr/bin/env node
 import process from 'node:process';
 import fs from 'node:fs';
-import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, isHtmlFallback, mediaType, matchesAssetMime } from './live-verifier-response.mjs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, liveAssetResponseErrors, mediaType } from './live-verifier-response.mjs';
 
 const baseUrl = String(process.env.DTF_SITE_URL || 'https://dtfseeds.com').replace(/\/$/, '');
 const tag = process.env.GITHUB_RUN_ID || Date.now().toString();
+
+// Compare deployment bytes with the committed candidate, not platform-dependent
+// checkout line endings or a fingerprint supplied by the remote server.
+const measurementPath = 'site/public-route-patch/assets/thc-measurement-core-v1.mjs';
+const canonicalRoot = fileURLToPath(new URL('../', import.meta.url));
+const expectedMeasurement = execFileSync('git', ['show', 'HEAD:' + measurementPath], { cwd: canonicalRoot });
+const checkoutMeasurement = fs.readFileSync(new URL('../' + measurementPath, import.meta.url), 'utf8');
+if (checkoutMeasurement.replace(/\r\n/g, '\n') !== expectedMeasurement.toString('utf8').replace(/\r\n/g, '\n')) {
+  throw new Error('Measurement module differs from the committed canonical candidate; commit or restore before live verification');
+}
 
 const routes = [
   { path: '/tools/', markers: ['Cultivation reference tools', 'Plant Atlas', 'Terpene Atlas', 'pH Meter', 'TDS / EC Meter', 'VPD Chart', 'PPFD / DLI', 'Tool count updates automatically'] },
@@ -129,10 +141,8 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
 for (const asset of assets) {
   const url = new URL(asset.path, baseUrl);
   url.searchParams.set('dtf_cultivation_assets_verify', tag);
-  let response;
-  let body = '';
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       redirect: 'manual',
       headers: {
         'Cache-Control': 'no-cache, no-store, max-age=0',
@@ -141,33 +151,10 @@ for (const asset of assets) {
       },
       signal: AbortSignal.timeout(20000),
     });
-    body = await response.text();
+    errors.push(...await liveAssetResponseErrors(response, asset,
+      asset.path === '/assets/thc-measurement-core-v1.mjs' ? expectedMeasurement : undefined));
   } catch (error) {
     errors.push(`${asset.path}: asset request failed: ${error.message}`);
-    continue;
-  }
-
-  if (response.status !== 200) {
-    errors.push(`${asset.path}: expected HTTP 200, received ${response.status}`);
-    continue;
-  }
-  if (response.headers.get('location')) {
-    errors.push(`${asset.path}: unexpected redirect to ${response.headers.get('location')}`);
-  }
-  if (body.length < 50) {
-    errors.push(`${asset.path}: asset response is suspiciously small (${body.length} bytes)`);
-  }
-  // An HTML fallback can return HTTP 200 for an asset path while browsers reject
-  // the module, stylesheet, or diagram because its MIME type is incorrect.
-  const mime = (response.headers.get('content-type') || '').split(';', 1)[0].trim().toLowerCase();
-  if (!matchesAssetMime(asset.path, mime)) {
-    errors.push(`${asset.path}: wrong content-type ${mime || '(missing)'} for asset extension`);
-  }
-  if (isHtmlFallback(body)) {
-    errors.push(`${asset.path}: HTML fallback served in place of static asset`);
-  }
-  for (const marker of asset.markers) {
-    if (!body.includes(marker)) errors.push(`${asset.path}: missing live asset marker: ${marker}`);
   }
 }
 
