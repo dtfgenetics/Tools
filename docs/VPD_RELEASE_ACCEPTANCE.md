@@ -32,3 +32,5 @@ line-ending normalized. A semantic working-file change fails in either mode.
 Retain the production workflow URL, tested source SHA and deployment SHA with
 Tools #210 / Thc #2510 and the VPD handoff Thc #2713. A failed or stale deployment
 must remain incomplete even if source CI passes.
+
+The source check remains named `vpd-browser`. Manual production runs use `vpd-production-browser`, so current-site failures stay distinct from candidate validation. A production failure remains a release blocker and must not be described as passing live acceptance.

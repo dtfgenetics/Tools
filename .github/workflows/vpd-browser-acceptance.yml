@@ -29,6 +29,7 @@ permissions:
 
 jobs:
   vpd-browser:
+    name: ${{ github.event_name == 'workflow_dispatch' && inputs.target == 'production' && 'vpd-production-browser' || 'vpd-browser' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
