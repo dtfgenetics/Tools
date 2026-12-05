@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {loadApplicationDocument} from './browser-application-navigation.mjs';
 import {mkdtemp,mkdir,readFile,writeFile,rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,7 +36,7 @@ try{
   await readFile(new URL('../site/public-route-patch'+measurementPath,import.meta.url)),committedMeasurement);
  // Handle early navigation/HTTP failure without a dangling rejected waiter.
  const measurementResponse=page.waitForResponse(response=>new URL(response.url()).pathname===measurementPath,{timeout:30000}).catch(()=>null);
- const response=await page.goto(origin+'/vpd-chart/',{waitUntil:'networkidle2',timeout:30000});
+ const response=await loadApplicationDocument(page,origin+'/vpd-chart/');
  assert.equal(response?.status(),200,'VPD HTML must return HTTP 200');
  const servedMeasurement=await measurementResponse;
  assert.ok(servedMeasurement,'VPD page must request its measurement module');
