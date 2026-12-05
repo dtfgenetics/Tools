@@ -5,6 +5,8 @@ on:
       - 'site/public-route-patch/vpd-chart/**'
       - 'site/public-route-patch/assets/**'
       - 'scripts/test-vpd-browser.mjs'
+      - 'scripts/browser-application-navigation.mjs'
+      - 'scripts/browser-application-navigation.test.mjs'
       - 'scripts/live-verifier-response.mjs'
       - '.github/workflows/vpd-browser-acceptance.yml'
   push:
@@ -13,6 +15,8 @@ on:
       - 'site/public-route-patch/vpd-chart/**'
       - 'site/public-route-patch/assets/**'
       - 'scripts/test-vpd-browser.mjs'
+      - 'scripts/browser-application-navigation.mjs'
+      - 'scripts/browser-application-navigation.test.mjs'
       - 'scripts/live-verifier-response.mjs'
       - '.github/workflows/vpd-browser-acceptance.yml'
   workflow_dispatch:
@@ -54,6 +58,8 @@ jobs:
           done
           cat /tmp/vpd-http.log
           exit 1
+      - name: Test real browser verification completion and rejection paths
+        run: node --test scripts/browser-application-navigation.test.mjs
       - name: Validate cultivation reference tools and CSV parser regression
         run: node scripts/validate-cultivation-reference-tools.mjs
       - name: Verify VPD calculator, CSV, keyboard and responsive layout in Chrome

@@ -34,3 +34,5 @@ Tools #210 / Thc #2510 and the VPD handoff Thc #2713. A failed or stale deployme
 must remain incomplete even if source CI passes.
 
 The source check remains named `vpd-browser`. Manual production runs use `vpd-production-browser`, so current-site failures stay distinct from candidate validation. A production failure remains a release blocker and must not be described as passing live acceptance.
+
+The browser may complete Hostinger's normal verification before application acceptance. For the known hcdn HTTP403 browser-verification page only, the test observes a main-frame HTTP200 response at the exact requested URL within the existing 30-second deadline. It subscribes before navigation so a fast automatic reload is not missed. It never changes browser identity, imports cookies, retries publication, or disables protection. Persistent challenges, ordinary forbidden responses, other origins/routes, subframes and assets cannot satisfy this gate. All module-byte and functional checks still run against the resulting application; an initial challenge is not itself a pass.
