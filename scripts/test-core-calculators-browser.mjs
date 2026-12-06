@@ -152,7 +152,7 @@ try {
         await page.click('[data-plant-focus="'+id+'"]');
         await page.waitForFunction(id=>document.querySelector('[data-plant-3d]')?.dataset.plantInspection===id,{},id);
         assert.ok(await page.$eval('[data-inspector-title]',el=>el.textContent.trim().length>0));
-        assert.match(await page.$eval('[data-inspector-link]',el=>el.getAttribute('href')), /^\\/atlas\\//);
+        assert.match(await page.$eval('[data-inspector-link]',el=>el.getAttribute('href')), /^\/atlas\//);
       }
       await page.focus(canvas);
       await page.keyboard.press('ArrowLeft');
