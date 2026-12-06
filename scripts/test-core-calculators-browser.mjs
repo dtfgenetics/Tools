@@ -24,7 +24,7 @@ const cases = [
 const browser = await puppeteer.launch({
   executablePath:process.env.CHROME_PATH || '/usr/bin/chromium',
   headless:true,
-  args:['--no-sandbox','--disable-dev-shm-usage'],
+  args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
 });
 try {
   const failures = [];
@@ -129,6 +129,41 @@ try {
       console.log('anatomy explorer at '+width+'px: selection and layout checks passed');
     } catch(error) {
       failures.push(new Error('anatomy explorer at '+width+'px: '+error.message,{cause:error}));
+    } finally {
+      await page.close();
+    }
+  }
+  // Exercise the actual V4 WebGL renderer, not the automatic text audit mode.
+  // SwiftShader provides a reproducible graphics context on headless CI.
+  for (const width of [1280,390]) {
+    const page = await browser.newPage();
+    try {
+      await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+      const response = await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded',timeout:30000});
+      assert.equal(response?.status(),200);
+      await page.waitForFunction(()=> {
+        const host=document.querySelector('[data-plant-3d]');
+        return host?.dataset.rendererGeneration==='v4' && host.dataset.renderState==='ready' && host.dataset.controlsReady==='true';
+      },{timeout:60000});
+      const canvas='[data-plant-canvas]';
+      assert.ok(await page.$eval(canvas,el=>el.width>0 && el.height>0),'renderer must allocate a drawing buffer');
+      for(const id of ['root-system','leaf-module','flower-anatomy','trichomes-resin']){
+        await page.click('[data-plant-focus="'+id+'"]');
+        await page.waitForFunction(id=>document.querySelector('[data-plant-3d]')?.dataset.plantInspection===id,{},id);
+        assert.ok(await page.$eval('[data-inspector-title]',el=>el.textContent.trim().length>0));
+        assert.match(await page.$eval('[data-inspector-link]',el=>el.getAttribute('href')), /^\\/atlas\\//);
+      }
+      await page.focus(canvas);
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('+');
+      await page.keyboard.press('-');
+      await page.keyboard.press('Home');
+      await page.waitForFunction(()=>document.querySelector('[data-plant-3d]')?.dataset.plantInspection==='whole');
+      assert.equal(await page.$eval('[data-plant-3d]',el=>el.dataset.renderState),'ready');
+      console.log('Plant Atlas V4 at '+width+'px: initialization, anatomy selection and reset passed');
+    } catch(error) {
+      failures.push(new Error('Plant Atlas V4 at '+width+'px: '+error.message,{cause:error}));
     } finally {
       await page.close();
     }
