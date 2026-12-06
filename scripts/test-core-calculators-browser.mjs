@@ -139,6 +139,8 @@ try {
     const page = await browser.newPage();
     try {
       await page.setViewport({width,height:844,isMobile:width<500,hasTouch:width<500});
+      // Require an independent document response at each viewport, not a cached 304.
+      await page.setCacheEnabled(false);
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
       const response = await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded',timeout:30000});
       assert.equal(response?.status(),200);
