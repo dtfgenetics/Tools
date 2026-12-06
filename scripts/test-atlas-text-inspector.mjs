@@ -128,3 +128,46 @@ test('3D camera input cancels automatic motion and bounds keyboard zoom', () => 
   listeners.get('pointerdown')({...pointer,isPrimary:false,pointerId:2});
   assert.equal(context.pointerDown,null);
 });
+
+
+test('Atlas graphics loss pauses rendering and restores controls only after a successful frame', () => {
+  const rendererSource = readFileSync(new URL('atlas-3d-v4.js', atlas), 'utf8');
+  const start = rendererSource.indexOf('  let contextLost = false;');
+  const end = rendererSource.indexOf('  renderer.setAnimationLoop(', start);
+  assert.ok(start >= 0 && end > start);
+  const listeners = new Map();
+  const status = [];
+  let fail = true, renders = 0;
+  const ctx = {
+    canvas: { addEventListener: (name, handler) => listeners.set(name, handler) },
+    host: { dataset: { controlsReady: 'true', renderState: 'ready' } },
+    controls: { enabled: true }, fallback: { hidden: true },
+    pointerDown: {}, cameraGoal: {}, targetGoal: {}, disposed: false,
+    renderer: { render() { renders++; if (fail) throw Error('simulated graphics failure'); } },
+    scene: {}, camera: {}, specimen: { label: 'Specimen' },
+    console: { warn() {} }, setStatus: (...args) => status.push(args)
+  };
+  vm.runInNewContext(rendererSource.slice(start, end), ctx);
+  let prevented = false;
+  listeners.get('webglcontextlost')({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(ctx.controls.enabled, false);
+  assert.equal(ctx.fallback.hidden, false);
+  assert.equal(ctx.host.dataset.controlsReady, 'false');
+  assert.equal(ctx.pointerDown, null);
+  assert.equal(ctx.cameraGoal, null);
+  assert.equal(ctx.targetGoal, null);
+  listeners.get('webglcontextrestored')();
+  assert.equal(ctx.host.dataset.renderState, 'context-lost');
+  assert.equal(ctx.controls.enabled, false);
+  assert.equal(ctx.fallback.hidden, false);
+  fail = false;
+  listeners.get('webglcontextrestored')();
+  assert.equal(ctx.host.dataset.renderState, 'ready');
+  assert.equal(ctx.host.dataset.controlsReady, 'true');
+  assert.equal(ctx.controls.enabled, true);
+  assert.equal(ctx.fallback.hidden, true);
+  listeners.get('webglcontextrestored')();
+  assert.equal(renders, 2, 'ignore duplicate restoration events');
+  assert.ok(rendererSource.includes('if (!active || disposed || contextLost) return;'));
+});
