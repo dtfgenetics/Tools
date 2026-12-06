@@ -86,3 +86,45 @@ test('explicit browser qualification bypasses only the static audit shortcut', (
     }), expected, search + ' / ' + userAgent);
   }
 });
+
+
+test('3D camera input cancels automatic motion and bounds keyboard zoom', () => {
+  const renderer = readFileSync(new URL('atlas-3d-v4.js', atlas), 'utf8');
+  const listeners = new Map();
+  const canvas = { addEventListener: (name, handler) => listeners.set(name, handler) };
+  class Vector {
+    constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); }
+    clone() { return new Vector(this.x,this.y,this.z); }
+    sub(v) { this.x-=v.x;this.y-=v.y;this.z-=v.z;return this; }
+    add(v) { this.x+=v.x;this.y+=v.y;this.z+=v.z;return this; }
+    copy(v) { Object.assign(this,v);return this; }
+    length() { return Math.hypot(this.x,this.y,this.z); }
+    setLength(n) { const scale=n/this.length();this.x*=scale;this.y*=scale;this.z*=scale;return this; }
+  }
+  const controls = { target:new Vector(), autoRotate:true,minDistance:2,maxDistance:10,update(){} };
+  const camera = { position:new Vector(0,0,3) };
+  const context = { canvas, controls, camera, cameraGoal:{},targetGoal:{},pointerDown:null, resetView(){},hitTest(){throw new Error('cancelled gesture must not select');} };
+  const start=renderer.indexOf("  canvas.addEventListener('pointerdown'");
+  const end=renderer.indexOf('  focusButtons.forEach((button) => button.addEventListener',start);
+  assert.ok(start>=0 && end>start);
+  vm.runInNewContext(renderer.slice(start,end),context);
+  const key = k => listeners.get('keydown')({key:k,preventDefault(){}});
+  key('+');
+  assert.equal(controls.autoRotate,false);
+  assert.equal(context.cameraGoal,null);
+  assert.equal(context.targetGoal,null);
+  for(let i=0;i<40;i++)key('+');
+  assert.ok(Math.abs(camera.position.length()-2)<1e-9);
+  for(let i=0;i<40;i++)key('-');
+  assert.ok(Math.abs(camera.position.length()-10)<1e-9);
+  const pointer={isPrimary:true,button:0,pointerId:1,clientX:4,clientY:4};
+  listeners.get('pointerdown')(pointer);
+  listeners.get('pointercancel')(pointer);
+  listeners.get('pointerup')(pointer);
+  assert.equal(context.pointerDown,null);
+  listeners.get('pointerdown')(pointer);
+  listeners.get('pointerup')({...pointer,pointerId:2});
+  assert.equal(context.pointerDown.id,1);
+  listeners.get('pointerdown')({...pointer,isPrimary:false,pointerId:2});
+  assert.equal(context.pointerDown,null);
+});
