@@ -795,7 +795,8 @@ export async function bootPhotorealAtlas() {
     targetGoal = null;
   });
   canvas.addEventListener('pointerdown', (event) => {
-    pointerDown = { x: event.clientX, y: event.clientY };
+    if (!event.isPrimary || event.button !== 0) { pointerDown = null; return; }
+    pointerDown = { x: event.clientX, y: event.clientY, id: event.pointerId };
     controls.autoRotate = false;
     cameraGoal = null;
     targetGoal = null;
@@ -820,8 +821,9 @@ export async function bootPhotorealAtlas() {
     if (tooltip) tooltip.hidden = true;
     canvas.style.cursor = 'grab';
   });
+  canvas.addEventListener('pointercancel', () => { pointerDown = null; });
   canvas.addEventListener('pointerup', (event) => {
-    if (!pointerDown) return;
+    if (!pointerDown || pointerDown.id !== event.pointerId) return;
     const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
     pointerDown = null;
     if (moved > 7) return;
@@ -838,6 +840,10 @@ export async function bootPhotorealAtlas() {
       resetView();
       return;
     }
+    if (!['ArrowLeft', 'ArrowRight', '+', '=', '-', '_'].includes(event.key)) return;
+    controls.autoRotate = false;
+    cameraGoal = null;
+    targetGoal = null;
     const offset = camera.position.clone().sub(controls.target);
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
@@ -846,10 +852,12 @@ export async function bootPhotorealAtlas() {
       controls.update();
     } else if (event.key === '+' || event.key === '=') {
       event.preventDefault();
-      camera.position.lerp(controls.target, 1 - zoomStep);
+      camera.position.copy(controls.target).add(offset.setLength(Math.max(controls.minDistance, offset.length() * zoomStep)));
+      controls.update();
     } else if (event.key === '-' || event.key === '_') {
       event.preventDefault();
-      camera.position.sub(controls.target).multiplyScalar(1 / zoomStep).add(controls.target);
+      camera.position.copy(controls.target).add(offset.setLength(Math.min(controls.maxDistance, offset.length() / zoomStep)));
+      controls.update();
     }
   });
 
