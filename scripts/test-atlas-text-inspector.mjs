@@ -23,6 +23,7 @@ function fixture() {
     document: { querySelector: selector => selectors[selector] ?? null, querySelectorAll: () => [root, leaf] },
     navigator: { userAgent: 'HeadlessChrome', webdriver: true },
     window,
+    URLSearchParams,
     fetch: async url => {
       assert.equal(url, '/atlas/data/hotspots-v4.json');
       requests++;
@@ -66,4 +67,22 @@ test('never overwrite the active 3D renderer inspector', async () => {
   f.leaf.dispatchEvent(new Event('click'));
   await flush();
   assert.equal(f.title.textContent, '3D renderer owns the inspector');
+});
+
+
+test('explicit browser qualification bypasses only the static audit shortcut', () => {
+  const policy = source.slice(0, source.indexOf('function announceTextMode'));
+  for (const [userAgent, webdriver, search, expected] of [
+    ['HeadlessChrome', true, '', true],
+    ['Lighthouse', false, '', true],
+    ['Chrome', false, '', false],
+    ['Chrome', true, '?atlas3d=1', false],
+    ['HeadlessChrome', true, '?atlas3d=0', true],
+    ['HeadlessChrome', true, '?other=atlas3d%3D1', true],
+    ['HeadlessChrome', true, '?atlas3d=1', false]
+  ]) {
+    assert.equal(vm.runInNewContext(policy + '\\nshouldUseStaticAuditMode()'.replace('\\n', '\n'), {
+      navigator: { userAgent, webdriver }, window: { location: { search } }, URLSearchParams
+    }), expected, search + ' / ' + userAgent);
+  }
 });
