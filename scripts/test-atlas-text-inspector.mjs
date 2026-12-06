@@ -6,14 +6,25 @@ import vm from 'node:vm';
 const atlas = new URL('../site/public-route-patch/atlas/', import.meta.url);
 const source = readFileSync(new URL('atlas-3d-bootstrap.js', atlas), 'utf8');
 const hotspots = JSON.parse(readFileSync(new URL('data/hotspots-v4.json', atlas), 'utf8'));
-function fixture() {
-  const stub = () => Object.assign(new EventTarget(), { dataset: {}, classList: { add() {} }, textContent: '' });
+function fixture({ read = async () => ({ ok: true, json: async () => hotspots }) } = {}) {
+  const stub = () => Object.assign(new EventTarget(), {
+    dataset: {}, classList: { add() {} }, textContent: '',
+    getAttribute(name) { return this[name] ?? null; },
+    setAttribute(name, value) { this[name] = value; },
+    removeAttribute(name) { delete this[name]; }
+  });
   const host = stub(), fallback = stub(), root = stub(), leaf = stub(), title = stub(), copy = stub(), kicker = stub(), link = stub();
+  const reset = stub();
+  title.textContent = 'Select a structure';
+  copy.textContent = 'Select a plant structure to inspect it.';
+  kicker.textContent = 'Interactive anatomy';
+  link.href = '#systems';
+  link.textContent = 'Explore all plant systems →';
   root.dataset.plantFocus = 'root-system';
   leaf.dataset.plantFocus = 'leaf-module';
   fallback.querySelector = () => null;
   const selectors = {
-    '[data-plant-3d]': host, '[data-plant-fallback]': fallback,
+    '[data-plant-3d]': host, '[data-plant-fallback]': fallback, '[data-plant-reset]': reset,
     '[data-inspector-title]': title, '[data-inspector-copy]': copy,
     '[data-inspector-kicker]': kicker, '[data-inspector-link]': link
   };
@@ -27,10 +38,10 @@ function fixture() {
     fetch: async url => {
       assert.equal(url, '/atlas/data/hotspots-v4.json');
       requests++;
-      return { ok: true, json: async () => hotspots };
+      return read();
     }
   });
-  return { host, fallback, root, leaf, title, copy, link, window, requests: () => requests };
+  return { host, fallback, root, leaf, title, copy, kicker, link, reset, window, requests: () => requests };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -69,6 +80,59 @@ test('never overwrite the active 3D renderer inspector', async () => {
   assert.equal(f.title.textContent, '3D renderer owns the inspector');
 });
 
+
+test('reset restores the text inspector without requesting new data', async () => {
+  const f = fixture();
+  f.root.dispatchEvent(new Event('click'));
+  await flush();
+  assert.equal(f.title.textContent, 'Root system');
+  f.reset.dispatchEvent(new Event('click'));
+  assert.equal(f.title.textContent, 'Select a structure');
+  assert.equal(f.kicker.textContent, 'Interactive anatomy');
+  assert.equal(f.copy.textContent, 'Select a plant structure to inspect it.');
+  assert.equal(f.link.href, '#systems');
+  assert.equal(f.link.textContent, 'Explore all plant systems →');
+  assert.equal(f.requests(), 1);
+});
+
+test('a pending text selection cannot undo a reset', async () => {
+  let finish;
+  const f = fixture({ read: () => new Promise(resolve => { finish = resolve; }) });
+  f.root.dispatchEvent(new Event('click'));
+  f.reset.dispatchEvent(new Event('click'));
+  finish({ ok: true, json: async () => hotspots });
+  await flush();
+  assert.equal(f.title.textContent, 'Select a structure');
+  f.leaf.dispatchEvent(new Event('click'));
+  await flush();
+  assert.equal(f.link.href, '/atlas/leaf-module/');
+  assert.equal(f.requests(), 1, 'the reset leaves successfully fetched anatomy data reusable');
+});
+
+test('reset clears an error and the next structure can retry the data', async () => {
+  let attempts = 0;
+  const f = fixture({ read: async () => ++attempts === 1
+    ? { ok: false, status: 503 }
+    : { ok: true, json: async () => hotspots } });
+  f.root.dispatchEvent(new Event('click'));
+  await flush();
+  assert.equal(f.title.textContent, 'Structure preview unavailable');
+  f.reset.dispatchEvent(new Event('click'));
+  assert.equal(f.title.textContent, 'Select a structure');
+  f.leaf.dispatchEvent(new Event('click'));
+  await flush();
+  assert.equal(f.link.href, '/atlas/leaf-module/');
+  assert.equal(f.requests(), 2);
+});
+
+test('reset leaves the active graphics inspector to the renderer', () => {
+  const f = fixture();
+  f.host.dataset.controlsReady = 'true';
+  f.title.textContent = 'Renderer-owned inspector';
+  f.reset.dispatchEvent(new Event('click'));
+  assert.equal(f.title.textContent, 'Renderer-owned inspector');
+  assert.equal(f.requests(), 0);
+});
 
 test('explicit browser qualification bypasses only the static audit shortcut', () => {
   const policy = source.slice(0, source.indexOf('function announceTextMode'));
