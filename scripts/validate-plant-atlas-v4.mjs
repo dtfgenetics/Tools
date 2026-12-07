@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -90,9 +91,16 @@ if (diagnosticIntakeSchema) {
 }
 
 const index = read('index.html');
+const anatomyIndexPath = '/atlas/atlas-anatomy-index-v1.js';
+const anatomyIndexDigest = createHash('sha256')
+  .update(read('atlas-anatomy-index-v1.js')).digest('hex').slice(0, 16);
+const anatomyIndexSources = [...index.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)]
+  .map(match => match[1])
+  .filter(src => src === anatomyIndexPath || src.startsWith(anatomyIndexPath + '?'));
+ok(anatomyIndexSources.length === 1 && anatomyIndexSources[0] === anatomyIndexPath + '?v=' + anatomyIndexDigest,
+  `The Atlas anatomy script must load exactly once with its current content version (?v=${anatomyIndexDigest}).`);
 for (const token of [
   '/atlas/atlas-v5.css',
-  '/atlas/atlas-anatomy-index-v1.js',
   '/atlas/atlas-3d-bootstrap.js',
   'data-anatomy-index',
   'data-atlas-tour',
