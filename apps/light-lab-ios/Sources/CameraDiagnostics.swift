@@ -16,7 +16,7 @@ final class CameraDiagnostics: ObservableObject {
     private let worker = CameraWorker()
     private var generation = UUID()
 
-    func start(front: Bool, seconds: Double, iso: Double) {
+    func start(front: Bool, seconds: Double, iso: Double, continuous: Bool = true) {
         guard !running, seconds.isFinite, seconds > 0, seconds <= 0.25,
               iso.isFinite, iso > 0, iso <= Double(Float.greatestFiniteMagnitude) else { status = "Invalid diagnostic exposure or ISO."; return }
         let token = UUID()
@@ -25,7 +25,7 @@ final class CameraDiagnostics: ObservableObject {
             DispatchQueue.main.async {
                 guard let self = self, self.generation == token, self.running else { return }
                 guard granted else { self.status = "Camera permission denied. Enable access in Settings."; self.running = false; return }
-                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso)) { [weak self] message, result, finished in
+                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous) { [weak self] message, result, finished in
                     DispatchQueue.main.async {
                         guard let self = self, self.generation == token else { return }
                         self.status = message
@@ -53,14 +53,21 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var update: Update?
     private var token = UUID()
     private var ready = false
+    private var continuous = false
+    private var startedAt = DispatchTime.now()
+    private var lastWindowAt = DispatchTime.now()
+    private var lastTimestamp = -1.0
     private var frameLayout: (width: Int, height: Int, stride: Int)?
 
-    func start(front: Bool, exposure: Exposure, update: @escaping Update) {
+    func start(front: Bool, exposure: Exposure, continuous: Bool, update: @escaping Update) {
         queue.async {
             self.cleanup()
             self.token = UUID()
             let current = self.token
             self.update = update
+            self.continuous = continuous
+            self.startedAt = .now()
+            self.lastWindowAt = self.startedAt
             guard let series = CaptureSeries(requested: exposure),
                   let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back),
                   device.isExposureModeSupported(.custom) else {
@@ -113,19 +120,30 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 }
                 device.unlockForConfiguration()
                 self.update?("Collecting matching frames…", nil, false)
-                self.queue.asyncAfter(deadline: .now() + 15) {
-                    if self.token == current, self.session != nil {
-                        self.finish("Capture timed out: insufficient matching exposure metadata or valid frames.")
-                    }
-                }
+                self.watchdog(current)
             } catch { self.finish("Camera setup failed: " + error.localizedDescription) }
+        }
+    }
+
+    // Bounded diagnostic session and no indefinitely stale live readings.
+    private func watchdog(_ current: UUID) {
+        queue.asyncAfter(deadline: .now() + 1) {
+            guard self.token == current, self.session != nil else { return }
+            let now = DispatchTime.now().uptimeNanoseconds
+            if now - self.lastWindowAt.uptimeNanoseconds >= 15_000_000_000 {
+                self.finish("No fresh matching frames. Check the camera and lighting.")
+            } else if now - self.startedAt.uptimeNanoseconds >= 300_000_000_000 {
+                self.finish("Diagnostic session ended. Start again to continue.")
+            } else {
+                self.watchdog(current)
+            }
         }
     }
 
     func stop() { queue.async { self.cleanup() } }
 
     private func cleanup() {
-        token = UUID(); ready = false; frameLayout = nil
+        token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
         output = nil; session = nil; device = nil; series = nil; update = nil
@@ -147,7 +165,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         else { return }
         let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
-        guard exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02),
+        guard timestamp.isFinite, timestamp > lastTimestamp,
+              exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02),
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), stride = CVPixelBufferGetBytesPerRow(buffer)
         let result: DiagnosticSignal? = {
@@ -163,9 +182,10 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: seconds, iso: iso,
                                           relativeSignal: result.relativeSignal)) else { return }
         self.series = series
+        lastTimestamp = timestamp
         frameLayout = (width, height, stride)
         if !series.complete {
-            update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false)
+            if !continuous { update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false) }
             return
         }
         let envelope = Export(schema: "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
@@ -173,11 +193,17 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                               camera: device.position == .front ? "front" : "back", width: width, height: height,
                               samples: series.samples)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let json = (try? encoder.encode(envelope)).flatMap { String(data: $0, encoding: .utf8) }
+        if continuous, let json = json, let next = CaptureSeries(target: series.target, requested: series.requested) {
+            self.series = next
+            lastWindowAt = .now()
+            update?("Live relative signal · not calibrated", json, false)
+            return
+        }
         // End capture only after returning from the sample-buffer delegate.
         // stopRunning is synchronous and must not block an active delivery callback.
         ready = false
         let current = token
-        let json = (try? encoder.encode(envelope)).flatMap { String(data: $0, encoding: .utf8) }
         queue.async {
             guard self.token == current else { return }
             if let json = json { self.finish("Ten matching diagnostic frames captured. Relative signal only.", result: json) }
