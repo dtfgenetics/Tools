@@ -54,11 +54,21 @@ public struct IOSCalibrationCorpus: Codable, Sendable {
         public let reference: Double
         public let sameSetupConfirmed: Bool
         public let capture: IOSReferenceCapture
+        public init(id: String, session: String, phase: Phase, reference: Double, sameSetupConfirmed: Bool, capture: IOSReferenceCapture) {
+            self.id=id; self.session=session; self.phase=phase; self.reference=reference
+            self.sameSetupConfirmed=sameSetupConfirmed; self.capture=capture
+        }
     }
     public let physicalUnit: String, diffuser: String, spectrum: String
     public let referenceInstrument: String, referenceCalibration: String
     public let basis: Basis
     public let observations: [Observation]
+
+    public init(physicalUnit: String, diffuser: String, spectrum: String, referenceInstrument: String, referenceCalibration: String, basis: Basis, observations: [Observation]) {
+        self.physicalUnit=physicalUnit; self.diffuser=diffuser; self.spectrum=spectrum
+        self.referenceInstrument=referenceInstrument; self.referenceCalibration=referenceCalibration
+        self.basis=basis; self.observations=observations
+    }
 
     private static func label(_ value: String) -> Bool {
         !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && value.count <= 200

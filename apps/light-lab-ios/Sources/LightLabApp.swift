@@ -62,6 +62,11 @@ struct MeterHome: View {
     @State private var held: String?
     @State private var history: [SavedCapture] = []
     @State private var notice = ""
+    @State private var calibrationDraft: IOSCalibrationDraft?
+    @State private var activeCalibration: IOSCalibrationDraft?
+    @State private var calibrationLab = false
+    @State private var confirmProfile = false
+    @State private var profileSessionConfirmed = false
 
     private func summary(_ report: String?) -> RelativeWindow? {
         guard let data = report?.data(using: .utf8) else { return nil }
@@ -69,6 +74,15 @@ struct MeterHome: View {
     }
     private var shownReport: String? { camera.running ? (held ?? camera.report) : nil }
 
+    private func experimentalValue(_ report: String?) -> Double? {
+        guard profileSessionConfirmed,let d=activeCalibration,let data=report?.data(using:.utf8),
+              let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data) else{return nil}
+        return d.corpus.estimate(capture:capture,physicalUnit:d.physicalUnit,diffuser:d.diffuser,spectrum:d.spectrum,sameSetupConfirmed:true)
+    }
+    private var valueText: String {
+        if activeCalibration != nil {return experimentalValue(shownReport)?.formatted(.number.precision(.significantDigits(4))) ?? "—"}
+        return summary(shownReport)?.mean.formatted(.number.precision(.significantDigits(4))) ?? "—"
+    }
     var body: some View {
         TabView(selection: $tab) {
             NavigationStack { meter }.tabItem { Label("Meter", systemImage: "gauge.with.dots.needle.50percent") }.tag(0)
@@ -77,13 +91,17 @@ struct MeterHome: View {
             NavigationStack { more }.tabItem { Label("More", systemImage: "ellipsis") }.tag(3)
         }
         .tint(.green)
+        .sheet(isPresented:$calibrationLab){IOSCalibrationLab(draft:$calibrationDraft){d in activeCalibration=d;profileSessionConfirmed=false;tab=0}}
+        .confirmationDialog("Confirm reference setup",isPresented:$confirmProfile,titleVisibility:.visible){
+            Button("Confirm and start"){if let d=activeCalibration {held=nil;profileSessionConfirmed=true;camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:true,automatic:false)}}
+        } message:{Text("Confirm the same physical phone, camera, diffuser, spectrum and orientation. Experimental estimates are not certified.")}
         .task {
             do { history = try LocalHistory.load() }
             catch { notice = "Could not load local history: " + error.localizedDescription }
         }
         .onChange(of: phase) { _, value in if value != .active { camera.stop(); held = nil } }
         .onChange(of: tab) { _, value in if value != 0 { camera.stop(); held = nil } }
-        .onChange(of: camera.running) { _, value in if !value { held = nil } }
+        .onChange(of: camera.running) { _, value in if !value { held = nil;profileSessionConfirmed=false } }
         .onChange(of: camera.report) { _, value in if value == nil { held = nil } }
         .onDisappear { camera.stop() }
     }
@@ -91,16 +109,16 @@ struct MeterHome: View {
     private var meter: some View {
         ScrollView {
             VStack(spacing: 24) {
-                Label("Relative light signal", systemImage: "sun.max")
+                Label(activeCalibration.map { "Experimental " + $0.basis.rawValue.uppercased() } ?? "Relative light signal", systemImage: "sun.max")
                     .font(.headline)
                 VStack(spacing: 12) {
-                    Text(summary(shownReport)?.mean.formatted(.number.precision(.significantDigits(4))) ?? "—")
+                    Text(valueText)
                         .font(.system(size: 54, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
-                        .accessibilityLabel("Relative signal")
-                        .accessibilityValue(summary(shownReport)?.mean.formatted(.number.precision(.significantDigits(4))) ?? "Unavailable")
-                    Text(held != nil ? "Held diagnostic reading" : "Uncalibrated · relative units only")
+                        .accessibilityLabel(activeCalibration == nil ? "Relative signal" : "Experimental reference estimate")
+                        .accessibilityValue(valueText == "—" ? "Unavailable" : valueText)
+                    Text(activeCalibration.map { (held != nil ? "Held · " : "") + ($0.basis == .lux ? "lx" : "µmol/m²/s") + " · experimental, not certified" } ?? (held != nil ? "Held diagnostic reading" : "Uncalibrated · relative units only"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -114,6 +132,7 @@ struct MeterHome: View {
 
                 Button {
                     if camera.running { camera.stop(); held = nil }
+                    else if activeCalibration != nil { confirmProfile=true }
                     else if automatic {
                         held = nil
                         camera.start(front: front, seconds: 0.01, iso: 100, continuous: continuous, automatic: true)
@@ -134,14 +153,14 @@ struct MeterHome: View {
                         if held != nil { held = nil }
                         else { held = shownReport }
                     } label: { Label(held == nil ? "Hold" : "Resume", systemImage: held == nil ? "pause" : "play") }
-                    .disabled(summary(shownReport) == nil)
+                    .disabled(activeCalibration == nil ? summary(shownReport) == nil : experimentalValue(shownReport) == nil)
                     Button {
                         if let report = shownReport { save(report) }
                     } label: { Label("Save", systemImage: "bookmark") }
                     .disabled(summary(shownReport) == nil)
                 }
                 .buttonStyle(.bordered)
-                if let stats = summary(shownReport) {
+                if activeCalibration == nil, let stats = summary(shownReport) {
                     HStack {
                         VStack { Text("Minimum").font(.caption); Text(stats.minimum.formatted(.number.precision(.significantDigits(4)))) }
                         Spacer()
@@ -149,6 +168,7 @@ struct MeterHome: View {
                     }
                     .padding(.horizontal)
                 }
+                if activeCalibration != nil {Button("Use relative meter"){camera.stop();held=nil;profileSessionConfirmed=false;activeCalibration=nil}.buttonStyle(.bordered)}
                 if !notice.isEmpty { Text(notice).font(.footnote) }
                 Text("Physical light units require validated calibration. No photos are saved or uploaded.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -211,7 +231,8 @@ struct MeterHome: View {
                 }
             }
             Section("Calibration") {
-                Text("Physical units are unavailable until a compatible calibration profile is verified.")
+                Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
+                Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
             }
             Section("Privacy and access") {
                 Text("Free, offline diagnostics. No account required. Saved readings stay on this device unless shared.")

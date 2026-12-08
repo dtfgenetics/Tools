@@ -218,7 +218,12 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         guard let result = SignalDiagnostics.signal(stats: stats, exposure: Exposure(seconds: seconds, iso: iso)),
               series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: seconds, iso: iso,
-                                          relativeSignal: result.relativeSignal)) else { return }
+                                          relativeSignal: result.relativeSignal)) else {
+            // Fixed-setting reference mode must not retain a previous estimate through an invalid frame.
+            self.series = CaptureSeries(target: series.target, requested: series.requested)
+            update?("Invalid or out-of-range camera signal. Collecting a fresh window…", nil, false)
+            return
+        }
         self.series = series
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
