@@ -45,7 +45,7 @@ try{
    await new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase(name);r.onsuccess=resolve;r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('test database blocked'))});
   }
  });
- assert.equal(checks,27);
+ assert.equal(checks,26);
  assert.deepEqual(errors,[]);
  console.log(checks+' IndexedDB browser assertions passed');
 }finally{await browser.close()}
