@@ -31,6 +31,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button capture, share, stop;
     private CheckBox burst, autoExposure;
     private Button temporalCapture;
+    private TextView temporalReading;
     private boolean requestedBurst, requestedLive, requestedTemporal;
     private TextView liveReading;
     private Button live, experimental, hold, historyButton;
@@ -58,6 +59,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive, temporal;
         final TemporalCaptureGuard temporalGuard=new TemporalCaptureGuard();
+        final long[] temporalTimestamps=new long[64];
+        final double[][] temporalSignals=new double[64][4];
         long minExposure, maxExposure, lastTimestamp=-1;
         LiveRawEngine engine=new LiveRawEngine();
         NativeReferenceProfile profile;
@@ -103,7 +106,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         capture=new Button(this); capture.setText("Capture RAW diagnostics"); advanced.addView(capture); capture.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=false;requestedBurst=burst.isChecked();begin();});
         temporalCapture=new Button(this);temporalCapture.setText("Capture 64 temporal diagnostic frames");advanced.addView(temporalCapture);
         temporalCapture.setOnClickListener(v->{if(run!=null)return;pendingPair=null;pendingProfile=null;requestedTemporal=true;requestedLive=false;requestedBurst=false;begin();});
-        text(advanced,"Temporal capture uses fixed manual ISO/exposure and exports frame statistics only. Keep phone and lighting geometry stationary. Frequency may remain unresolved.",14);
+        text(advanced,"Temporal capture uses fixed manual ISO/exposure. Keep phone and lighting geometry stationary. Frequency may remain unresolved.",14);
+        temporalReading=text(advanced,"Temporal result: no completed capture",14);
         burst=new CheckBox(this);burst.setText("Collect 10 frames at fixed settings");advanced.addView(burst);
         autoExposure=new CheckBox(this);autoExposure.setText("Automatic exposure (fixed ISO, experimental)");advanced.addView(autoExposure);autoExposure.setChecked(true);
         text(advanced,"Automatic mode applies only to uncalibrated live RAW measurements. Reference capture and reference estimates retain fixed settings.",14);
@@ -204,6 +208,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=r.temporal?64:(requestedBurst||r.pair!=null)?10:1;
             run=r;capture.setEnabled(false);temporalCapture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();renderGrid();
+            if(r.temporal)temporalReading.setText("Temporal result: collecting 64 frames…");
             if(r.temporal)handler.postDelayed(()->{if(run==r)finish(r,"Temporal capture timed out; incomplete series discarded.");},75000);
             if(r.continuous)handler.postDelayed(()->{if(run==r)finish(r,"Five-minute diagnostic limit reached; restart to continue.");},300_000);
             r.reader=ImageReader.newInstance(r.size.getWidth(),r.size.getHeight(),ImageFormat.RAW_SENSOR,2);
@@ -266,6 +271,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
                    !r.temporalGuard.accept(ts,exposure,gain,white,stats.samples))throw new IllegalArgumentException("Temporal capture metadata or timing changed");
                 LiveRawEngine.Reading check=r.engine.accept(stats.mean,stats.clippedFraction,r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL),white,exposure,gain);
                 if(check.state!=LiveRawEngine.State.OK)throw new IllegalArgumentException("Invalid temporal signal: "+check.state);
+                int i=r.frames.length();float[] black=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL);
+                r.temporalTimestamps[i]=ts;
+                for(int site=0;site<4;site++)r.temporalSignals[i][site]=(stats.mean[site]-black[site])/(exposure/1e9);
             }
             if(r.continuous){if(r.image.getWidth()!=r.size.getWidth()||r.image.getHeight()!=r.size.getHeight())throw new IllegalArgumentException("Live layout changed");handleLive(r,ts,exposure,gain,white,stats);return;}
             JSONObject j=new JSONObject();j.put("schema","thc-light-raw-diagnostic@1");j.put("deviceModel",Build.MODEL);j.put("manufacturer",Build.MANUFACTURER);j.put("buildId",Build.ID);j.put("firmwareFingerprint",Build.FINGERPRINT);j.put("cameraId",r.id);j.put("timestampNs",ts.toString());j.put("capturedAtEpochMs",System.currentTimeMillis());
@@ -287,6 +295,21 @@ public final class MainActivity extends Activity implements SensorEventListener 
             series.put("schema","thc-light-raw-series@1");series.put("status","uncalibrated");
             series.put("frames",r.frames);series.put("frameCount",r.frames.length());
             if(r.pair!=null){draft.append(r.pair,series);}
+            if(r.temporal){
+                TemporalLightSummary result=TemporalLightSummary.analyze(r.temporalTimestamps,r.temporalSignals,exposure);
+                if(result==null)throw new IllegalArgumentException("Temporal analysis rejected");
+                JSONObject summary=new JSONObject().put("status","sampled-temporal-diagnostic-not-flicker-certification")
+                    .put("frameCount",result.frames).put("durationSeconds",result.durationSeconds).put("medianSampleRateHz",result.sampleRateHz)
+                    .put("maxIntervalDeviationPercent",result.intervalDeviationPercent).put("combinedCvPercent",result.combinedCvPercent)
+                    .put("observedModulationPercentPerSite",new JSONArray(result.modulationPercent)).put("frequencyReason",result.frequencyReason)
+                    .put("sampledFrequencyHz",result.sampledHz==null?JSONObject.NULL:result.sampledHz)
+                    .put("fitR2",result.fitR2==null?JSONObject.NULL:result.fitR2)
+                    .put("sourceFrequencyVerified",false).put("aliasingCannotBeExcluded",true);
+                series.put("temporalSummary",summary);
+                double max=Arrays.stream(result.modulationPercent).max().orElse(0);
+                temporalReading.setText(String.format(Locale.US,"Observed modulation (max site): %.1f%%\\nVariation: %.1f%% CV • %.1f samples/s\\n%s\\nSampled only; aliasing possible. Not a flicker safety test.",max,result.combinedCvPercent,result.sampleRateHz,
+                    result.sampledHz==null?"Frequency unresolved: "+result.frequencyReason:String.format(Locale.US,"Sampled periodicity: %.2f Hz (not source frequency)",result.sampledHz)));
+            }
             report=series.toString(2);finish(r,r.pair==null?"Diagnostic capture complete. Share JSON under Advanced capture settings.":"Reference pair saved locally. Laboratory screening still required.");share.setEnabled(true);
         }catch(Exception e){finish(r,"Diagnostic rejected: "+e.getMessage());}
     }
@@ -443,6 +466,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }).setNegativeButton("Close",null).show();
     }
     private void finish(Run r,String message){if(run!=r)return;run=null;
+        if(r.temporal&&report==null)temporalReading.setText("Temporal result unavailable: "+(message==null?"Capture ended":message));
         invalidateEstimate(r);historyButton.setEnabled(true);if(gridRun==r&&grid!=null)grid.cancel();renderGrid();
         if(r.lightSession!=null&&r.lightSession.count()>0){
             try{LightSession s=r.lightSession;
