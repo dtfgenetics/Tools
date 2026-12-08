@@ -1,0 +1,30 @@
+name: Light Lab iOS diagnostic signal
+on:
+  pull_request:
+    paths:
+      - 'light-engine/ios-signal/**'
+      - '.github/workflows/light-lab-ios-signal.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'light-engine/ios-signal/**'
+      - '.github/workflows/light-lab-ios-signal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signal-tests:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact head and run signal tests
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          swift --version
+          swift test --package-path light-engine/ios-signal
