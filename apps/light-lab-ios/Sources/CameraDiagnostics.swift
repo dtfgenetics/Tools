@@ -16,7 +16,7 @@ final class CameraDiagnostics: ObservableObject {
     private let worker = CameraWorker()
     private var generation = UUID()
 
-    func start(front: Bool, seconds: Double, iso: Double, continuous: Bool = true) {
+    func start(front: Bool, seconds: Double, iso: Double, continuous: Bool = true, automatic: Bool = true) {
         guard !running, seconds.isFinite, seconds > 0, seconds <= 0.25,
               iso.isFinite, iso > 0, iso <= Double(Float.greatestFiniteMagnitude) else { status = "Invalid diagnostic exposure or ISO."; return }
         let token = UUID()
@@ -25,11 +25,12 @@ final class CameraDiagnostics: ObservableObject {
             DispatchQueue.main.async {
                 guard let self = self, self.generation == token, self.running else { return }
                 guard granted else { self.status = "Camera permission denied. Enable access in Settings."; self.running = false; return }
-                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous) { [weak self] message, result, finished in
+                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic) { [weak self] message, result, finished in
                     DispatchQueue.main.async {
                         guard let self = self, self.generation == token else { return }
                         self.status = message
                         if let result = result { self.report = result }
+                        else if !finished { self.report = nil }
                         if finished { self.running = false }
                     }
                 }
@@ -54,12 +55,13 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var token = UUID()
     private var ready = false
     private var continuous = false
+    private var shutter: AutomaticShutter?
     private var startedAt = DispatchTime.now()
     private var lastWindowAt = DispatchTime.now()
     private var lastTimestamp = -1.0
     private var frameLayout: (width: Int, height: Int, stride: Int)?
 
-    func start(front: Bool, exposure: Exposure, continuous: Bool, update: @escaping Update) {
+    func start(front: Bool, exposure: Exposure, continuous: Bool, automatic: Bool, update: @escaping Update) {
         queue.async {
             self.cleanup()
             self.token = UUID()
@@ -68,12 +70,10 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.continuous = continuous
             self.startedAt = .now()
             self.lastWindowAt = self.startedAt
-            guard let series = CaptureSeries(requested: exposure),
-                  let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back),
+            guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back),
                   device.isExposureModeSupported(.custom) else {
                 self.finish("Selected camera does not support manual exposure."); return
             }
-            self.series = series
             self.device = device
             let s = AVCaptureSession()
             let out = AVCaptureVideoDataOutput()
@@ -98,11 +98,26 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 s.startRunning()
                 guard s.isRunning else { self.finish("Camera session did not start."); return }
                 let format = device.activeFormat
-                guard exposure.seconds >= format.minExposureDuration.seconds,
-                      exposure.seconds <= format.maxExposureDuration.seconds,
-                      exposure.iso >= Double(format.minISO), exposure.iso <= Double(format.maxISO) else {
+                var selected = exposure
+                if automatic {
+                    let videoLimit = device.activeVideoMaxFrameDuration.seconds
+                    let maximum = min(0.25, format.maxExposureDuration.seconds,
+                                      videoLimit.isFinite && videoLimit > 0 ? videoLimit : 0.25)
+                    guard let controller = AutomaticShutter(minimum: format.minExposureDuration.seconds, maximum: maximum) else {
+                        self.finish("Automatic exposure unavailable on this camera."); return
+                    }
+                    self.shutter = controller
+                    selected.seconds = min(controller.maximum, max(controller.minimum, exposure.seconds))
+                    selected.iso = Double(format.minISO)
+                }
+                // Shutter decisions use the bounded requested value rather than noisy EXIF values.
+                guard selected.seconds >= format.minExposureDuration.seconds,
+                      selected.seconds <= format.maxExposureDuration.seconds,
+                      selected.iso >= Double(format.minISO), selected.iso <= Double(format.maxISO),
+                      let initial = CaptureSeries(requested: selected) else {
                     self.finish("Requested exposure or ISO outside active camera format."); return
                 }
+                self.series = initial
                 try device.lockForConfiguration()
                 if format.isVideoHDRSupported {
                     device.automaticallyAdjustsVideoHDREnabled = false
@@ -114,8 +129,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                     device.unlockForConfiguration(); self.finish("Locked white balance unavailable."); return
                 }
                 device.setWhiteBalanceModeLocked(with: .init(redGain: 1, greenGain: 1, blueGain: 1), completionHandler: nil)
-                device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
-                                             iso: Float(exposure.iso)) { _ in
+                device.setExposureModeCustom(duration: CMTime(seconds: selected.seconds, preferredTimescale: 1_000_000_000),
+                                             iso: Float(selected.iso)) { _ in
                     self.queue.async { if self.token == current { self.ready = true } }
                 }
                 device.unlockForConfiguration()
@@ -143,7 +158,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     func stop() { queue.async { self.cleanup() } }
 
     private func cleanup() {
-        token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1
+        token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1; shutter = nil
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
         output = nil; session = nil; device = nil; series = nil; update = nil
@@ -164,21 +179,44 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               let seconds = (exif[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue,
               let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         else { return }
-        let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        let presentation = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        let timestamp = presentation.seconds
         guard timestamp.isFinite, timestamp > lastTimestamp,
               exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02),
               CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), stride = CVPixelBufferGetBytesPerRow(buffer)
-        let result: DiagnosticSignal? = {
+        let stats: FrameStats? = {
             defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
             guard height > 0, stride > 0, height <= 16_000_000 / stride,
                   let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
             if let layout = frameLayout, layout.width != width || layout.height != height || layout.stride != stride { return nil }
             let bytes = Array(UnsafeRawBufferPointer(start: base, count: height * stride))
-            return SignalDiagnostics.analyze(bgra: bytes, width: width, height: height, bytesPerRow: stride,
-                                             exposure: Exposure(seconds: seconds, iso: iso))
+            return SignalDiagnostics.frameStats(bgra: bytes, width: width, height: height, bytesPerRow: stride)
         }()
-        guard let result = result,
+        guard let stats = stats, stats.sampleCount > 0 else { return }
+        lastTimestamp = timestamp
+        frameLayout = (width, height, stride)
+        if let shutter = shutter {
+            switch shutter.decide(seconds: series.requested.seconds, luma: stats.meanLinearLuma,
+                                  clipped: stats.saturatedFraction > 0) {
+            case .adjust(let next):
+                ready = false
+                update?("Adjusting exposure…", nil, false)
+                let requested = Exposure(seconds: next, iso: series.requested.iso)
+                let current = token
+                queue.async { self.changeExposure(requested, token: current) }
+                return
+            case .tooDark, .tooBright, .invalid:
+                let decision = shutter.decide(seconds: series.requested.seconds, luma: stats.meanLinearLuma,
+                                              clipped: stats.saturatedFraction > 0)
+                // Invalidate incomplete and previously displayed windows at an unusable setting.
+                self.series = CaptureSeries(target: series.target, requested: series.requested)
+                update?(decision == .tooDark ? "Not enough light" : decision == .tooBright ? "Too much light" : "Invalid camera signal", nil, false)
+                return
+            case .stay: break
+            }
+        }
+        guard let result = SignalDiagnostics.signal(stats: stats, exposure: Exposure(seconds: seconds, iso: iso)),
               series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: seconds, iso: iso,
                                           relativeSignal: result.relativeSignal)) else { return }
         self.series = series
@@ -209,6 +247,22 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             if let json = json { self.finish("Ten matching diagnostic frames captured. Relative signal only.", result: json) }
             else { self.finish("Diagnostic export failed.") }
         }
+    }
+
+    private func changeExposure(_ exposure: Exposure, token current: UUID) {
+        guard token == current, let device = device, let previous = series,
+              let next = CaptureSeries(target: previous.target, requested: exposure) else { return }
+        do {
+            try device.lockForConfiguration()
+            series = next
+            device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
+                                         iso: Float(exposure.iso)) { _ in
+                self.queue.async {
+                    if self.token == current { self.ready = true }
+                }
+            }
+            device.unlockForConfiguration()
+        } catch { finish("Unable to adjust exposure: " + error.localizedDescription) }
     }
 
     private struct Export: Encodable {
