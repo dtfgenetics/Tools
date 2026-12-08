@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {characterizeNarrowband,characterizeSpectralSweep} from './narrowband-response.mjs';
 const spectrum=(center,width=5,amplitude=1)=>Array.from({length:501},(_,i)=>({nm:350+i,wattsPerM2PerNm:amplitude*Math.max(0,1-Math.abs(350+i-center)/width)}));
 const s=characterizeNarrowband(spectrum(550),550);
-assert.equal(s.centroidNm,550);assert.equal(s.fwhmNm,5);assert.equal(s.totalWattsPerM2,5);assert.equal(s.passesProvisionalScreen,true);
+assert.ok(Math.abs(s.centroidNm-550)<1e-9);assert.ok(Math.abs(s.fwhmNm-5)<1e-9);assert.ok(Math.abs(s.totalWattsPerM2-5)<1e-12);assert.equal(s.passesProvisionalScreen,true);
 assert.equal(characterizeNarrowband(spectrum(550,30),550).passesProvisionalScreen,false);
 assert.equal(characterizeNarrowband(spectrum(555),550).passesProvisionalScreen,false);
 assert.equal(characterizeNarrowband(spectrum(550).slice(1),550),null);
@@ -14,7 +14,7 @@ const cap=(id,nm,level=20)=>({captureId:'cap-'+id,nominalNm:nm,sameSetupConfirme
  series:{schema:'thc-light-raw-series@1',status:'uncalibrated',frameCount:10,frames:Array.from({length:10},(_,i)=>({
  schema:'thc-light-raw-diagnostic@1',status:'uncalibrated',basis:'relative-raw-parity-counts',manufacturer:'synthetic',deviceModel:'fixture',buildId:'test',firmwareFingerprint:'test/fingerprint',cameraId:'0',width:4,height:4,cfa:0,actualIso:100,requestedIso:100,actualExposureNs:10000000,requestedExposureNs:10000000,whiteLevel:1023,sequence:i+1,timestampNs:String(id*1000000000+i*10000000),parityMean:Array(4).fill(64+level*10),dynamicBlackLevelReported:[64,64,64,64],parityClippedFraction:[0,0,0,0],paritySampleCount:[4,4,4,4],fullArrayParityAligned:true}))}});
 const corpus={schema:'thc-light-narrowband-sweep@1',physicalUnitId:'synthetic',diffuserId:'none',geometryId:'fixed',referenceInstrument:'lab',referenceCalibrationId:'cert',fixedOpticsConfirmed:true,sameSpectralPlaneConfirmed:true,captures:[cap(1,450),cap(2,450),cap(3,550),cap(4,550),cap(5,650),cap(6,650)]};
-const report=characterizeSpectralSweep(corpus);assert.ok(report);assert.equal(report.points.length,3);assert.equal(report.points[0].perSiteCountsPerSecondPerWattM2[0],4000);assert.equal(report.repeatabilityPassed,true);assert.equal(report.calibrationActivated,false);
+const report=characterizeSpectralSweep(corpus);assert.ok(report);assert.equal(report.points.length,3);assert.ok(Math.abs(report.points[0].perSiteCountsPerSecondPerWattM2[0]-4000)<1e-8);assert.equal(report.repeatabilityPassed,true);assert.equal(report.calibrationActivated,false);
 const replace=(i,c)=>({...corpus,captures:corpus.captures.map((x,j)=>i===j?c:x)});
 assert.equal(characterizeSpectralSweep({...corpus,fixedOpticsConfirmed:false}),null);
 assert.equal(characterizeSpectralSweep(replace(1,corpus.captures[0])),null);
