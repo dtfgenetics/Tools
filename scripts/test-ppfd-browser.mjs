@@ -30,10 +30,35 @@ try{
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject.getAudioTracks().length),0);
  assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Camera diagnostics must never overwrite PPFD');
  assert.match(await page.$eval('#phoneCameraStatus',el=>el.textContent),/not lux or PPFD/);
+ // Inject hardware capability responses on the real stream track to exercise unsupported,
+ // ignored, confirmed and drifting settings without pretending fake-camera optical accuracy.
+ await page.evaluate(()=>{
+   const t=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0];
+   window.__exposureFixture={exposureMode:'continuous',exposureTime:100,iso:200};
+   t.getCapabilities=()=>({exposureMode:['continuous','manual'],exposureTime:{min:1,max:1000},iso:{min:50,max:800}});
+   t.getSettings=()=>({...window.__exposureFixture});
+   t.applyConstraints=async()=>{};
+ });
+ await page.$eval('#cameraControls',el=>el.open=true);
+ await page.waitForFunction(()=>!document.querySelector('#lockCameraExposure').disabled);
+ await page.click('#lockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('did not confirm'));
+ await page.evaluate(()=>{
+   const t=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0];
+   t.applyConstraints=async c=>Object.assign(window.__exposureFixture,c.advanced[0]);
+ });
+ await page.click('#lockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('Manual exposure and ISO reported'));
+ await page.evaluate(()=>window.__exposureFixture.iso=300);
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('no lock is claimed'));
+ await page.click('#unlockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('Manual exposure available'));
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'500');
  await page.evaluate(()=>{window.__cameraTestTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]});
  await page.click('#stopPhoneCamera');
  assert.equal(await page.evaluate(()=>window.__cameraTestTrack.readyState),'ended');
  assert.equal(await page.$eval('#cameraBrightness',el=>el.textContent),'—');
+ assert.equal(await page.$eval('#lockCameraExposure',el=>el.disabled),true);
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject===null),true);
  await page.evaluate(()=>{window.__cameraOriginal=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('denied','NotAllowedError'))});
  await page.click('#startPhoneCamera');
