@@ -38,6 +38,10 @@ jobs:
           node-version: '20'
       - name: Verify calibration and spectral math
         run: node light-engine/calibration/core.test.mjs
+      - name: Install Android SDK command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Verify Android SDK environment
+        run: sdkmanager --version
       - name: Build diagnostic APK
         working-directory: apps/light-lab-android
         run: |
