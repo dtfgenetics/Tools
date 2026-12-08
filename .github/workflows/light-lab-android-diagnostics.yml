@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/light-lab-android/**'
+      - 'light-engine/calibration/**'
       - '.github/workflows/light-lab-android-diagnostics.yml'
   workflow_dispatch:
 permissions:
@@ -32,6 +33,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/raw-tests"
           javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java
           java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Verify calibration and spectral math
+        run: node light-engine/calibration/core.test.mjs
       - name: Build diagnostic APK
         working-directory: apps/light-lab-android
         run: |
