@@ -8,6 +8,75 @@ const validValue=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1e9;
 const basisUnit=basis=>basis==='lux'?'lx':['ppfd','eppfd'].includes(basis)?'µmol/m²/s':null;
 const reject=reason=>{throw new Error(reason);};
 
+// Mirror the native fixed-setting ten-frame acceptance and reference fit.
+ // This verifies internal consistency only, not the authenticity of the sensor or reference.
+function iosEvidenceVerifier(corpus){
+ const mean=a=>a.reduce((s,v)=>s+v/a.length,0);
+ const positive=v=>typeof v==='number'&&Number.isFinite(v)&&v>0;
+ function accepted(c){
+  if(!c||c.schema!=='thc-light-ios-bgra-series@1'||c.status!=='uncalibrated'||
+     !label(c.hardware)||c.hardware==='unknown'||!label(c.os)||!['front','back'].includes(c.camera)||
+     !Number.isSafeInteger(c.width)||c.width<=0||!Number.isSafeInteger(c.height)||c.height<=0||
+     !Array.isArray(c.samples)||c.samples.length!==10)return null;
+  const first=c.samples[0];
+  if(!first||!positive(first.exposureSeconds)||first.exposureSeconds>.25||!positive(first.iso))return null;
+  let last=-1;
+  for(const s of c.samples){
+   if(!s||typeof s.timestampSeconds!=='number'||!Number.isFinite(s.timestampSeconds)||s.timestampSeconds<=last||s.timestampSeconds<0||
+      s.exposureSeconds!==first.exposureSeconds||s.iso!==first.iso||!positive(s.relativeSignal))return null;
+   last=s.timestampSeconds;
+  }
+  const signal=mean(c.samples.map(s=>s.relativeSignal));
+  if(!positive(signal))return null;
+  const cv=Math.sqrt(c.samples.reduce((a,s)=>a+(s.relativeSignal/signal-1)**2,0)/9);
+  if(!Number.isFinite(cv)||cv>.02)return null;
+  return {signal,start:first.timestampSeconds,end:last,identity:JSON.stringify([c.hardware,c.os,c.camera,c.width,c.height,first.exposureSeconds,first.iso])};
+ }
+ if(!corpus||!['physicalUnit','diffuser','spectrum','referenceInstrument','referenceCalibration'].every(k=>label(corpus[k]))||
+    !basisUnit(corpus.basis)||!Array.isArray(corpus.observations)||corpus.observations.length<8||corpus.observations.length>100)return null;
+ let prior=-1,identity=null,fitSession=null;
+ const ids=new Set(),fit=[],holdout=[];
+ for(const o of corpus.observations){
+  if(!o||!label(o.id)||ids.has(o.id)||!label(o.session)||o.sameSetupConfirmed!==true||!positive(o.reference))return null;
+  const c=accepted(o.capture);
+  if(!c||c.start<=prior||(identity!==null&&identity!==c.identity))return null;
+  ids.add(o.id);prior=c.end;identity=c.identity;
+  const p={signal:c.signal,reference:o.reference};
+  if(o.phase==='fit'){
+   if(holdout.length||(fitSession!==null&&fitSession!==o.session))return null;
+   fitSession=o.session;fit.push(p);
+  }else if(o.phase==='holdout'){
+   if(fitSession===null||fitSession===o.session)return null;
+   holdout.push(p);
+  }else return null;
+ }
+ if(fit.length<3||holdout.length<5||new Set(holdout.map(p=>p.signal)).size<3)return null;
+ fit.sort((a,b)=>a.signal-b.signal);
+ if(fit.some((p,i)=>i>0&&(p.signal<=fit[i-1].signal||p.reference<=fit[i-1].reference)))return null;
+ const interpolate=x=>{
+  if(!positive(x)||x<fit[0].signal||x>fit.at(-1).signal)return null;
+  for(let i=1;i<fit.length;i++)if(x<=fit[i].signal){
+   const a=fit[i-1],b=fit[i],value=a.reference+(b.reference-a.reference)*((x-a.signal)/(b.signal-a.signal));
+   return positive(value)?value:null;
+  }
+  return null;
+ };
+ const errors=[];
+ for(const p of holdout){
+  const estimate=interpolate(p.signal);if(estimate===null)return null;
+  const error=Math.abs(estimate-p.reference)/p.reference*100;
+  if(!Number.isFinite(error))return null;errors.push(error);
+ }
+ errors.sort((a,b)=>a-b);
+ if(mean(errors)>10||errors[Math.ceil(.95*errors.length)-1]>15)return null;
+ return capture=>{
+  const c=accepted(capture);
+  if(!c||c.identity!==identity||c.start<=prior)return null;
+  const value=interpolate(c.signal);
+  return value===null?null:{value,start:c.start,end:c.end};
+ };
+}
+
 function gridSummary(x){
  const ios=x.schema==='thc-light-ios-measured-grid@1';
  const id=ios?x.id:x.gridId, n=x.rows,unit=basisUnit(x.basis);
@@ -19,11 +88,20 @@ function gridSummary(x){
  if(ios){
   if(!x.calibrationEvidence||x.calibrationEvidence.basis!==x.basis||!label(x.calibrationEvidence.referenceInstrument)||!label(x.calibrationEvidence.referenceCalibration)||!Array.isArray(x.calibrationEvidence.observations)||x.calibrationEvidence.observations.length<8||x.calibrationEvidence.observations.length>100)reject('Missing iOS calibration evidence.');
   if(x.pointCaptures!==undefined&&(!Array.isArray(x.pointCaptures)||x.pointCaptures.length!==n*n))reject('Invalid iOS point evidence.');
+  const verify=x.pointCaptures===undefined?null:iosEvidenceVerifier(x.calibrationEvidence),windows=[];
+  if(x.pointCaptures!==undefined&&!verify)reject('Invalid or unscreened iOS reference evidence.');
   x.cells.forEach((c,i)=>{
    if(c===null){if(x.pointCaptures&&x.pointCaptures[i]!==null)reject('Unexpected point evidence.');return;}
    if(!c||!validValue(c.value)||typeof c.timestamp!=='number'||!Number.isFinite(c.timestamp)||c.timestamp<0||times.has(c.timestamp)||(x.pointCaptures&&!x.pointCaptures[i]))reject('Invalid iOS cell.');
-   times.add(c.timestamp);vals[i]=c.value;timestamps[i]=String(c.timestamp);
+   if(verify){
+    const p=verify(x.pointCaptures[i]);
+    if(!p||p.end!==c.timestamp||Math.abs(p.value-c.value)>1e-9*Math.max(1,p.value))reject('iOS point value or timestamp disagrees with its evidence.');
+    windows.push(p);vals[i]=p.value;
+   }else vals[i]=c.value;
+   times.add(c.timestamp);timestamps[i]=String(c.timestamp);
   });
+  windows.sort((a,b)=>a.start-b.start);
+  if(windows.some((w,i)=>i>0&&w.start<=windows[i-1].end))reject('Overlapping iOS point captures.');
  }else{
   if(!label(x.setup,4096)||!label(x.cameraId)||!label(x.firmwareFingerprint,512)||!Number.isSafeInteger(x.actualIso)||x.actualIso<=0||!Number.isSafeInteger(x.actualExposureNs)||x.actualExposureNs<=0||!validValue(x.holdoutMapePercent)||x.holdoutMapePercent>10)reject('Missing Android measurement metadata.');
   for(const c of x.cells){
@@ -39,7 +117,7 @@ function gridSummary(x){
  const mean=values.reduce((a,b)=>a+b,0)/values.length, min=Math.min(...values),max=Math.max(...values);
  return {id:id.toLowerCase(),platform:ios?'ios':'android',kind:'grid',basis:x.basis,unit,observedAt:new Date(observed).toISOString(),rows:n,columns:n,
   measuredCount:values.length,totalPositions:n*n,min,max,mean,uniformity:values.length===n*n&&mean>0?min/mean:null,
-  cells:vals.map((v,i)=>i+':'+(v===null?'missing':String(v))),cellTimestamps:timestamps.map((v,i)=>i+':'+(v===null?'missing':v)),sourceSchema:x.schema};
+  cells:vals.map((v,i)=>i+':'+(v===null?'missing':String(v))),cellTimestamps:timestamps.map((v,i)=>i+':'+(v===null?'missing':v)),sourceSchema:x.schema,evidenceRecomputed:ios&&x.pointCaptures!==undefined};
 }
 
 function dailySummary(x){

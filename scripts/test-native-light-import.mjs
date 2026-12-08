@@ -25,4 +25,23 @@ assert.throws(()=>importNativeLightExport(grid,{plantId:'other'}, {storage}));
 assert.throws(()=>importNativeLightExport({...grid,savedAtEpochMs:grid.savedAtEpochMs+1000}, {}, {storage}));
 assert.equal(importNativeLightExport(ios,{}, {storage}).duplicate,false);
 assert.equal(importNativeLightExport(dose,{}, {storage}).record.values.dose,.001);
+
+// Full iOS evidence: legacy summaries remain explicitly unverified, while
+// per-point captures must reproduce the supplied values and timing.
+const capture=(signal,t)=>({schema:'thc-light-ios-bgra-series@1',status:'uncalibrated',hardware:'phone',os:'test-os',camera:'back',width:1280,height:720,samples:Array.from({length:10},(_,i)=>({timestampSeconds:t+i*.01,exposureSeconds:.01,iso:100,relativeSignal:signal}))});
+const corpus={physicalUnit:'phone A',diffuser:'diffuser A',spectrum:'source A',referenceInstrument:'meter A',referenceCalibration:'record A',basis:'lux',observations:[1,2,3,1.1,1.5,2,2.5,2.9].map((signal,i)=>({id:String(i),session:i<3?'fit':'holdout',phase:i<3?'fit':'holdout',reference:signal*100,sameSetupConfirmed:true,capture:capture(signal,i+1)}))};
+const point=capture(2,10);
+const completeEvidence={...ios,calibrationEvidence:corpus,cells:[{value:200,timestamp:point.samples.at(-1).timestampSeconds},...Array(8).fill(null)],pointCaptures:[point,...Array(8).fill(null)]};
+assert.equal(normalizeNativeLightExport(ios).evidenceRecomputed,false);
+assert.equal(normalizeNativeLightExport(completeEvidence).evidenceRecomputed,true);
+assert.ok(Math.abs(normalizeNativeLightExport(completeEvidence).mean-200)<1e-9);
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,cells:[{...completeEvidence.cells[0],value:300},...Array(8).fill(null)]}));
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,cells:[{...completeEvidence.cells[0],timestamp:11},...Array(8).fill(null)]}));
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,pointCaptures:[capture(4,10),...Array(8).fill(null)]}));
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,pointCaptures:[{...point,camera:'front'},...Array(8).fill(null)]}));
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,pointCaptures:[capture(2,7),...Array(8).fill(null)]}));
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,calibrationEvidence:{...corpus,observations:corpus.observations.map((o,i)=>i<3?o:{...o,reference:o.reference*2})}}));
+const overlapping=capture(2,10.05);
+assert.throws(()=>normalizeNativeLightExport({...completeEvidence,measuredCount:2,cells:[completeEvidence.cells[0],{value:200,timestamp:overlapping.samples.at(-1).timestampSeconds},...Array(7).fill(null)],pointCaptures:[point,overlapping,...Array(7).fill(null)]}));
+
 console.log('Native Light Lab import regression assertions passed');
