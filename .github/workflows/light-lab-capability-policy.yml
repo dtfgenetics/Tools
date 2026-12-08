@@ -1,0 +1,31 @@
+name: Light Lab measurement capability policy
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-capability-policy.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  capability-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify exact revision and capability policy
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          cd apps/light-lab-android
+          mkdir -p "$RUNNER_TEMP/capability"
+          javac -d "$RUNNER_TEMP/capability" app/src/main/java/com/dtfgenetics/lightlab/MeasurementCapabilities.java tests/MeasurementCapabilitiesTest.java
+          java -cp "$RUNNER_TEMP/capability" MeasurementCapabilitiesTest
