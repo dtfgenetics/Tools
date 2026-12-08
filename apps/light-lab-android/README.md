@@ -24,3 +24,6 @@ In the experimental reference mode, open Canopy map and choose 3×3 or 5×5. Mov
 
 ## Measured 3D chart
 Current and saved surveys can display a rotatable orthographic column chart. The chart snapshots measured values, labels its intensity scale and leaves missing positions flat and grey; it does not interpolate or represent physical canopy height. Each chart uses its own observed maximum, so compare numeric readings rather than visual heights across surveys. All exact values remain in the accessible 2D grid. No new permissions or external rendering dependencies.
+
+## Compare saved canopy surveys
+Stop capture and choose Compare saved surveys. Select two separate sequential surveys with matching basis, camera settings and setup. Confirm the same physical phone, calibration, grid coordinates, measurement plane, diffuser, spectrum and orientation. The UI shows signed point differences and paired means, complete-grid uniformity change only when both maps are complete, and exports an experimental comparison summary. Missing points remain unpaired. Setup confirmations are operator attestations, not independently verified evidence; no significance or instrument accuracy claim.
