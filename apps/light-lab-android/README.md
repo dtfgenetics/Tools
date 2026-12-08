@@ -39,3 +39,6 @@ Select 5 minutes, 1 hour or 24 hours in the stationary dose dialog. Extended run
 
 ## Background RAW analysis
 The existing camera state machine remains on the UI thread; only matched RAW image statistics move to a bounded single-worker executor. The worker owns the acquired image until analysis finishes and always releases it before publishing results. Stop/pause defers reader close until the worker releases its image; callbacks from cancelled sessions cannot update the new session. A new run is rejected while the old worker drains. Watchdogs are removed on frame completion and stop. No full-resolution frame copies, queued analysis backlog, new gain assumptions or physical performance claims. Device lifecycle stress and sustained profiling remain required.
+
+## Device capability screening
+Camera metadata is screened for RAW/manual ranges, memory limit, full-array Bayer layout and synchronized timestamps before measurement controls are enabled. A matching local reference profile must pass holdout and match current phone/firmware/camera metadata before being offered. Recommended source never starts uncalibrated physical measurement or automatically connects external hardware. Hardware lux is a last reported, uncalibrated value, not photon flux. Metadata support is provisional until physical capture and optical validation succeed.
