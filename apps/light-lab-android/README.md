@@ -6,3 +6,6 @@ Physical gate: compare several manual exposure/ISO settings under stable light w
 
 ## Live diagnostic mode
 The live mode repeatedly requests timestamp-matched RAW frames in the same camera session, with fixed ISO, dynamic black correction and a five-frame rolling window. The optional adaptive exposure changes duration only. Missing metadata, unsupported full-sensor Bayer layout, invalid readings and clipping do not produce an optical value. The 1–80% headroom and 2% CV are provisional laboratory thresholds, not certified accuracy. Live sessions stop on pause, explicit stop, capture timeout or the five-minute diagnostic limit. No physical units are inferred and no images are stored. Physical hardware validation and profile calibration remain required.
+
+## Reference capture wizard
+Create a local corpus, label the physical unit, diffuser, light source and calibrated reference meter, enter a reference reading and explicitly confirm the setup before each ten-frame capture. Fit requires three or more observations; freeze fit before starting a separately scheduled holdout session. Export the local JSON and run the profile registry CLI. Local drafts survive app restart; replacing a draft explicitly discards it. The app screens invalid RAW data but laboratory validation remains mandatory. This is not a calibrated live PPFD output.
