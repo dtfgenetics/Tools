@@ -5,8 +5,20 @@ final class IOSMapArchiveTests:XCTestCase {
         func capture(_ signal:Double,_ time:Double)->IOSReferenceCapture{
             .init(schema:"thc-light-ios-bgra-series@1",status:"uncalibrated",hardware:"test",os:"test",camera:"back",width:1280,height:720,samples:(0..<10).map{.init(timestampSeconds:time+Double($0)*0.01,exposureSeconds:0.01,iso:100,relativeSignal:signal)})
         }
-        let observations=(1...3).map{IOSCalibrationCorpus.Observation(id:"f\($0)",session:"fit",phase:.fit,reference:Double($0)*100,sameSetupConfirmed:true,capture:capture(Double($0),Double($0)))} +
-            [1.1,1.5,2.0,2.5,2.9].enumerated().map{IOSCalibrationCorpus.Observation(id:"h\($0.offset)",session:"holdout",phase:.holdout,reference:$0.element*100,sameSetupConfirmed:true,capture:capture($0.element,Double($0.offset+4)))}
+        var observations: [IOSCalibrationCorpus.Observation] = []
+        for index in 1...3 {
+            let signal = Double(index)
+            let point = IOSCalibrationCorpus.Observation(id:"f\(index)",session:"fit",phase:.fit,
+                reference:signal*100,sameSetupConfirmed:true,capture:capture(signal,signal))
+            observations.append(point)
+        }
+        let holdoutSignals: [Double] = [1.1,1.5,2.0,2.5,2.9]
+        for (index,signal) in holdoutSignals.enumerated() {
+            let time = Double(index+4)
+            let point = IOSCalibrationCorpus.Observation(id:"h\(index)",session:"holdout",phase:.holdout,
+                reference:signal*100,sameSetupConfirmed:true,capture:capture(signal,time))
+            observations.append(point)
+        }
         let corpus=IOSCalibrationCorpus(physicalUnit:"phone",diffuser:"d",spectrum:"s",referenceInstrument:"meter",referenceCalibration:"record",basis:.ppfd,observations:observations)
         let id=UUID(),date=Date()
         func archive(_ points:[IOSReferenceCapture?],size:Int=3)->IOSMapArchive{.init(id:id,created:date,size:size,corpus:corpus,captures:points)}
