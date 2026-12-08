@@ -1,0 +1,32 @@
+name: Light Lab iOS diagnostics app
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-ios/**'
+      - 'light-engine/ios-signal/**'
+      - '.github/workflows/light-lab-ios-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios-diagnostics:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact head and run Swift tests
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          swift test --package-path light-engine/ios-signal
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Generate and compile diagnostic iOS app
+        working-directory: apps/light-lab-ios
+        run: |
+          xcodegen generate --spec project.yml
+          xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

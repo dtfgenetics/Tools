@@ -1,0 +1,26 @@
+name: THCLightLabDiagnostics
+options:
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  THCSignal:
+    path: ../../light-engine/ios-signal
+targets:
+  THCLightLabDiagnostics:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: THCSignal
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dtfgenetics.lightlab.diagnostics
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSCameraUsageDescription: "Capture light sensor diagnostics; no images are saved or uploaded."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: THC Light Lab Diagnostics
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    scheme:
+      testTargets: []
