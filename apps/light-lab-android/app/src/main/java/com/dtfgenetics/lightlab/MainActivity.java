@@ -688,6 +688,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void checkLogging(Run r){
         if(run!=r)return;
+        if(r.dailyClockInvalid){finish(r,"Clock or sensor timing changed; persisted coverage retained.");return;}
         String reason=loggingStopReason(r);
         if(reason!=null){finish(r,reason);return;}
         long now=SystemClock.elapsedRealtime();
@@ -704,7 +705,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             r.daily.gap();dailyStatus.setText("Clock, zone or sensor timing changed. Stop and restart stationary tracking.");r.dailyClockInvalid=true;return;
         }
         if(r.dailyClockInvalid)return;
-        r.daily.accept(r.anchorWallMs+(ts-r.anchorElapsedNs)/1_000_000L,estimate);
+        if(!r.daily.accept(r.anchorWallMs+(ts-r.anchorElapsedNs)/1_000_000L,estimate)){r.daily.gap();r.dailyClockInvalid=true;dailyStatus.setText("Non-increasing stationary timestamp; stopping logging.");return;}
         double dose=0;long millis=0;for(DailyDose.Slice s:r.daily.slices()){dose+=s.dose;millis+=s.coveredMillis;}
         dailyStatus.setText(String.format(Locale.US,"Station %s · %s\nCovered this run: %.1f s · %.6f mol/m²\nNot a full-day DLI.",r.station,r.profile.basis.toUpperCase(Locale.ROOT),millis/1000.0,dose));
     }
