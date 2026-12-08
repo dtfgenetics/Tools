@@ -14,8 +14,8 @@ export function normalizeFrame(frame){
  return {countsPerSecond:normalized,iso:frame.actualIso,status:"relative-fixed-iso-diagnostic"};
 }
 
-export function summarizeNormalizedSeries(series,analyzeSeriesFn=analyzeSeries){
- if(typeof analyzeSeriesFn!=="function"||!analyzeSeriesFn(series))return null;
+export function summarizeNormalizedSeries(series){
+ if(!analyzeSeries(series))return null;
  const rows=series.frames.map(normalizeFrame);if(rows.some(x=>!x))return null;
  const stats=Array.from({length:4},(_,i)=>{
   const x=rows.map(r=>r.countsPerSecond[i]),mean=x.reduce((a,b)=>a+b,0)/x.length;
@@ -25,8 +25,8 @@ export function summarizeNormalizedSeries(series,analyzeSeriesFn=analyzeSeries){
  return {iso:rows[0].iso,perSite:stats,stableWithinProvisional2Percent:stats.every(x=>x.cvPercent<=2),status:"relative-fixed-iso-diagnostic"};
 }
 
-export function compareExposureSeries(a,b,analyzeSeriesFn=analyzeSeries){
- const aa=summarizeNormalizedSeries(a,analyzeSeriesFn),bb=summarizeNormalizedSeries(b,analyzeSeriesFn);
+export function compareExposureSeries(a,b){
+ const aa=summarizeNormalizedSeries(a),bb=summarizeNormalizedSeries(b);
  if(!aa||!bb||!aa.stableWithinProvisional2Percent||!bb.stableWithinProvisional2Percent||aa.iso!==bb.iso)return null;
  const x=a.frames[0],y=b.frames[0];
  const keys=["manufacturer","deviceModel","buildId","cameraId","width","height","cfa","whiteLevel"];
