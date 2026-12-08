@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {analyzeSeries} from './raw-series.mjs';
+const f={"schema":"thc-light-raw-diagnostic@1","status":"uncalibrated","basis":"relative-raw-parity-counts","deviceModel":"synthetic","manufacturer":"synthetic","buildId":"test","cameraId":"0","width":4,"height":4,"actualIso":100,"actualExposureNs":10000000,"whiteLevel":1023,"cfa":0,"parityMean":[100,200,300,400],"parityClippedFraction":[0,0,0,0],"paritySampleCount":[4,4,4,4]};
+const series={schema:"thc-light-raw-series@1",status:"uncalibrated",frameCount:3,frames:[0,1,2].map(i=>({...f,sequence:i+1,timestampNs:String(1000000000n+500000000n*BigInt(i))}))};
+const mod=(changes,index=1)=>({...series,frames:series.frames.map((f,i)=>i===index?{...f,...changes}:f)});
+assert.equal(analyzeSeries(series).perSite[0].rawCountCvPercent,0);
+assert.equal(analyzeSeries(series).durationSeconds,1);
+assert.equal(analyzeSeries(mod({actualIso:200})),null);
+assert.equal(analyzeSeries(mod({timestampNs:"1000000000"})),null);
+assert.equal(analyzeSeries(mod({parityMean:[0,1]})),null);
+assert.equal(analyzeSeries(mod({parityClippedFraction:[0,0,1,0]})).clippingDetected,true);
+assert.equal(analyzeSeries({...series,frameCount:4}),null);
+assert.equal(analyzeSeries(mod({cfa:4})),null);
+assert.equal(analyzeSeries(mod({paritySampleCount:[5,4,4,4]})),null);
+assert.equal(analyzeSeries(mod({actualExposureNs:20000000})),null);
+console.log("10 RAW series diagnostic regressions passed");
