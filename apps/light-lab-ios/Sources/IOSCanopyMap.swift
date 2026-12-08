@@ -52,12 +52,12 @@ struct IOSCanopyMap: View {
                     }
                 }
                 if !notice.isEmpty {Text(notice).font(.footnote)}
-                Text("Only measured cells are shown. No interpolation or certification. Maps are session-only; export before closing.").font(.footnote).foregroundStyle(.secondary)
+                Text("Only measured cells are shown. Accepted points are saved locally. Historical maps are read-only; no interpolation or certification.").font(.footnote).foregroundStyle(.secondary)
             }.padding()
         }
         .confirmationDialog("Replace current map?",isPresented:$replace,titleVisibility:.visible){
             Button("Replace map",role:.destructive){create(nextSize)}
-        } message:{Text("Export the current grid before replacing it.")}
+        } message:{Text("Saved points remain in local map history. Export a copy if needed.")}
         .onChange(of:camera.running){_,running in
             guard !running,grid?.armed != nil else{return}
             guard confirmed,let report=camera.report,let data=report.data(using:.utf8),
@@ -67,7 +67,10 @@ struct IOSCanopyMap: View {
                   grid?.record(value:estimate,start:window.start,end:window.end)==true else {
                 grid?.cancel();notice="Point rejected: unstable, incomplete or outside reference profile.";return
             }
-            notice="Measured point recorded."
+            if let g=grid,let archive=IOSMapArchive(id:gridID,created:created,grid:g,evidence:draft.corpus) {
+                do {try LocalMapArchive.save(archive);notice="Measured point recorded and saved locally."}
+                catch {notice="Point recorded, but local save failed: "+error.localizedDescription}
+            } else {notice="Point recorded, but map archive validation failed."}
         }
         .onChange(of:scene){_,value in if value != .active {stop()}}
         .onDisappear{stop()}
@@ -81,20 +84,9 @@ struct IOSCanopyMap: View {
         if !camera.running {grid?.cancel();notice=camera.status}
     }
     private func stop(){grid?.cancel();camera.stop();confirmed=false}
-    private struct Snapshot: Encodable {
-        let schema="thc-light-ios-measured-grid@1"
-        let status="experimental-not-certified"
-        let id:UUID
-        let created:Date
-        let rows:Int,columns:Int
-        let basis:String,unit:String
-        let cells:[IOSMeasuredGrid.Cell?]
-        let measuredCount:Int
-        let uniformityMinOverMean:Double?
-        let calibrationEvidence:IOSCalibrationCorpus
-    }
     private func export(_ g:IOSMeasuredGrid)->String? {
-        let snapshot=Snapshot(id:gridID,created:created,rows:g.size,columns:g.size,basis:g.basis.rawValue,unit:unit,cells:g.cells,measuredCount:g.count,uniformityMinOverMean:g.uniformity,calibrationEvidence:draft.corpus)
-        return (try? JSONEncoder().encode(snapshot)).flatMap{String(data:$0,encoding:.utf8)}
+        guard let archive=IOSMapArchive(id:gridID,created:created,grid:g,evidence:draft.corpus),
+              let data=archive.encoded() else{return nil}
+        return String(data:data,encoding:.utf8)
     }
 }
