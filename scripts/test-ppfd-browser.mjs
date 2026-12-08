@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import './test-light-lab-navigation.mjs';
+import './test-light-lab-external-meter-ui.mjs';
 
 const origin=process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765';
 const chrome=process.env.CHROME_PATH||'/usr/bin/chromium';
