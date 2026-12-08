@@ -105,6 +105,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         exportGrid=new Button(this);exportGrid.setText("Share measured grid JSON");exportGrid.setEnabled(false);map.addView(exportGrid);exportGrid.setOnClickListener(v->shareGrid());
         viewGrid3d=new Button(this);viewGrid3d.setText("View measured 3D chart");viewGrid3d.setEnabled(false);map.addView(viewGrid3d);viewGrid3d.setOnClickListener(v->{if(grid!=null&&grid.count()>0)showGrid3d(grid);});
         savedGrids=new Button(this);savedGrids.setText("Saved canopy maps");map.addView(savedGrids);savedGrids.setOnClickListener(v->showSavedGrids());
+        Button compareGrids=new Button(this);compareGrids.setText("Compare saved surveys");map.addView(compareGrids);compareGrids.setOnClickListener(v->chooseComparison());
         LinearLayout advanced=section(body,"Advanced capture settings");
         text(advanced,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); advanced.addView(iso);
         text(advanced,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); advanced.addView(micros);
@@ -526,6 +527,74 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     .setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(j);}catch(Exception e){gridStatus.setText("Export failed");}}).show();
             }catch(Exception e){gridStatus.setText("Saved map unavailable: "+e.getMessage());}
         }).setNegativeButton("Close",null).show();
+    }
+    private void chooseComparison(){
+        if(run!=null){gridStatus.setText("Stop the current measurement before comparing surveys.");return;}
+        ArrayList<JSONObject> records=new ArrayList<>();ArrayList<String> names=new ArrayList<>();
+        for(File file:gridHistory.list())try{
+            JSONObject j=gridHistory.read(file);CanopyGrid g=readGridSnapshot(j);
+            records.add(j);names.add(g.size()+" × "+g.size()+" · "+g.basis().toUpperCase(Locale.ROOT)+" · "+g.count()+" points · "+new Date(j.getLong("savedAtEpochMs")));
+        }catch(Exception ignored){}
+        if(records.size()<2){new AlertDialog.Builder(this).setMessage("Save at least two readable surveys from separate measurement sessions.").setPositiveButton("OK",null).show();return;}
+        String[] labels=names.toArray(new String[0]);
+        new AlertDialog.Builder(this).setTitle("Select BEFORE survey").setItems(labels,(d,i)->
+            new AlertDialog.Builder(this).setTitle("Select AFTER survey").setItems(labels,(e,k)->confirmComparison(records.get(i),records.get(k))).setNegativeButton("Cancel",null).show()
+        ).setNegativeButton("Cancel",null).show();
+    }
+    private static boolean compatibleSurveys(JSONObject a,JSONObject b) throws Exception {
+        if(a.getString("gridId").equals(b.getString("gridId"))||a.getLong("sessionStartedEpochMs")<=0||b.getLong("sessionStartedEpochMs")<=a.getLong("savedAtEpochMs"))return false;
+        for(JSONObject j:new JSONObject[]{a,b}){
+            if(j.getLong("savedAtEpochMs")<j.getLong("sessionStartedEpochMs")||j.getInt("actualIso")<=0||j.getLong("actualExposureNs")<=0)return false;
+            double e=j.getDouble("holdoutMapePercent");if(!Double.isFinite(e)||e<0||e>10)return false;
+            String basis=j.getString("basis");if(!("lux".equals(basis)?"lx":"µmol/m²/s").equals(j.getString("unit")))return false;
+        }
+        for(String key:new String[]{"basis","unit","setup","firmwareFingerprint","cameraId"}){
+            String x=a.getString(key);if(x.trim().isEmpty()||!x.equals(b.getString(key)))return false;
+        }
+        for(String key:new String[]{"rows","columns","actualIso","actualExposureNs"})if(a.getLong(key)!=b.getLong(key))return false;
+        return true;
+    }
+    private void confirmComparison(JSONObject a,JSONObject b){
+        try{
+            if(!compatibleSurveys(a,b))throw new IllegalArgumentException("Incompatible setup or survey order. Use separate sessions, matching units and fixed camera settings.");
+            SurveyComparison result=SurveyComparison.compare(readGridSnapshot(a),readGridSnapshot(b));
+            if(result==null)throw new IllegalArgumentException("No common measured cells.");
+            LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(24,12,24,12);
+            text(panel,"The saved labels cannot prove physical alignment. Confirm all three conditions using your measurement records.",14);
+            CheckBox same=new CheckBox(this);same.setText("Same physical phone and calibration evidence");panel.addView(same);
+            CheckBox positions=new CheckBox(this);positions.setText("Identical grid coordinates and measurement plane");panel.addView(positions);
+            CheckBox optics=new CheckBox(this);optics.setText("Same diffuser, light spectrum and phone orientation");panel.addView(optics);
+            EditText change=new EditText(this);change.setHint("Describe fixture adjustment");panel.addView(change);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Confirm comparable measurements").setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Compare",null).create();
+            dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+                String description=change.getText().toString().trim();
+                if(!same.isChecked()||!positions.isChecked()||!optics.isChecked()||description.isEmpty()||description.length()>1000){change.setError("Confirm setup and enter a brief description (1–1000 characters).");return;}
+                dialog.dismiss();try{showComparison(a,b,result,description);}catch(Exception ex){gridStatus.setText("Comparison unavailable: "+ex.getMessage());}
+            }));dialog.show();
+        }catch(Exception ex){new AlertDialog.Builder(this).setTitle("Cannot compare").setMessage(ex.getMessage()).setPositiveButton("OK",null).show();}
+    }
+    private void showComparison(JSONObject a,JSONObject b,SurveyComparison r,String description) throws Exception {
+        String unit=a.getString("unit");int n=a.getInt("rows");
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(16,12,16,12);
+        text(panel,description,17);text(panel,"Experimental paired measurements — "+r.paired+" of "+r.total+" positions",14);
+        text(panel,String.format(Locale.US,"Before %.1f → after %.1f %s\nMean change %+.1f %s%s",r.beforeMean,r.afterMean,unit,r.difference,unit,r.percentChange==null?"":String.format(Locale.US," (%+.1f%%)",r.percentChange)),20);
+        if(r.uniformityChangePoints!=null)text(panel,String.format(Locale.US,"Complete-grid uniformity change %+.1f percentage points",r.uniformityChangePoints),16);
+        else text(panel,"Complete-grid uniformity change unavailable.",14);
+        text(panel,"Per-position change ("+unit+"). + increase · − decrease · — unpaired.",14);
+        JSONArray pairs=new JSONArray();
+        for(int y=0;y<n;y++){LinearLayout row=new LinearLayout(this);panel.addView(row);
+            for(int x=0;x<n;x++){double delta=r.differenceAt(y*n+x);TextView cell=new TextView(this);cell.setGravity(android.view.Gravity.CENTER);cell.setPadding(2,16,2,16);
+                cell.setText(Double.isFinite(delta)?String.format(Locale.US,"%+.0f",delta):"—");
+                cell.setContentDescription("Row "+(y+1)+", column "+(x+1)+", "+(Double.isFinite(delta)?String.format(Locale.US,"%+.1f %s",delta,unit):"unpaired"));
+                if(Double.isFinite(delta)){cell.setBackgroundColor(delta>0?0xffb9e1cc:delta<0?0xfff2c6bb:0xffeeeeee);cell.setTextColor(android.graphics.Color.BLACK);}
+                row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
+                if(Double.isFinite(delta))pairs.put(new JSONObject().put("row",y).put("column",x).put("difference",delta));
+            }
+        }
+        text(panel,"Descriptive change only; no uncertainty or statistical significance established.",14);
+        JSONObject report=new JSONObject().put("schema","thc-light-native-survey-comparison@1").put("status","experimental-paired-measurements-not-certified").put("basis",a.getString("basis")).put("unit",unit).put("beforeGridId",a.getString("gridId")).put("afterGridId",b.getString("gridId")).put("changeDescription",description).put("setupConfirmed",true).put("totalPositions",r.total).put("pairedCount",r.paired).put("beforeMean",r.beforeMean).put("afterMean",r.afterMean).put("difference",r.difference).put("percentChange",r.percentChange==null?JSONObject.NULL:r.percentChange).put("uniformityChangePercentagePoints",r.uniformityChangePoints==null?JSONObject.NULL:r.uniformityChangePoints).put("pairs",pairs);
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Before / after comparison").setView(scroll).setNegativeButton("Close",null).setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(report);}catch(Exception ex){gridStatus.setText("Comparison export failed");}}).show();
     }
     private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();}
     private void updateSession(Run r){
