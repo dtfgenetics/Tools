@@ -39,8 +39,8 @@ public struct BayerCharacterizationFrame: Codable, Equatable, Sendable {
 public struct BayerCharacterization: Sendable {
     public let shortSeconds: Double, longSeconds: Double, requestedISO: Double
     public private(set) var frames: [BayerCharacterizationFrame] = []
-    public init?(shortSeconds:Double,longSeconds:Double,iso:Double) {
-        guard shortSeconds.isFinite, longSeconds.isFinite, iso.isFinite,
+    public init?(shortSeconds:Double,longSeconds:Double,iso:Double,sameSetupConfirmed:Bool) {
+        guard sameSetupConfirmed, shortSeconds.isFinite, longSeconds.isFinite, iso.isFinite,
               shortSeconds>=0.000001, longSeconds<=0.25, longSeconds>=1.5*shortSeconds,
               iso>0, iso<=100000 else{return nil}
         self.shortSeconds=shortSeconds;self.longSeconds=longSeconds;self.requestedISO=iso

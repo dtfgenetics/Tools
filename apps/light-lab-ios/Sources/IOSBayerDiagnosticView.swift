@@ -158,7 +158,7 @@ struct IOSBayerDiagnosticView: View {
         Form {
             Section("Experimental rear-camera Bayer capture") {
                 Text("Requires compatible Bayer RAW hardware. Stored-word statistics are not calibrated light measurements. No images are saved or uploaded.")
-                TextField("Exposure seconds",text:$seconds).keyboardType(.decimalPad).disabled(capture.busy || series != nil)
+                TextField("Exposure seconds (short for study)",text:$seconds).keyboardType(.decimalPad).disabled(capture.busy || series != nil)
                 TextField("ISO",text:$iso).keyboardType(.decimalPad).disabled(capture.busy || series != nil)
                 Button(capture.busy ? "Cancel" : "Capture one RAW diagnostic"){
                     if capture.busy{capture.stop()}else if let t=Double(seconds),let i=Double(iso){capture.start(seconds:t,iso:i)}
@@ -192,7 +192,7 @@ struct IOSBayerDiagnosticView: View {
                     Toggle("Same setup and stable illumination confirmed",isOn:$setupConfirmed).disabled(capture.busy)
                     Button("Start 12-capture study"){
                         if let a=Double(seconds),let b=Double(longer),let i=Double(iso),
-                           let draft=BayerCharacterization(shortSeconds:a,longSeconds:b,iso:i) {
+                           let draft=BayerCharacterization(shortSeconds:a,longSeconds:b,iso:i,sameSetupConfirmed:setupConfirmed) {
                             series=draft;seriesNotice="Capture the first dark frame."
                         } else {seriesNotice="Use two valid shutter settings, at least 1.5× apart."}
                     }.disabled(capture.busy || !setupConfirmed)

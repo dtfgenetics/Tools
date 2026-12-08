@@ -14,7 +14,7 @@ final class BayerCharacterizationTests:XCTestCase {
             physicalUnitsPermitted:false,physicalDeviceValidated:false)
     }
     func testSeries() {
-        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100)!
+        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100,sameSetupConfirmed:true)!
         XCTAssertNil(s.report())
         XCTAssertTrue(s.nextDark)
         for i in 0..<12 {
@@ -33,7 +33,7 @@ final class BayerCharacterizationTests:XCTestCase {
         XCTAssertFalse(s.append(frame(12,mean:230)))
     }
     func testMismatch() {
-        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100)!
+        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100,sameSetupConfirmed:true)!
         let first=frame(0,mean:20)
         XCTAssertTrue(s.append(first))
         XCTAssertFalse(s.append(first))
@@ -43,10 +43,11 @@ final class BayerCharacterizationTests:XCTestCase {
         XCTAssertFalse(s.append(frame(6,mean:20)))
         XCTAssertFalse(s.append(frame(0,mean:20)))
         XCTAssertEqual(s.frames.count,1)
-        XCTAssertNil(BayerCharacterization(shortSeconds:0.02,longSeconds:0.02,iso:100))
+        XCTAssertNil(BayerCharacterization(shortSeconds:0.02,longSeconds:0.02,iso:100,sameSetupConfirmed:true))
+        XCTAssertNil(BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100,sameSetupConfirmed:false))
     }
     func testNonpositiveDifference() {
-        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100)!
+        var s=BayerCharacterization(shortSeconds:0.01,longSeconds:0.02,iso:100,sameSetupConfirmed:true)!
         for i in 0..<12 { XCTAssertTrue(s.append(frame(i,mean:20))) }
         XCTAssertNil(s.report()?.parities.first?.observedRatio)
     }
