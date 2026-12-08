@@ -1,0 +1,35 @@
+name: Light Lab native HPCS USB
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-hpcs-usb.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test HPCS USB protocol without hardware
+        run: |
+          cd apps/light-lab-android
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/driver/CdcAcmSerialDriver.java)" = 767e28e64da70586e3ea85b96ce43d35d76ef635
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/driver/CommonUsbSerialPort.java)" = 610a151e77e1d143b002052926d3c6b0a616c1a3
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/driver/UsbSerialPort.java)" = 2eccdf7fb4c40539b40786aaceb7f01fa0f8ee13
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/driver/UsbSerialDriver.java)" = 78c166555d29b2878f0fabbc9e738b9679bc5c91
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/driver/SerialTimeoutException.java)" = 53304bcbb6bf837750b2cef4c76f1af3cc2338a1
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/util/HexDump.java)" = ddf8f0f5302e3358121308193e0443f312de0b59
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/util/MonotonicClock.java)" = befc3dcb8aa5f14615dc242aee5666e72da87751
+          test "$(git hash-object app/src/main/java/com/hoho/android/usbserial/util/UsbUtils.java)" = e019ef1505015e9acc52de917d7bf7644189f376
+          mkdir -p "$RUNNER_TEMP/hpcs-usb"
+          javac -d "$RUNNER_TEMP/hpcs-usb" app/src/main/java/com/dtfgenetics/lightlab/NativeSpectralAnalysis.java app/src/main/java/com/dtfgenetics/lightlab/HpcsUsbProtocol.java tests/HpcsUsbProtocolTest.java
+          java -cp "$RUNNER_TEMP/hpcs-usb" HpcsUsbProtocolTest

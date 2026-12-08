@@ -28,6 +28,7 @@ public final class SpectralImportActivity extends Activity {
         TextView description=new TextView(this);description.setText("Open a JSON export from the THC HPCS USB or Bluetooth laboratory adapter. Files stay local. Experimental instrument data only.");body.addView(description);
         open=new Button(this);open.setText("Choose spectrum JSON");body.addView(open);open.setOnClickListener(v->pick());
         result=new TextView(this);result.setTextSize(18);result.setTextIsSelectable(true);result.setText("No spectrum selected.");body.addView(result);
+        Button usb=new Button(this);usb.setText("Connect HPCS-330P via USB");body.addView(usb);usb.setOnClickListener(v->{if(open.isEnabled())startActivity(new Intent(this,HpcsUsbActivity.class));});
         Button back=new Button(this);back.setText("Return to meter");body.addView(back);back.setOnClickListener(v->finish());
     }
     private void pick(){
