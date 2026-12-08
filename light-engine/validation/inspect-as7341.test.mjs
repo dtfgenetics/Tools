@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {inspectSweep} from './inspect-as7341.mjs';
+const h='time,wavelength,power,f1,f2,f3,f4,f5,f6,f7,f8,clear,nir';
+const a='2025-03-06 09:49:53.019221,390,0.000038,90,6,6,5,5,5,6,5,322,5';
+const b='2025-03-06 09:49:57.086639,405,0.00000044,1501,30,5,29,27,33,36,6,1208,6';
+const x=inspectSweep([h,a,b].join('\n'),2);
+assert.equal(x.rows,2);
+assert.deepEqual(x.wavelengthRangeNm,[390,405]);
+assert.equal(x.uniqueWavelengths,2);
+assert.equal(x.maxRawCountsByChannel[0],1501);
+assert.throws(()=>inspectSweep([h,a,a].join('\n'),2),/timestamp/);
+assert.throws(()=>inspectSweep([h,a].join('\n'),2),/row count/);
+assert.throws(()=>inspectSweep([h,a.replace(',390,',',,')].join('\n'),1),/numeric/);
+assert.throws(()=>inspectSweep([h,a.replace(',0.000038,',',0,')].join('\n'),1),/observation/);
+console.log('8 sweep inspection assertions passed');

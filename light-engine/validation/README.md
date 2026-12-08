@@ -1,0 +1,36 @@
+# Public research validation (laboratory only)
+
+First source: Nugroho, Wiratmoko and Fawwaz Dzaky (2026), DOI [10.5281/zenodo.21910738](https://doi.org/10.5281/zenodo.21910738), CC BY 4.0. The published SHA-256 manifest is linked in source-manifest.json. Files are acquired into an explicit external cache, never committed. No source workbook or upstream executable notebook is bundled.
+
+```sh
+python -m pip install openpyxl==3.1.5
+python light-engine/validation/acquire.py fetch --cache /tmp/thc-light-validation
+python light-engine/validation/acquire.py inspect --cache /tmp/thc-light-validation
+node light-engine/validation/benchmark.test.mjs
+node light-engine/validation/run-benchmark.mjs normalized-observations.json
+```
+
+The first two steps are independently exercised by GitHub Actions. The first acquisition CI run (48121606523, head d32df0b28bf9c8f17184778f083fd5b63df9244e) passed SHA-256 verification and confirmed the workbook schema. The new adapter joins by record ID and cross-checks timestamps, date, day, scenario, lamp status, 10-minute cadence and the duplicated reference PPFD. Only eleven raw spectral channels and the independent reference PPFD are used; published prediction columns are ignored. Real-data results are emitted by the updated CI workflow.
+
+Normalized JSON is an array of 3,600 paired rows with cycle (1–25), elapsedSeconds (0, 600, ... 85800 within cycle), lampOn (boolean), referencePPFD (nonnegative), channels (11 finite numbers in ascending wavelength order: 410, 435, 460, 485, 510, 535, 560, 585, 610, 645, 680 nm). Reject missing/duplicate/irregular cycles, invalid values and degenerate fits. The engine independently implements the published development-only median dark correction, wavelength-weighted empirical index, affine calibration, transition exclusion and frozen holdout PPFD and observed-span DLI evaluation. It does not import legacy prediction columns. The 144 samples span 85,800 seconds; no extrapolation for the final 600 seconds. No confidence interval or complete manuscript reproduction is claimed. Compare actual endpoint counts to published 1,108 development and 520 holdout only once the pinned workbook is mapped.
+
+The benchmark is configuration-specific AS7265x versus LI-COR LI-180, not a universal phone calibration. No generated coefficients may enter a native device profile. No public application changes. Other sources are tracked for later acquisition; use the existing CIE downloader rather than duplicate it.
+
+## AS7341 calibration sweep integrity
+
+The HKA repository is pinned at 8c17ed346ef995e40cb1d68ea60b06ed35151d88. Four raw CSV files are read externally, with exact byte lengths and Git blob SHA-1 checks in CI. The separate inspector reports coverage, repeated wavelength counts, power range as recorded and maximum raw channel counts, without fitting any coefficients or inferring irradiance. No upstream GPL code or raw data is redistributed. The checked-in source-inspection summary is based on the full source content retrieved through GitHub (matching reported blob IDs and lengths); CI independently checks downloaded bytes. Run:
+
+```sh
+node light-engine/validation/inspect-as7341.test.mjs
+node light-engine/validation/fetch-inspect-as7341.mjs
+```
+
+## Normalize and evaluate the verified workbook
+
+```sh
+python light-engine/validation/normalize_ugm_test.py
+python light-engine/validation/normalize_ugm.py --cache /tmp/thc-light-validation --output /tmp/thc-light-observations.json
+node light-engine/validation/run-benchmark.mjs /tmp/thc-light-observations.json
+```
+
+The output remains a separate research benchmark, not a downloadable phone profile. The full 25-day join and benchmark must pass on the checksum-pinned workbook; no real-data error metric is claimed until then.
