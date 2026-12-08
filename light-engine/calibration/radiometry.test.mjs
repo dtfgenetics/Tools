@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeFrame,summarizeNormalizedSeries,compareExposureSeries} from './radiometry.mjs';
+import {normalizeFrame,summarizeNormalizedSeries,compareExposureSeries,characterizeGainSweep} from './radiometry.mjs';
 const frame={...{"schema":"thc-light-raw-diagnostic@1","status":"uncalibrated","basis":"relative-raw-parity-counts","cfa":0,"actualExposureNs":10000000,"actualIso":100,"whiteLevel":1023,"parityMean":[164,264,364,464],"dynamicBlackLevelReported":[64,64,64,64],"parityClippedFraction":[0,0,0,0]},manufacturer:"synthetic",deviceModel:"synthetic",buildId:"test",cameraId:"0",width:4,height:4,paritySampleCount:[4,4,4,4]};
 const series=(base,ns)=>({schema:"thc-light-raw-series@1",status:"uncalibrated",frameCount:2,frames:[0,1].map(i=>({...base,sequence:i+1,timestampNs:String(ns+i)}))});
 const a=series(frame,1);
@@ -16,3 +16,21 @@ assert.equal(compareExposureSeries(d,c).withinProvisional5Percent,true);
 assert.equal(compareExposureSeries(a,series({...frame,actualExposureNs:20000000,parityMean:[264,464,664,864]},3)),null);
 assert.equal(compareExposureSeries(d,series({...c.frames[0],actualIso:200},3)),null);
 console.log('10 fixed-ISO radiometry regression checks passed');
+
+const low=series({...frame,parityMean:[114,164,214,264]},10);
+const mid=series({...frame,actualIso:200,parityMean:[139,214,289,364]},20);
+const high=series({...frame,actualIso:400,parityMean:[189,314,439,564]},30);
+const sweep=characterizeGainSweep([low,mid,high]);
+assert.equal(sweep.baselineIso,100);
+assert.equal(sweep.points[1].perSite[0].relativeGain,1.5);
+assert.equal(sweep.points[2].perSite[3].relativeGain,2.5);
+assert.equal(sweep.monotonic,true);
+assert.equal(sweep.constantIlluminationVerified,false);
+assert.equal(characterizeGainSweep([low,mid]),null);
+assert.equal(characterizeGainSweep([low,high,mid]),null);
+assert.equal(characterizeGainSweep([low,mid,series({...high.frames[0],actualExposureNs:20000000},30)]),null);
+assert.equal(characterizeGainSweep([low,mid,series({...high.frames[0],cameraId:'1'},30)]),null);
+assert.equal(characterizeGainSweep([low,mid,series(high.frames[0],20)]),null);
+assert.equal(characterizeGainSweep([low,mid,series({...high.frames[0],parityClippedFraction:[0,0,0,.01]},30)]),null);
+assert.equal(characterizeGainSweep([low,mid,series({...high.frames[0],parityMean:[114,164,214,264]},30)]).monotonic,false);
+console.log('12 gain sweep regression checks passed');
