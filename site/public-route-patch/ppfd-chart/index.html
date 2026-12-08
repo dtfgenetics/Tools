@@ -88,6 +88,7 @@
 </main>
 <script src="/assets/thc-tool-suite-v1.js"></script>
 <script src="/assets/vendor/uplot-1.6.32.min.js"></script>
+<section class="section" id="native-light-import"><div class="sectionhead"><div><p class="eyebrow">Android and iOS</p><h2>Import native measurements</h2></div><p>Review experimental native maps and stationary dose files without mixing them into the manual PPFD calculator.</p></div><div class="panel"><div class="toolbar"><label for="nativeLightFile">Native Light Lab JSON</label><input id="nativeLightFile" type="file" accept=".json,application/json,text/plain"><button class="toolbtn" id="saveNativeLight" type="button" disabled>Save to cultivation history</button><button class="toolbtn" id="nativeLightDiary" type="button" disabled>Send summary to GrowLens diary</button></div><p id="nativeLightPreview" role="status" aria-live="polite">Select a native export. No geometry, calibration or missing readings will be inferred.</p></div></section>
 <script type="module">
 import {collectManualCultivationMeasurement} from '/assets/thc-cultivation-data-ui-v1.mjs';
 import {calculateStableLight,calculateVariableLight,dliRangeForMap} from '/assets/thc-light-lab-math-v1.mjs';
@@ -333,4 +334,42 @@ function stop(){if(timer!==null)clearInterval(timer);timer=null;ui.start.disable
 function start(){stop();if(!ui.provider.value||!ui.device.value){status('Choose both provider and device before polling.','Provider device required');return}const seconds=Math.max(10,Math.min(3600,Number(ui.interval.value)||60));void loadReading();timer=setInterval(()=>{void loadReading()},seconds*1000);ui.start.disabled=true;ui.stop.disabled=false;status('Read-only polling every '+seconds+' seconds. Provider values are never auto-logged or auto-saved.','Polling active')}
 document.getElementById('refreshLightProviders').onclick=()=>{void refreshProviders()};document.getElementById('loadLightProviderDevices').onclick=()=>{void loadDevices()};document.getElementById('loadLightProviderReading').onclick=()=>{void loadReading()};ui.start.onclick=start;ui.stop.onclick=()=>{stop();status('Provider polling stopped.','Polling stopped')};window.addEventListener('pagehide',stop);
 mountLiveToolAdapter({container:document.getElementById('liveToolAdapter'),tool:'ppfd',title:'Live PPFD sensor adapter'});
-</script></body></html>
+</script>
+<script type="module">
+import {normalizeNativeLightExport,importNativeLightExport,nativeLightDiarySummary} from '/assets/thc-native-light-import-v1.mjs';
+const file=document.getElementById('nativeLightFile'),preview=document.getElementById('nativeLightPreview'),save=document.getElementById('saveNativeLight'),diary=document.getElementById('nativeLightDiary');
+let pending=null,saved=null,generation=0;
+file.addEventListener('change',async()=>{
+ const token=++generation;pending=null;saved=null;save.disabled=true;diary.disabled=true;
+ const selected=file.files?.[0];if(!selected){preview.textContent='No file selected.';return;}
+ try{
+  if(selected.size>1000000)throw new Error('File exceeds the 1 MB import limit.');
+  const parsed=JSON.parse(await selected.text());if(token!==generation)return;
+  const s=normalizeNativeLightExport(parsed);pending=parsed;
+  preview.textContent=s.kind==='grid'?s.platform+' · '+s.basis.toUpperCase()+' · '+s.measuredCount+'/'+s.totalPositions+' measured points · mean '+s.mean.toFixed(2)+' '+s.unit+' · experimental; no physical geometry supplied.':s.station+' · '+s.basis.toUpperCase()+' · '+s.dose.toFixed(6)+' mol/m² covered dose · '+(s.coveredMs/3600000).toFixed(3)+' hours covered · missing time unknown.';
+  save.disabled=false;
+ }catch(error){if(token===generation)preview.textContent=error.message||'Invalid native export.';}
+});
+save.addEventListener('click',()=>{
+ if(!pending)return;
+ try{
+  const c=window.THC?.growlens?.resolve?.()||{},ctx=window.THC?.context?.get?.()||{};
+  const result=importNativeLightExport(pending,{plantId:c.plantId,cycleId:c.cycleId,spaceId:c.spaceId,zone:ctx.zone||null});
+  saved=result.record;save.disabled=true;diary.disabled=false;
+  preview.textContent=result.duplicate?'Already saved. No duplicate record added.':'Experimental native summary saved to cultivation history. Keep the original JSON as evidence.';
+ }catch(error){preview.textContent=error.message||'Save failed.';}
+});
+diary.addEventListener('click',()=>{
+ if(!saved)return;
+ try{
+  const c=window.THC?.growlens?.resolve?.()||{};
+  if(!c.state||(!c.plantId&&!c.cycleId)||saved.plantId!==(c.plantId||null)||saved.cycleId!==(c.cycleId||null)||saved.spaceId!==(c.spaceId||null))throw new Error('Select the same exact GrowLens plant or cycle context used when saving this record.');
+  const summary=nativeLightDiarySummary(saved);
+  if(Array.isArray(c.state.diary)&&c.state.diary.some(d=>d?.notes===summary.notes&&d?.plantId===c.plantId&&d?.cycleId===c.cycleId)){diary.disabled=true;preview.textContent='This summary is already in the matched GrowLens diary.';return;}
+  const result=window.THC.growlens.addDiaryEntry(summary);
+  if(!result.ok)throw new Error(result.reason||'GrowLens save failed.');
+  diary.disabled=true;preview.textContent='Experimental summary sent to GrowLens diary.';
+ }catch(error){preview.textContent=error.message||'GrowLens save failed.';}
+});
+</script>
+</body></html>
