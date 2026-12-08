@@ -1,0 +1,44 @@
+name: Light Lab public dataset validation
+on:
+  pull_request:
+    paths:
+      - 'light-engine/validation/**'
+      - '.github/workflows/light-lab-public-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/validation/benchmark.test.mjs
+  acquire-and-inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5
+      - name: Verify and inspect pinned research workbook
+        run: |
+          python light-engine/validation/acquire.py fetch --cache "$RUNNER_TEMP/light-validation"
+          python light-engine/validation/acquire.py inspect --cache "$RUNNER_TEMP/light-validation" > "$RUNNER_TEMP/light-validation-schema.json"
+          cat "$RUNNER_TEMP/light-validation-schema.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: light-validation-schema
+          path: ${{ runner.temp }}/light-validation-schema.json
+          if-no-files-found: error

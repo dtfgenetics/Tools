@@ -1,0 +1,64 @@
+{
+  "schema": "thc-light-validation-sources@1",
+  "sources": [
+    {
+      "id": "ugm-ppfd-dli-v1",
+      "doi": "10.5281/zenodo.21910738",
+      "record": "https://zenodo.org/records/21910738",
+      "version": "1.0.0",
+      "license": "CC-BY-4.0",
+      "attribution": "Nugroho, Andri Prima; Wiratmoko, Ardan; Fawwaz Dzaky, Muhammad Athala (2026). Data and analysis code for A calibrated multichannel spectral sensing framework for temporal PPFD and DLI verification under constant and sinusoidal plant-factory lighting.",
+      "scope": "AS7265x versus LI-COR LI-180, one setup; not a smartphone profile",
+      "files": [
+        {
+          "name": "PPFD_aligned_observational_dataset.xlsx",
+          "url": "https://zenodo.org/records/21910738/files/PPFD_aligned_observational_dataset.xlsx?download=1",
+          "sha256": "87ca11b75117c60e8547a5160208caadebcf58c550aeca28bdb593dbf09ac80a",
+          "maxBytes": 3000000
+        },
+        {
+          "name": "data_dictionary.csv",
+          "url": "https://zenodo.org/records/21910738/files/data_dictionary.csv?download=1",
+          "sha256": "912f19ff86f87acd1d85f447b28bcc7bc4883a1c6c64c0f840bdabf6295d3882",
+          "maxBytes": 100000
+        }
+      ],
+      "checksumSource": "https://zenodo.org/records/21910738/preview/CHECKSUMS_sha256.txt?include_deleted=0",
+      "expected": {
+        "rows": 3600,
+        "cycles": 25,
+        "intervalSeconds": 600,
+        "holdout": [
+          3,
+          6,
+          9,
+          12,
+          15,
+          18,
+          21,
+          24
+        ]
+      }
+    },
+    {
+      "id": "hka-as7341",
+      "record": "https://github.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor",
+      "license": "GPL-3.0",
+      "scope": "Separate research benchmark; exact revision/data terms pending",
+      "status": "not-acquired"
+    },
+    {
+      "id": "monocle-balaton",
+      "doi": "10.5281/zenodo.4549621",
+      "record": "https://zenodo.org/records/4549621",
+      "scope": "19 GB aquatic radiometry archive; selective acquisition only; not a PPFD calibration",
+      "status": "not-acquired"
+    },
+    {
+      "id": "cie-reference",
+      "record": "https://www.cie.co.at/data-tables",
+      "scope": "Use existing checksum-pinned light-engine/calibration/fetch-cie-data.mjs; no duplicate downloader",
+      "status": "existing-pipeline"
+    }
+  ]
+}
