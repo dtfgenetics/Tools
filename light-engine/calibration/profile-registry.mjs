@@ -1,0 +1,65 @@
+import {createHash} from 'node:crypto';
+import {summarizeNormalizedSeries} from './radiometry.mjs';
+import {validateProfile,estimate,scoreHoldout} from './core.mjs';
+
+const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=200;
+const bases=new Set(['ppfd','eppfd','lux']);
+const physicalKeys=['physicalUnitId','manufacturer','deviceModel','firmware','cameraId','method','diffuserId','spectrumId','signalVersion','basis','actualIso','actualExposureNs','whiteLevel','width','height','cfa'];
+const same=(a,b)=>!!a&&!!b&&physicalKeys.every(k=>a[k]===b[k])&&Array.isArray(a.paritySampleCount)&&Array.isArray(b.paritySampleCount)&&a.paritySampleCount.length===4&&a.paritySampleCount.every((v,i)=>v===b.paritySampleCount[i]);
+const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+function readObservation(setup,capture){
+ if(!capture||!text(capture.captureId)||!text(capture.session)||!['fit','holdout'].includes(capture.phase)||
+    !Number.isFinite(capture.reference)||capture.reference<=0||capture.sameSetupConfirmed!==true)return null;
+ const series=capture.series, summary=summarizeNormalizedSeries(series);
+ if(!summary||!summary.stableWithinProvisional2Percent||series.frames.length!==10)return null;
+ const f=series.frames[0],last=series.frames.at(-1);
+ if(f.fullArrayParityAligned!==true||series.frames.some(x=>x.fullArrayParityAligned!==true))return null;
+ const context={physicalUnitId:setup.physicalUnitId,manufacturer:f.manufacturer,deviceModel:f.deviceModel,firmware:f.buildId,cameraId:f.cameraId,
+ method:'android-raw-fixed-iso',diffuserId:setup.diffuserId,spectrumId:setup.spectrumId,signalVersion:'parity-mean-counts-per-second@1',basis:setup.referenceBasis,
+ actualIso:f.actualIso,actualExposureNs:f.actualExposureNs,whiteLevel:f.whiteLevel,width:f.width,height:f.height,cfa:f.cfa,paritySampleCount:[...f.paritySampleCount]};
+ const signal=summary.perSite.reduce((a,r)=>a+r.countsPerSecond/4,0);
+ if(!Number.isFinite(signal)||signal<=0)return null;
+ return {context,signal,captureId:capture.captureId,session:capture.session,phase:capture.phase,reference:capture.reference,quality:'accepted',start:BigInt(f.timestampNs),end:BigInt(last.timestampNs)};
+}
+
+/** Rebuild from the original capture corpus, never from an imported claimed score. */
+export function buildRegistryEntry(manifest){
+ if(!manifest||manifest.schema!=='thc-light-calibration-corpus@1'||!['physicalUnitId','diffuserId','spectrumId','referenceInstrument','referenceCalibrationId'].every(k=>text(manifest[k]))||
+    !bases.has(manifest.referenceBasis)||!Array.isArray(manifest.captures)||manifest.captures.length<8||manifest.captures.length>100)return null;
+ const rows=[],ids=new Set();let prior=-1n,seenHoldout=false,context=null;
+ for(const c of manifest.captures){
+  const r=readObservation(manifest,c);
+  if(!r||ids.has(r.captureId)||r.start<=prior||(context&&!same(context,r.context))||(seenHoldout&&r.phase==='fit'))return null;
+  if(r.phase==='holdout')seenHoldout=true;
+  prior=r.end;context=r.context;ids.add(r.captureId);rows.push(r);
+ }
+ const fit=rows.filter(r=>r.phase==='fit'),holdout=rows.filter(r=>r.phase==='holdout');
+ if(fit.length<3||holdout.length<5||new Set(fit.map(r=>r.session)).size!==1||holdout.some(r=>r.session===fit[0].session))return null;
+ const points=fit.map(({captureId,signal,reference})=>({captureId,signal,reference})).sort((a,b)=>a.signal-b.signal);
+ const profile={schema:'thc-light-calibration@1',context,referenceInstrument:manifest.referenceInstrument,calibrationSession:fit[0].session,points};
+ if(!validateProfile(profile))return null;
+ const score=scoreHoldout(profile,holdout);
+ if(!score||![score.mape,score.p95,score.max].every(Number.isFinite))return null;
+ const holdoutSignals=new Set(holdout.map(r=>r.signal));
+ if(holdoutSignals.size<3)return null;
+ const entry={schema:'thc-light-profile-registry-entry@1',status:'experimental-reference-fit-not-certified',
+ referenceCalibrationId:manifest.referenceCalibrationId,context,profile,holdout:score,
+ screeningPassed:score.mape<=10&&score.p95<=15,sourceCaptureIds:[...ids],corpusSha256:digest(manifest)};
+ return {...entry,profileId:digest(entry)};
+}
+
+/** The original corpus is the authority; rebuild on import. No self-attested score can unlock a profile. */
+export function importRegistryEntry(corpus,claimed){
+ const rebuilt=buildRegistryEntry(corpus);
+ if(!rebuilt||!claimed||JSON.stringify(claimed)!==JSON.stringify(rebuilt))return null;
+ return rebuilt;
+}
+
+/** Experimental lookup requires original evidence and exact setup, never a device-model-only match. */
+export function estimateWithRegistry(corpus,claimed,measurement){
+ const entry=importRegistryEntry(corpus,claimed);
+ if(!entry||!entry.screeningPassed||!measurement||!same(entry.context,measurement.context))return null;
+ const e=estimate(entry.profile,measurement);
+ return e&&Number.isFinite(e.value)?{...e,status:'experimental-reference-estimate-not-certified',profileId:entry.profileId}:null;
+}
