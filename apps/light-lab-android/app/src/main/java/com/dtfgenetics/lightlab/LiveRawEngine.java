@@ -16,6 +16,9 @@ public final class LiveRawEngine {
         }
     }
     private final ArrayDeque<double[]> window=new ArrayDeque<>();
+    private final int capacity;
+    public LiveRawEngine(){this(5);}
+    public LiveRawEngine(int capacity){if(capacity<2||capacity>30)throw new IllegalArgumentException("Invalid window");this.capacity=capacity;}
     private int iso=-1, white=-1;
     private long exposure=-1;
     public void reset(){window.clear();iso=-1;white=-1;exposure=-1;}
@@ -39,10 +42,10 @@ public final class LiveRawEngine {
         if(this.iso!=iso||this.white!=white||this.exposure!=ns)reset();
         this.iso=iso;this.white=white;this.exposure=ns;
         window.addLast(values);
-        if(window.size()>5)window.removeFirst();
+        if(window.size()>capacity)window.removeFirst();
         int n=window.size();
         double[] avg=new double[4];
-        boolean stable=n==5;
+        boolean stable=n==capacity;
         for(double[] v:window)for(int i=0;i<4;i++)avg[i]+=v[i]/n;
         if(stable)for(int i=0;i<4;i++){
             double ss=0;for(double[] v:window)ss+=Math.pow(v[i]-avg[i],2);

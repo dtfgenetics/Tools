@@ -62,5 +62,6 @@ final class CalibrationDraft {
         next.getJSONArray("captures").put(new JSONObject().put("captureId",p.captureId).put("session",p.session).put("phase",p.phase).put("reference",p.reference).put("sameSetupConfirmed",true).put("series",series));
         save(next);
     }
+    NativeReferenceProfile experimentalProfile() throws Exception {if(!hasDraft())throw new IllegalStateException("No draft");return NativeReferenceProfile.build(data);}
     String exportCorpus() throws Exception {if(!hasDraft())throw new IllegalStateException("No draft");return data.toString(2);}
 }
