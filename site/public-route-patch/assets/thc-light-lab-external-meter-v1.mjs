@@ -1,0 +1,83 @@
+// THC external meter v1; instrument-reported, not a calibration certificate.
+export const SERVICE='a1892c20-5f10-4c12-ae9d-8e24c4200010';
+export const READING='a1892c20-5f10-4c12-ae9d-8e24c4200011';
+
+export function decodeExternalMeterPacket(data){
+ if(!(data instanceof DataView)||data.byteLength!==16)return null;
+ const type=data.getUint8(1),basis=['','ppfd','eppfd','lux'][type];
+ const sequence=data.getUint32(4,true),milli=data.getUint32(8,true),ageMillis=data.getUint32(12,true);
+ if(data.getUint8(0)!==1||!basis||data.getUint8(2)!==1||data.getUint8(3)!==0||
+    ageMillis>1500||milli>(type===3?200000000:20000000))return null;
+ return {basis,sequence,ageMillis,value:milli/1000,unit:type===3?'lx':'µmol/m²/s',status:'instrument-reported-unverified'};
+}
+
+export function createExternalMeterStream(){
+ let last=-1,basis=null;
+ return {accept(data){
+  const packet=decodeExternalMeterPacket(data);
+  if(!packet||packet.sequence<=last||(basis!==null&&basis!==packet.basis))return null;
+  last=packet.sequence;basis=packet.basis;return packet;
+ }};
+}
+
+// User gesture required for connect(). No automatic pairing, writes, or background polling.
+// Consumers must call stop on view dismissal, visibility loss and competing camera acquisition.
+export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>{},
+ schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),now=()=>performance.now()}={}){
+ let active=null,busy=false;
+ const status=message=>onStatus(message);
+ const release=device=>{try{if(device?.gatt?.connected)device.gatt.disconnect()}catch{}};
+ function stop(message='disconnected'){
+  const session=active;active=null;
+  if(session){
+   if(session.timer!==null)cancel(session.timer);
+   if(session.deadline!==null)cancel(session.deadline);
+   if(session.device&&session.disconnected)session.device.removeEventListener('gattserverdisconnected',session.disconnected);
+   release(session.device);
+  }
+  onReading(null);status(message);
+ }
+ async function poll(session){
+  if(active!==session)return;
+  const started=now();
+  session.deadline=schedule(()=>{if(active===session)stop('read-timeout')},3000);
+  try{
+   const data=await session.characteristic.readValue();
+   if(active!==session)return;
+   cancel(session.deadline);session.deadline=null;
+   const packet=session.stream.accept(data),elapsed=now()-started;
+   if(!packet||!Number.isFinite(elapsed)||elapsed<0||packet.ageMillis+elapsed>1500){
+    onReading(null);status('invalid-or-stale-reading');
+   }else{
+    onReading(packet);status('instrument-reported');
+   }
+   if(active===session)session.timer=schedule(()=>poll(session),1000);
+  }catch{if(active===session)stop('read-failed')}
+ }
+ async function connect(){
+  if(active||busy)return false;
+  if(typeof bluetooth?.requestDevice!=='function'){stop('unsupported');return false}
+  const session={device:null,characteristic:null,disconnected:null,timer:null,deadline:null,stream:createExternalMeterStream()};
+  active=session;busy=true;onReading(null);status('select-device');
+  try{
+   const device=await bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
+   if(active!==session){release(device);return false}
+   session.device=device;
+   session.disconnected=()=>{if(active===session)stop('disconnected')};
+   device.addEventListener('gattserverdisconnected',session.disconnected);
+   status('connecting');
+   session.deadline=schedule(()=>{if(active===session)stop('connection-timeout')},10000);
+   const server=await device.gatt.connect();
+   if(active!==session){release(device);return false}
+   const service=await server.getPrimaryService(SERVICE);
+   if(active!==session){release(device);return false}
+   session.characteristic=await service.getCharacteristic(READING);
+   if(active!==session){release(device);return false}
+   if(!session.characteristic.properties?.read)throw Error('read not supported');
+   cancel(session.deadline);session.deadline=null;
+   status('connected');void poll(session);return true;
+  }catch{if(active===session)stop('connection-failed');else release(session.device);return false}
+  finally{busy=false}
+ }
+ return {connect,stop,get connected(){return Boolean(active?.characteristic)},get pending(){return busy}};
+}
