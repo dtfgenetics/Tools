@@ -30,7 +30,7 @@ public final class CanopyGrid {
     }
     public double value(int i){if(!cell(i))throw new IndexOutOfBoundsException();return values[i];}
     public long timestamp(int i){if(!cell(i))throw new IndexOutOfBoundsException();return timestamps[i];}
-    public double mean(){if(count==0)return Double.NaN;double sum=0;for(double v:values)if(Double.isFinite(v))sum+=v/count;return sum;}
+    public double mean(){if(count==0)return Double.NaN;double sum=0;for(double v:values)if(Double.isFinite(v))sum+=v;return sum/count;}
     public double min(){double min=Double.POSITIVE_INFINITY;for(double v:values)if(Double.isFinite(v))min=Math.min(min,v);return count==0?Double.NaN:min;}
     public double max(){double max=Double.NEGATIVE_INFINITY;for(double v:values)if(Double.isFinite(v))max=Math.max(max,v);return count==0?Double.NaN:max;}
     public double uniformity(){double m=mean();return count==values.length&&m>0?min()/m:Double.NaN;}

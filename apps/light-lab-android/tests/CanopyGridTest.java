@@ -18,8 +18,10 @@ public class CanopyGridTest {
   check(g.arm(1,104),"arm next");g.cancel();check(!g.record(105,600,true,10),"cancel");
   check(Double.isNaN(g.uniformity()),"no partial uniformity");
   for(int i=1;i<9;i++){check(g.arm(i,200+i*10),"arm "+i);check(g.record(201+i*10,400,true,10),"record "+i);}
-  check(g.count()==9&&g.uniformity()==1&&g.min()==400&&g.max()==400,"complete uniformity");
+  check(g.count()==9&&Math.abs(g.uniformity()-1)<1e-12&&g.min()==400&&g.max()==400,"complete uniformity");
   check(g.timestamp(0)==103,"original timestamp");
+  check(g.arm(0,400)&&g.record(401,200,true,10),"nonuniform cell");
+  check(Math.abs(g.mean()-3400.0/9)<1e-10&&Math.abs(g.uniformity()-1800.0/3400)<1e-12,"nonuniform grid");
   CanopyGrid z=new CanopyGrid(5,"lux");check(z.size()==5&&z.basis().equals("lux"),"five by five");
   System.out.println("Canopy grid regression checks passed");
  }
