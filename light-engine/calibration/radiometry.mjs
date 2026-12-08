@@ -35,3 +35,26 @@ export function compareExposureSeries(a,b){
  const errors=aa.perSite.map((v,i)=>Math.abs(bb.perSite[i].countsPerSecond-v.countsPerSecond)/v.countsPerSecond*100);
  return {iso:aa.iso,exposureRatio:y.actualExposureNs/x.actualExposureNs,perSiteDeviationPercent:errors,withinProvisional5Percent:errors.every(v=>v<=5),status:"exposure-linearity-diagnostic-not-calibration"};
 }
+
+// Characterize observed gain ratios under a controlled, constant light source.
+// ISO is a label, not an assumed linear gain. Never use these ratios as calibration.
+export function characterizeGainSweep(seriesList){
+ if(!Array.isArray(seriesList)||seriesList.length<3||seriesList.length>32)return null;
+ const rows=[];
+ const keys=["manufacturer","deviceModel","buildId","cameraId","width","height","cfa","whiteLevel","actualExposureNs"];
+ for(const series of seriesList){
+  const summary=summarizeNormalizedSeries(series);
+  if(!summary||!summary.stableWithinProvisional2Percent)return null;
+  const first=series.frames[0],last=series.frames.at(-1),prior=rows.at(-1);
+  if(prior&&(!keys.every(k=>first[k]===prior.first[k])||
+    !first.paritySampleCount.every((n,i)=>n===prior.first.paritySampleCount[i])||
+    summary.iso<=prior.summary.iso||BigInt(first.timestampNs)<=BigInt(prior.last.timestampNs)))return null;
+  rows.push({first,last,summary});
+ }
+ const baseline=rows[0].summary;
+ const points=rows.map(({summary})=>({iso:summary.iso,perSite:summary.perSite.map((site,i)=>({
+  site:i,relativeGain:site.countsPerSecond/baseline.perSite[i].countsPerSecond,cvPercent:site.cvPercent
+ }))}));
+ const monotonic=points.every((p,i)=>i===0||p.perSite.every((s,j)=>s.relativeGain>points[i-1].perSite[j].relativeGain));
+ return {baselineIso:baseline.iso,points,monotonic,status:"gain-sweep-diagnostic-not-calibration",constantIlluminationVerified:false};
+}
