@@ -13,16 +13,16 @@ function gridSummary(x){
  const id=ios?x.id:x.gridId, n=x.rows,unit=basisUnit(x.basis);
  if(!uuid(id)||![3,5].includes(n)||x.columns!==n||!unit||x.unit!==unit||!Array.isArray(x.cells)||x.cells.length!==n*n)reject('Invalid native grid identity, dimensions or units.');
  // Swift JSONEncoder Date default is seconds since 2001-01-01 UTC.
- const observed=ios&&typeof x.created==='number'?Math.round((x.created+978307200)*1000):x.savedAtEpochMs;
+ const observed=ios?(typeof x.created==='number'?Math.round((x.created+978307200)*1000):NaN):x.savedAtEpochMs;
  if(!dateMs(observed)||(!ios&&(!dateMs(x.sessionStartedEpochMs)||x.sessionStartedEpochMs>observed)))reject('Invalid native grid timestamp.');
- const vals=Array(n*n).fill(null),seen=new Set(),times=new Set();
+ const vals=Array(n*n).fill(null),timestamps=Array(n*n).fill(null),seen=new Set(),times=new Set();
  if(ios){
   if(!x.calibrationEvidence||x.calibrationEvidence.basis!==x.basis||!label(x.calibrationEvidence.referenceInstrument)||!label(x.calibrationEvidence.referenceCalibration)||!Array.isArray(x.calibrationEvidence.observations)||x.calibrationEvidence.observations.length<8||x.calibrationEvidence.observations.length>100)reject('Missing iOS calibration evidence.');
   if(x.pointCaptures!==undefined&&(!Array.isArray(x.pointCaptures)||x.pointCaptures.length!==n*n))reject('Invalid iOS point evidence.');
   x.cells.forEach((c,i)=>{
    if(c===null){if(x.pointCaptures&&x.pointCaptures[i]!==null)reject('Unexpected point evidence.');return;}
    if(!c||!validValue(c.value)||typeof c.timestamp!=='number'||!Number.isFinite(c.timestamp)||c.timestamp<0||times.has(c.timestamp)||(x.pointCaptures&&!x.pointCaptures[i]))reject('Invalid iOS cell.');
-   times.add(c.timestamp);vals[i]=c.value;
+   times.add(c.timestamp);vals[i]=c.value;timestamps[i]=String(c.timestamp);
   });
  }else{
   if(!label(x.setup,4096)||!label(x.cameraId)||!label(x.firmwareFingerprint,512)||!Number.isSafeInteger(x.actualIso)||x.actualIso<=0||!Number.isSafeInteger(x.actualExposureNs)||x.actualExposureNs<=0||!validValue(x.holdoutMapePercent)||x.holdoutMapePercent>10)reject('Missing Android measurement metadata.');
@@ -31,7 +31,7 @@ function gridSummary(x){
    const i=c.row*n+c.column;if(seen.has(i))reject('Duplicate grid position.');seen.add(i);
    if(c.value===null&&c.sensorTimestampNs===null)continue;
    if(!validValue(c.value)||typeof c.sensorTimestampNs!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(c.sensorTimestampNs)||BigInt(c.sensorTimestampNs)>9223372036854775807n||times.has(c.sensorTimestampNs))reject('Invalid Android cell.');
-   times.add(c.sensorTimestampNs);vals[i]=c.value;
+   times.add(c.sensorTimestampNs);vals[i]=c.value;timestamps[i]=c.sensorTimestampNs;
   }
  }
  const values=vals.filter(v=>v!==null);
@@ -39,7 +39,7 @@ function gridSummary(x){
  const mean=values.reduce((a,b)=>a+b,0)/values.length, min=Math.min(...values),max=Math.max(...values);
  return {id:id.toLowerCase(),platform:ios?'ios':'android',kind:'grid',basis:x.basis,unit,observedAt:new Date(observed).toISOString(),rows:n,columns:n,
   measuredCount:values.length,totalPositions:n*n,min,max,mean,uniformity:values.length===n*n&&mean>0?min/mean:null,
-  cells:vals.map((v,i)=>i+':'+(v===null?'missing':String(v))),sourceSchema:x.schema};
+  cells:vals.map((v,i)=>i+':'+(v===null?'missing':String(v))),cellTimestamps:timestamps.map((v,i)=>i+':'+(v===null?'missing':v)),sourceSchema:x.schema};
 }
 
 function dailySummary(x){
@@ -53,7 +53,7 @@ function dailySummary(x){
   return {date:s.date,firstMs:s.firstMs,lastMs:s.lastMs,coveredMs:s.coveredMs,doseMolPerM2:s.doseMolPerM2};
  }).sort((a,b)=>a.firstMs-b.firstMs);
  if(slices.some((s,i)=>i>0&&s.firstMs<slices[i-1].lastMs))reject('Overlapping dose intervals.');
- return {id:x.runId.toLowerCase(),platform:'android',kind:'dose',basis:x.basis,unit:'mol/m²',observedAt:new Date(last).toISOString(),station:x.station,zone:x.zone,coveredMs:covered,dose,corpusSha256:x.corpusSha256,sourceSchema:x.schema,finalized:x.finalized===true,slices:slices.map(s=>s.date+':'+s.coveredMs+'ms:'+s.doseMolPerM2+'mol/m2')};
+ return {id:x.runId.toLowerCase(),platform:'android',kind:'dose',basis:x.basis,unit:'mol/m²',observedAt:new Date(last).toISOString(),station:x.station,zone:x.zone,coveredMs:covered,dose,corpusSha256:x.corpusSha256,sourceSchema:x.schema,finalized:x.finalized===true,slices:slices.map(s=>[s.date,s.firstMs,s.lastMs,s.coveredMs,s.doseMolPerM2].join(':'))};
 }
 
 export function normalizeNativeLightExport(x){

@@ -85,10 +85,10 @@
 
 <p>These are photon-delivery calculations, not crop-specific yield predictions or universal lighting targets. Compare representative canopy maps with growth, environmental conditions and documented sensor uncertainty. Continue with <a href="/learn/lighting/">Lighting &amp; Photosynthesis</a> or examine the linked <a href="/vpd-chart/">leaf-VPD calculator</a> to understand environmental interactions.</p>
 </section>
+<section class="section" id="native-light-import"><div class="sectionhead"><div><p class="eyebrow">Android and iOS</p><h2>Import native measurements</h2></div><p>Review experimental native maps and stationary dose files without mixing them into the manual PPFD calculator.</p></div><div class="panel"><div class="toolbar"><label for="nativeLightFile">Native Light Lab JSON</label><input id="nativeLightFile" type="file" accept=".json,application/json,text/plain"><button class="toolbtn" id="saveNativeLight" type="button" disabled>Save to cultivation history</button><button class="toolbtn" id="nativeLightDiary" type="button" disabled>Send summary to GrowLens diary</button></div><div class="field"><label for="nativeLightPaste">Or paste shared native JSON</label><textarea id="nativeLightPaste" class="notes" rows="3" maxlength="1000000"></textarea><button id="previewNativeLightPaste" class="toolbtn" type="button">Review pasted JSON</button></div><p id="nativeLightPreview" role="status" aria-live="polite">Select a native export. No geometry, calibration or missing readings will be inferred.</p></div></section>
 </main>
 <script src="/assets/thc-tool-suite-v1.js"></script>
 <script src="/assets/vendor/uplot-1.6.32.min.js"></script>
-<section class="section" id="native-light-import"><div class="sectionhead"><div><p class="eyebrow">Android and iOS</p><h2>Import native measurements</h2></div><p>Review experimental native maps and stationary dose files without mixing them into the manual PPFD calculator.</p></div><div class="panel"><div class="toolbar"><label for="nativeLightFile">Native Light Lab JSON</label><input id="nativeLightFile" type="file" accept=".json,application/json,text/plain"><button class="toolbtn" id="saveNativeLight" type="button" disabled>Save to cultivation history</button><button class="toolbtn" id="nativeLightDiary" type="button" disabled>Send summary to GrowLens diary</button></div><p id="nativeLightPreview" role="status" aria-live="polite">Select a native export. No geometry, calibration or missing readings will be inferred.</p></div></section>
 <script type="module">
 import {collectManualCultivationMeasurement} from '/assets/thc-cultivation-data-ui-v1.mjs';
 import {calculateStableLight,calculateVariableLight,dliRangeForMap} from '/assets/thc-light-lab-math-v1.mjs';
@@ -339,15 +339,23 @@ mountLiveToolAdapter({container:document.getElementById('liveToolAdapter'),tool:
 import {normalizeNativeLightExport,importNativeLightExport,nativeLightDiarySummary} from '/assets/thc-native-light-import-v1.mjs';
 const file=document.getElementById('nativeLightFile'),preview=document.getElementById('nativeLightPreview'),save=document.getElementById('saveNativeLight'),diary=document.getElementById('nativeLightDiary');
 let pending=null,saved=null,generation=0;
+function review(parsed){
+ const s=normalizeNativeLightExport(parsed);pending=parsed;
+ preview.textContent=s.kind==='grid'?s.platform+' · '+s.basis.toUpperCase()+' · '+s.measuredCount+'/'+s.totalPositions+' measured points · mean '+s.mean.toFixed(2)+' '+s.unit+' · experimental; no physical geometry supplied.':s.station+' · '+s.basis.toUpperCase()+' · '+s.dose.toFixed(6)+' mol/m² covered dose · '+(s.coveredMs/3600000).toFixed(3)+' hours covered · missing time unknown.';
+ save.disabled=false;
+}
+document.getElementById('previewNativeLightPaste').addEventListener('click',()=>{
+ ++generation;pending=null;saved=null;save.disabled=true;diary.disabled=true;
+ try{const raw=document.getElementById('nativeLightPaste').value;if(new TextEncoder().encode(raw).length>1000000)throw new Error('Text exceeds the 1 MB import limit.');review(JSON.parse(raw));}
+ catch(error){preview.textContent=error.message||'Invalid native export.';}
+});
 file.addEventListener('change',async()=>{
  const token=++generation;pending=null;saved=null;save.disabled=true;diary.disabled=true;
  const selected=file.files?.[0];if(!selected){preview.textContent='No file selected.';return;}
  try{
   if(selected.size>1000000)throw new Error('File exceeds the 1 MB import limit.');
   const parsed=JSON.parse(await selected.text());if(token!==generation)return;
-  const s=normalizeNativeLightExport(parsed);pending=parsed;
-  preview.textContent=s.kind==='grid'?s.platform+' · '+s.basis.toUpperCase()+' · '+s.measuredCount+'/'+s.totalPositions+' measured points · mean '+s.mean.toFixed(2)+' '+s.unit+' · experimental; no physical geometry supplied.':s.station+' · '+s.basis.toUpperCase()+' · '+s.dose.toFixed(6)+' mol/m² covered dose · '+(s.coveredMs/3600000).toFixed(3)+' hours covered · missing time unknown.';
-  save.disabled=false;
+  review(parsed);
  }catch(error){if(token===generation)preview.textContent=error.message||'Invalid native export.';}
 });
 save.addEventListener('click',()=>{
