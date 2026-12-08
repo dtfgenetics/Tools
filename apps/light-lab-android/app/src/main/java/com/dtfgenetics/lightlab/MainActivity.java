@@ -100,12 +100,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
             for(String id:ids) {
                 CameraCharacteristics c=cameras.getCameraCharacteristics(id);
                 Integer facing=c.get(CameraCharacteristics.LENS_FACING);
-                if(preferred<0&&has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)&&has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))preferred=labels.size();
+                if(preferred<0&&supportsLive(c))preferred=labels.size();
                 labels.add(id+" • "+(Objects.equals(facing,CameraCharacteristics.LENS_FACING_FRONT)?"front":Objects.equals(facing,CameraCharacteristics.LENS_FACING_BACK)?"back":"other")
                     +" • RAW "+has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
                     +" • manual "+has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR));
             }
-            choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels)); if(preferred>=0)choice.setSelection(preferred); capture.setEnabled(ids.length>0);live.setEnabled(preferred>=0);
+            choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels)); if(preferred>=0)choice.setSelection(preferred); capture.setEnabled(ids.length>0);live.setEnabled(ids.length>0); if(preferred<0)output.setText("No compatible full-array RAW camera detected. Hardware lux may still be available.");
         } catch(Exception e){live.setEnabled(false);output.setText("Camera discovery failed: "+e.getClass().getSimpleName()); capture.setEnabled(false);}
     }
     private LinearLayout section(LinearLayout parent,String title){
@@ -115,6 +115,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
         return panel;
     }
     private TextView text(LinearLayout body,String value,int size){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,8,0,8);body.addView(t);return t;}
+    private static boolean supportsLive(CameraCharacteristics c){
+        if(!has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))return false;
+        StreamConfigurationMap map=c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        Size full=c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
+        Integer cfa=c.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+        Size[] sizes=map==null?null:map.getOutputSizes(ImageFormat.RAW_SENSOR);
+        return full!=null&&sizes!=null&&Arrays.asList(sizes).contains(full)&&
+            (long)full.getWidth()*full.getHeight()<=30_000_000&&cfa!=null&&cfa>=0&&cfa<=3;
+    }
     private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
     @Override protected void onResume(){super.onResume();visible=true; register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
     private void register(int type,TextView label){Sensor s=sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
@@ -289,6 +298,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
             new AlertDialog.Builder(this).setTitle("Experimental estimate — not certified")
                 .setMessage(p.setup+"\nConfirm the same physical phone, camera, diffuser, spectrum, orientation and fixed settings. Use the reference meter for consequential decisions. Older drafts without full firmware metadata must be recollected.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Confirm same setup",(dialog,which)->{
+                    int selected=Arrays.asList(ids).indexOf(p.camera);
+                    if(selected<0){output.setText("Reference camera unavailable.");return;}
+                    choice.setSelection(selected);
                     pendingPair=null;pendingProfile=p;requestedLive=true;requestedBurst=false;
                     iso.setText(String.valueOf(p.requestedIso));micros.setText(String.valueOf(p.requestedExposure/1000));
                     begin();
