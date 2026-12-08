@@ -37,3 +37,5 @@ assert.equal(correctBracketedDarkSeries(darkSeries([90,90,90],0n),darkSeries([80
 assert.equal(correctBracketedDarkSeries(darkSeries([65,66],0n),lit,post),null);
 assert.equal(correctBracketedDarkSeries(darkSeries([62,62,62],0n),darkSeries([164,164,164],4000000000n),darkSeries([62,62,62],8000000000n)).perSite[0].correctedCountsPerSecond,10200);
 console.log("17 bracketed dark-frame regressions passed");
+
+await import('./temporal-light.test.mjs');
