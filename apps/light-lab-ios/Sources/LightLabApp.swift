@@ -191,6 +191,9 @@ struct MeterHome: View {
 
     private var historyView: some View {
         List {
+            Section("Canopy maps") {
+                NavigationLink("Saved measured maps") { IOSMapHistory() }
+            }
             if !notice.isEmpty { Text(notice).font(.footnote) }
             if let report = camera.report {
                 Section("Latest capture") {
