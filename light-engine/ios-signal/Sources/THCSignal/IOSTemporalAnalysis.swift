@@ -34,12 +34,13 @@ public enum IOSTemporalAnalysis {
         let dt = ordered.count % 2 == 1 ? ordered[middle] : (ordered[middle-1]+ordered[middle])/2
         guard dt > 0, (1/dt).isFinite else { return nil }
         let jitter = intervals.map { abs($0/dt-1) }.max() ?? 0
+        guard jitter.isFinite, (jitter*100).isFinite else { return nil }
         let raw = samples.map(\.relativeSignal), m = mean(raw)
         guard m.isFinite, m > 0 else { return nil }
         let y = raw.map { $0/m }, centered = y.map { $0-1 }
         let energy = centered.reduce(0.0) { $0+$1*$1 }
         let cv = sqrt(energy/Double(y.count-1))*100
-        guard let lo=y.min(),let hi=y.max(), (hi+lo).isFinite, cv.isFinite else { return nil }
+        guard let lo=y.min(),let hi=y.max(), hi+lo>0, (hi+lo).isFinite, cv.isFinite else { return nil }
         let modulation = 100*(hi-lo)/(hi+lo)
         func result(_ reason:String,_ frequency:Double?=nil,_ r2:Double?=nil)->IOSTemporalResult {
             .init(frameCount:y.count,durationSeconds:duration,medianSampleRateHz:1/dt,
