@@ -18,6 +18,11 @@ public final class RawWorkerTest {
         while(worker.busy()&&System.nanoTime()<end)Thread.sleep(1);
         check(!worker.busy(),"running work releases gate on close");
         check(!worker.submit(()->{}),"reject after shutdown");
-        System.out.println("8 RAW background worker checks passed");
+        RawWorker second=new RawWorker();CountDownLatch done=new CountDownLatch(1);
+        check(second.submit(()->{throw new IllegalStateException("synthetic failure");}),"exception task accepted");
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
+        while(second.busy()&&System.nanoTime()<deadline)Thread.sleep(1);
+        check(second.submit(done::countDown),"worker reusable after failure");check(done.await(3,TimeUnit.SECONDS),"second task completes");second.close();
+        System.out.println("11 RAW background worker checks passed");
     }
 }

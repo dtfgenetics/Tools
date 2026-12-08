@@ -24,6 +24,7 @@ import java.io.File;
 public final class MainActivity extends Activity implements SensorEventListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
+    private boolean rawReleasePending;
     private CameraManager cameras;
     private SensorManager sensors;
     private TextView ambient, level, output;
@@ -70,7 +71,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Size size;
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive, temporal;
-        boolean processing, readerCloseDeferred;
+        boolean processing, readerCloseDeferred, frameStale;
+        long frameRequestedElapsedMs;
         Runnable staleWatchdog, frameWatchdog;
         final TemporalCaptureGuard temporalGuard=new TemporalCaptureGuard();
         final long[] temporalTimestamps=new long[64];
@@ -212,7 +214,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     @Override protected void onDestroy(){if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
-        if(rawWorker.busy()){output.setText("Previous RAW analysis is still releasing its image. Try again shortly.");return;}
+        if(rawReleasePending||rawWorker.busy()){output.setText("Previous RAW analysis is still releasing its image. Try again shortly.");return;}
         if(externalMeter!=null&&externalMeter.active())externalMeter.stop("External meter disconnected before camera capture.");
         if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
@@ -293,8 +295,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void requestFrame(Run r){
         if(run!=r||!visible)return;
-        final int seq=++r.sequence;
-        r.staleWatchdog=()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq&&r.continuous){r.engine.reset();invalidateEstimate(r);liveReading.setText("Live signal stale; waiting for next frame…");}};
+        if(rawWorker.busy()){handler.postDelayed(()->requestFrame(r),10);return;}
+        final int seq=++r.sequence;r.frameStale=false;r.frameRequestedElapsedMs=SystemClock.elapsedRealtime();
+        r.staleWatchdog=()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq&&r.continuous){r.frameStale=true;r.engine.reset();invalidateEstimate(r);liveReading.setText("Live signal stale; waiting for next frame…");}};
         r.frameWatchdog=()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq)finish(r,"Frame "+seq+" timed out");};
         handler.postDelayed(r.staleWatchdog,2000);handler.postDelayed(r.frameWatchdog,12000);
                 try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
@@ -324,25 +327,26 @@ public final class MainActivity extends Activity implements SensorEventListener 
             final float[] reported=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL),black=reported==null?null:reported.clone();
             final long receivedAt=System.currentTimeMillis();
             // Transfer sole image ownership to the worker. Reader close is deferred until image release.
-            r.image=null;r.result=null;r.processing=true;
+            r.image=null;r.result=null;r.processing=true;rawReleasePending=true;
             if(!rawWorker.submit(()->{
                 RawStats.Result stats=null;String failure=null;
                 try{
                     Image.Plane plane=image.getPlanes()[0];
                     stats=RawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
                 }catch(RuntimeException e){failure=e.getClass().getSimpleName()+": "+e.getMessage();}
-                finally{image.close();}
+                finally{try{image.close();}catch(RuntimeException e){failure="RAW image release failed: "+e.getMessage();}}
                 final RawStats.Result result=stats;final String error=failure;
                 handler.post(()->{
-                    r.processing=false;
+                    rawReleasePending=false;r.processing=false;
                     if(r.readerCloseDeferred&&r.reader!=null){r.reader.close();r.reader=null;r.readerCloseDeferred=false;}
                     if(run!=r||r.sequence!=seq)return;
                     if(error!=null||result==null){finish(r,"RAW analysis failed: "+error);return;}
                     clearFrameWatchdogs(r);
+                    if(r.continuous&&(r.frameStale||SystemClock.elapsedRealtime()-r.frameRequestedElapsedMs>=2000)){r.completedSequence=seq;r.engine.reset();invalidateEstimate(r);liveReading.setText("Stale RAW frame discarded; waiting for fresh measurement.");handler.postDelayed(()->requestFrame(r),150);return;}
                     consumeFrame(r,ts,exposure,gain,level,width,height,black,receivedAt,result);
                 });
             })){
-                r.processing=false;image.close();finish(r,"RAW analysis worker busy or closed");
+                rawReleasePending=false;r.processing=false;image.close();finish(r,"RAW analysis worker busy or closed");
             }
         }catch(Exception e){finish(r,"Diagnostic rejected: "+e.getMessage());}
     }

@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** One bounded background operation. The caller owns all UI and camera state. */
 final class RawWorker implements AutoCloseable {
     private final ThreadPoolExecutor executor=new ThreadPoolExecutor(1,1,0L,TimeUnit.MILLISECONDS,
-        new SynchronousQueue<>(),r->{Thread t=new Thread(r,"THC-RAW-analysis");t.setDaemon(true);return t;});
+        new ArrayBlockingQueue<>(1),r->{Thread t=new Thread(r,"THC-RAW-analysis");t.setDaemon(true);return t;});
     private final AtomicBoolean busy=new AtomicBoolean();
     boolean submit(Runnable task){
         if(task==null||!busy.compareAndSet(false,true))return false;
