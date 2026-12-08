@@ -23,6 +23,15 @@ public class CanopyGridTest {
   check(g.arm(0,400)&&g.record(401,200,true,10),"nonuniform cell");
   check(Math.abs(g.mean()-3400.0/9)<1e-10&&Math.abs(g.uniformity()-1800.0/3400)<1e-12,"nonuniform grid");
   CanopyGrid z=new CanopyGrid(5,"lux");check(z.size()==5&&z.basis().equals("lux"),"five by five");
+  double[] values=new double[9];long[] times=new long[9];java.util.Arrays.fill(values,Double.NaN);java.util.Arrays.fill(times,-1);
+  values[1]=300;times[1]=10;values[8]=500;times[8]=20;
+  CanopyGrid restored=CanopyGrid.restore(3,"ppfd",values,times);
+  check(restored.count()==2&&restored.mean()==400&&restored.min()==300&&restored.max()==500,"restored metrics");
+  check(Double.isNaN(restored.value(0))&&Double.isNaN(restored.uniformity()),"restored missing values");
+  check(restored.timestamp(8)==20&&restored.armed()==-1,"restored timestamps");
+  values[8]=1;check(restored.value(8)==500,"defensive copy");
+  times[8]=10;try{CanopyGrid.restore(3,"ppfd",values,times);throw new AssertionError("duplicate timestamp accepted");}catch(IllegalArgumentException expected){}
+  times[8]=-1;try{CanopyGrid.restore(3,"ppfd",values,times);throw new AssertionError("missing provenance accepted");}catch(IllegalArgumentException expected){}
   System.out.println("Canopy grid regression checks passed");
  }
 }

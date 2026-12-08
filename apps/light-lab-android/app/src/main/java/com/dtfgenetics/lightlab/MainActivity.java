@@ -36,7 +36,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView liveReading;
     private Button live, experimental, hold, historyButton;
     private TextView sessionReading, heldReading;
-    private SessionHistory history;
+    private SessionHistory history, gridHistory;
+    private String gridId;
+    private Button savedGrids;
+    private String gridSaveStatus="";
     private Double latestEstimate;
     private CanopyGrid grid;
     private Run gridRun;
@@ -89,7 +92,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         heldReading=text(body,"Held snapshot: none",14);
         hold=new Button(this);hold.setText("Hold current estimate");hold.setEnabled(false);body.addView(hold);
         hold.setOnClickListener(v->{if(run!=null&&run.profile!=null&&latestEstimate!=null)heldReading.setText(String.format(Locale.US,"Held snapshot (not live): %.1f %s · %s",latestEstimate,run.profile.unit(),run.profile.basis));});
-        history=new SessionHistory(this);
+        history=new SessionHistory(this);gridHistory=new SessionHistory(this,"light-grids");
         historyButton=new Button(this);historyButton.setText("Saved measurement sessions");body.addView(historyButton);historyButton.setOnClickListener(v->showHistory());
         stop=new Button(this);stop.setText("Stop measurement");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,run.continuous?"Live meter stopped":"Capture stopped; incomplete series discarded");});
         output=text(body,"Ready to measure.",14);output.setTextIsSelectable(true);
@@ -100,6 +103,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         gridRows=new LinearLayout(this);gridRows.setOrientation(LinearLayout.VERTICAL);map.addView(gridRows);
         cancelCell=new Button(this);cancelCell.setText("Cancel point capture");cancelCell.setEnabled(false);map.addView(cancelCell);cancelCell.setOnClickListener(v->{if(grid!=null)grid.cancel();renderGrid();});
         exportGrid=new Button(this);exportGrid.setText("Share measured grid JSON");exportGrid.setEnabled(false);map.addView(exportGrid);exportGrid.setOnClickListener(v->shareGrid());
+        savedGrids=new Button(this);savedGrids.setText("Saved canopy maps");map.addView(savedGrids);savedGrids.setOnClickListener(v->showSavedGrids());
         LinearLayout advanced=section(body,"Advanced capture settings");
         text(advanced,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); advanced.addView(iso);
         text(advanced,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); advanced.addView(micros);
@@ -332,7 +336,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
-                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count))renderGrid();}else invalidateEstimate(r);
+                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count)){saveGrid();renderGrid();}}else invalidateEstimate(r);
                     value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
@@ -402,10 +406,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void chooseGrid(){
         if(run==null||run.profile==null||!run.continuous)return;
         Run owner=run;
-        new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Replace current grid? Export first to retain it.")
+        new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Start another grid? The saved snapshot remains in history.")
             .setItems(new String[]{"3 × 3 (9 points)","5 × 5 (25 points)"},(d,w)->{
                 if(run!=owner)return;
-                grid=new CanopyGrid(w==0?3:5,owner.profile.basis);gridRun=owner;renderGrid();
+                grid=new CanopyGrid(w==0?3:5,owner.profile.basis);gridRun=owner;gridId=UUID.randomUUID().toString();gridSaveStatus="";renderGrid();
             }).setNegativeButton("Cancel",null).show();
     }
     private void renderGrid(){
@@ -437,18 +441,69 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(grid.count()>0)message+=String.format(Locale.US,"\nMeasured cells: min %.1f · max %.1f · mean %.1f",grid.min(),grid.max(),grid.mean());
         if(Double.isFinite(grid.uniformity()))message+=String.format(Locale.US,"\nComplete-grid min/mean uniformity %.1f%%",grid.uniformity()*100);
         if(grid.armed()>=0)message+="\nCollecting selected point — keep phone stationary.";
-        if(!canCapture)message+="\nSession ended; export this grid before replacing it.";
+        if(!canCapture)message+="\nSession ended; saved maps are read-only.";
+        if(!gridSaveStatus.isEmpty())message+="\n"+gridSaveStatus;
         gridStatus.setText(message);
     }
-    private void shareGrid(){
-        if(grid==null||grid.count()==0)return;
-        try{
+    private JSONObject gridSnapshot() throws Exception {
             JSONArray cells=new JSONArray();
             for(int i=0;i<grid.size()*grid.size();i++){double v=grid.value(i);
                 cells.put(new JSONObject().put("row",i/grid.size()).put("column",i%grid.size()).put("value",Double.isFinite(v)?v:JSONObject.NULL).put("sensorTimestampNs",grid.timestamp(i)>=0?String.valueOf(grid.timestamp(i)):JSONObject.NULL));}
             JSONObject j=new JSONObject().put("schema","thc-light-measured-grid@1").put("status","experimental-not-certified").put("basis",grid.basis()).put("unit",gridRun.profile.unit()).put("setup",gridRun.profile.setup).put("firmwareFingerprint",Build.FINGERPRINT).put("cameraId",gridRun.id).put("actualIso",gridRun.profile.iso).put("actualExposureNs",gridRun.profile.exposure).put("holdoutMapePercent",gridRun.profile.fit.mape).put("sessionStartedEpochMs",gridRun.startedEpochMs).put("rows",grid.size()).put("columns",grid.size()).put("measuredCount",grid.count()).put("uniformityMinOverMean",Double.isFinite(grid.uniformity())?grid.uniformity():JSONObject.NULL).put("cells",cells);
-            Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,j.toString(2));startActivity(Intent.createChooser(i,"Export measured grid"));
-        }catch(Exception e){gridStatus.setText("Grid export failed: "+e.getMessage());}
+            return j.put("gridId",gridId).put("savedAtEpochMs",System.currentTimeMillis());
+    }
+    private void saveGrid(){
+        try{gridHistory.saveSnapshot(gridId,gridSnapshot());gridSaveStatus="Saved on this device.";}
+        catch(Exception e){gridSaveStatus="Local save failed; share JSON to retain this map.";}
+    }
+    private void shareGrid(){
+        if(grid==null||grid.count()==0)return;
+        try{shareGridJson(gridSnapshot());}
+        catch(Exception e){gridStatus.setText("Grid export failed: "+e.getMessage());}
+    }
+    private void shareGridJson(JSONObject j) throws Exception {
+        Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,j.toString(2));startActivity(Intent.createChooser(i,"Export measured grid"));
+    }
+    private CanopyGrid readGridSnapshot(JSONObject j) throws Exception {
+        if(!"thc-light-measured-grid@1".equals(j.getString("schema"))||!"experimental-not-certified".equals(j.getString("status")))throw new IllegalArgumentException("Unsupported map");
+        int n=j.getInt("rows");if((n!=3&&n!=5)||j.getInt("columns")!=n)throw new IllegalArgumentException("Invalid map dimensions");
+        JSONArray cells=j.getJSONArray("cells");if(cells.length()!=n*n)throw new IllegalArgumentException("Incomplete map record");
+        double[] values=new double[n*n];long[] times=new long[n*n];boolean[] seen=new boolean[n*n];
+        for(int i=0;i<cells.length();i++){
+            JSONObject c=cells.getJSONObject(i);int row=c.getInt("row"),col=c.getInt("column");
+            if(row<0||col<0||row>=n||col>=n||seen[row*n+col])throw new IllegalArgumentException("Invalid cell");
+            int k=row*n+col;seen[k]=true;
+            if(c.isNull("value")!=c.isNull("sensorTimestampNs"))throw new IllegalArgumentException("Invalid cell provenance");
+            values[k]=c.isNull("value")?Double.NaN:c.getDouble("value");
+            times[k]=c.isNull("sensorTimestampNs")?-1:Long.parseLong(c.getString("sensorTimestampNs"));
+        }
+        CanopyGrid result=CanopyGrid.restore(n,j.getString("basis"),values,times);
+        if(result.count()==0||result.count()!=j.getInt("measuredCount"))throw new IllegalArgumentException("Invalid measured count");
+        return result;
+    }
+    private void showSavedGrids(){
+        File[] files=gridHistory.list();if(files.length==0){new AlertDialog.Builder(this).setMessage("No saved canopy maps. Measured points are saved automatically.").setPositiveButton("OK",null).show();return;}
+        String[] labels=new String[files.length];
+        for(int i=0;i<files.length;i++){try{JSONObject j=gridHistory.read(files[i]);CanopyGrid m=readGridSnapshot(j);labels[i]=m.size()+" × "+m.size()+" · "+m.count()+" measured · "+m.basis().toUpperCase(Locale.ROOT)+" · "+new java.util.Date(j.getLong("savedAtEpochMs"));}catch(Exception e){labels[i]="Unreadable map";}}
+        new AlertDialog.Builder(this).setTitle("Saved canopy maps").setItems(labels,(dialog,which)->{
+            try{JSONObject j=gridHistory.read(files[which]);CanopyGrid m=readGridSnapshot(j);
+                String unit="lux".equals(m.basis())?"lx":"µmol/m²/s";
+                LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(16,12,16,12);
+                text(panel,m.basis().toUpperCase(Locale.ROOT)+" · "+unit+" · experimental, not certified",14);
+                text(panel,j.getString("setup"),14);
+                for(int y=0;y<m.size();y++){LinearLayout row=new LinearLayout(this);panel.addView(row);
+                    for(int x=0;x<m.size();x++){double v=m.value(y*m.size()+x);TextView cell=new TextView(this);
+                        cell.setText(Double.isFinite(v)?String.format(Locale.US,"%.0f",v):"—");cell.setGravity(android.view.Gravity.CENTER);cell.setPadding(4,16,4,16);
+                        if(Double.isFinite(v)&&m.max()>0){float q=(float)Math.max(0,Math.min(1,v/m.max()));cell.setBackgroundColor(android.graphics.Color.rgb((int)(210-110*q),(int)(225-25*q),205));cell.setTextColor(android.graphics.Color.BLACK);}
+                        cell.setContentDescription("Row "+(y+1)+", column "+(x+1)+", "+(Double.isFinite(v)?String.format(Locale.US,"%.1f %s",v,unit):"unmeasured"));
+                        row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}}
+                text(panel,String.format(Locale.US,"%d measured · min %.1f · max %.1f · mean %.1f",m.count(),m.min(),m.max(),m.mean()),14);
+                if(Double.isFinite(m.uniformity()))text(panel,String.format(Locale.US,"Complete-grid uniformity %.1f%%",m.uniformity()*100),14);
+                ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+                new AlertDialog.Builder(this).setTitle("Saved map (read-only)").setView(scroll).setNegativeButton("Close",null)
+                    .setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(j);}catch(Exception e){gridStatus.setText("Export failed");}}).show();
+            }catch(Exception e){gridStatus.setText("Saved map unavailable: "+e.getMessage());}
+        }).setNegativeButton("Close",null).show();
     }
     private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();}
     private void updateSession(Run r){

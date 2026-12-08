@@ -13,6 +13,19 @@ public final class CanopyGrid {
         this.size=size;this.basis=basis;values=new double[size*size];timestamps=new long[size*size];
         java.util.Arrays.fill(values,Double.NaN);java.util.Arrays.fill(timestamps,-1);
     }
+    /** Restore a historical snapshot. Missing cells remain NaN; chronology is not re-used for live capture. */
+    public static CanopyGrid restore(int size,String basis,double[] values,long[] timestamps){
+        CanopyGrid grid=new CanopyGrid(size,basis);
+        if(values==null||timestamps==null||values.length!=size*size||timestamps.length!=values.length)throw new IllegalArgumentException("Invalid snapshot");
+        java.util.HashSet<Long> seen=new java.util.HashSet<>();
+        for(int i=0;i<values.length;i++){
+            double v=values[i];long ts=timestamps[i];
+            if(Double.isNaN(v)&&ts==-1)continue;
+            if(!Double.isFinite(v)||v<0||v>1e9||ts<0||!seen.add(ts))throw new IllegalArgumentException("Invalid snapshot cell");
+            grid.values[i]=v;grid.timestamps[i]=ts;grid.count++;grid.lastRecorded=Math.max(grid.lastRecorded,ts);
+        }
+        return grid;
+    }
     public int size(){return size;}
     public String basis(){return basis;}
     public int count(){return count;}
