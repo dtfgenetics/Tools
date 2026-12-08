@@ -36,6 +36,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView sessionReading, heldReading;
     private SessionHistory history;
     private Double latestEstimate;
+    private CanopyGrid grid;
+    private Run gridRun;
+    private Button newGrid, exportGrid, cancelCell;
+    private LinearLayout gridRows;
+    private TextView gridStatus;
     private NativeReferenceProfile pendingProfile;
     private String[] ids = {};
     private boolean visible;
@@ -56,6 +61,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         NativeReferenceProfile profile;
         LightSession lightSession;
         long startedEpochMs;
+        int gridSkipSequence=-1;
         final JSONArray frames=new JSONArray();
         CalibrationDraft.Pair pair;
         boolean fullArrayParityAligned;
@@ -82,6 +88,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         historyButton=new Button(this);historyButton.setText("Saved measurement sessions");body.addView(historyButton);historyButton.setOnClickListener(v->showHistory());
         stop=new Button(this);stop.setText("Stop measurement");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,run.continuous?"Live meter stopped":"Capture stopped; incomplete series discarded");});
         output=text(body,"Ready to measure.",14);output.setTextIsSelectable(true);
+        LinearLayout map=section(body,"Canopy map");
+        text(map,"Experimental point measurements only. Keep lamp, diffuser, height and orientation fixed. Move to a grid point, settle, then tap its cell to collect a new stable ten-frame window.",14);
+        newGrid=new Button(this);newGrid.setText("New measurement grid");newGrid.setEnabled(false);map.addView(newGrid);newGrid.setOnClickListener(v->chooseGrid());
+        gridStatus=text(map,"Start a reference-calibrated estimate to begin mapping.",14);
+        gridRows=new LinearLayout(this);gridRows.setOrientation(LinearLayout.VERTICAL);map.addView(gridRows);
+        cancelCell=new Button(this);cancelCell.setText("Cancel point capture");cancelCell.setEnabled(false);map.addView(cancelCell);cancelCell.setOnClickListener(v->{if(grid!=null)grid.cancel();renderGrid();});
+        exportGrid=new Button(this);exportGrid.setText("Share measured grid JSON");exportGrid.setEnabled(false);map.addView(exportGrid);exportGrid.setOnClickListener(v->shareGrid());
         LinearLayout advanced=section(body,"Advanced capture settings");
         text(advanced,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); advanced.addView(iso);
         text(advanced,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); advanced.addView(micros);
@@ -185,7 +198,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
             if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=(requestedBurst||r.pair!=null)?10:1;
-            run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();
+            run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();renderGrid();
             if(r.continuous)handler.postDelayed(()->{if(run==r)finish(r,"Five-minute diagnostic limit reached; restart to continue.");},300_000);
             r.reader=ImageReader.newInstance(r.size.getWidth(),r.size.getHeight(),ImageFormat.RAW_SENSOR,2);
             r.reader.setOnImageAvailableListener(reader->{
@@ -269,6 +282,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         r.image.close();r.image=null;r.result=null;
         if(ts<=r.lastTimestamp){finish(r,"Non-increasing RAW timestamp");return;}
         r.lastTimestamp=ts;
+        if(gridRun==r&&grid!=null&&grid.armed()>=0&&r.sequence<=r.gridSkipSequence){r.engine.reset();invalidateEstimate(r);handler.postDelayed(()->requestFrame(r),150);return;}
         if(gain!=r.sensitivity||Math.abs((double)exposure-r.exposure)>0.02*r.exposure){
             r.engine.reset();invalidateEstimate(r);liveReading.setText("Actual exposure/ISO differs; no valid signal.");
         }else{
@@ -282,7 +296,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
-                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);}else invalidateEstimate(r);
+                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count))renderGrid();}else invalidateEstimate(r);
                     value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
@@ -294,6 +308,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             }
         }
         output.setText("Live RAW diagnostics • frame "+r.sequence+(r.profile==null?" • no calibrated light units":" • experimental profile, not certified"));
+        if(gridRun==r&&grid!=null&&grid.count()==0&&grid.armed()<0&&r.sequence==1)renderGrid();
         handler.postDelayed(()->requestFrame(r),150);
     }
     private void updateCalibrationControls(){
@@ -348,6 +363,57 @@ public final class MainActivity extends Activity implements SensorEventListener 
             catch(Exception e){ref.setError(e.getMessage());}
         }));dialog.show();
     }
+    private void chooseGrid(){
+        if(run==null||run.profile==null||!run.continuous)return;
+        Run owner=run;
+        new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Replace current grid? Export first to retain it.")
+            .setItems(new String[]{"3 × 3 (9 points)","5 × 5 (25 points)"},(d,w)->{
+                if(run!=owner)return;
+                grid=new CanopyGrid(w==0?3:5,owner.profile.basis);gridRun=owner;renderGrid();
+            }).setNegativeButton("Cancel",null).show();
+    }
+    private void renderGrid(){
+        if(gridRows==null)return;
+        boolean active=run!=null&&run.continuous&&run.profile!=null;
+        newGrid.setEnabled(active);cancelCell.setEnabled(active&&gridRun==run&&grid!=null&&grid.armed()>=0);
+        exportGrid.setEnabled(grid!=null&&grid.count()>0);
+        gridRows.removeAllViews();
+        if(grid==null){gridStatus.setText("Start a reference-calibrated estimate to begin mapping.");return;}
+        boolean canCapture=active&&gridRun==run;
+        int n=grid.size();
+        String unit=gridRun.profile.unit();
+        for(int y=0;y<n;y++){
+            LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);gridRows.addView(row);
+            for(int x=0;x<n;x++){
+                final int i=y*n+x;double v=grid.value(i);
+                Button cell=new Button(this);cell.setMinWidth(0);cell.setMinimumWidth(0);cell.setPadding(0,8,0,8);cell.setTextSize(13);
+                cell.setText(grid.armed()==i?"…":Double.isFinite(v)?String.format(Locale.US,"%.0f",v):"—");
+                cell.setContentDescription("Row "+(y+1)+", column "+(x+1)+", "+(Double.isFinite(v)?String.format(Locale.US,"%.1f %s",v,unit):"unmeasured"));
+                if(Double.isFinite(v)&&grid.max()>0){float ratio=(float)Math.max(0,Math.min(1,v/grid.max()));cell.setBackgroundTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.rgb((int)(210-110*ratio),(int)(225-25*ratio),205)));cell.setTextColor(android.graphics.Color.BLACK);}
+                cell.setEnabled(canCapture&&grid.armed()<0&&run.lastTimestamp>=0);row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));
+                cell.setOnClickListener(view->{Run r=run;if(r==null||r!=gridRun||!grid.arm(i,r.lastTimestamp))return;
+                    // Ignore an in-flight capture and collect a full new window after the point was selected.
+                    r.gridSkipSequence=r.sequence;r.engine.reset();invalidateEstimate(r);liveReading.setText("Collecting fresh point window…");renderGrid();
+                });
+            }
+        }
+        String message=grid.count()+"/"+(n*n)+" measured • "+unit+" • experimental";
+        if(grid.count()>0)message+=String.format(Locale.US,"\nMeasured cells: min %.1f · max %.1f · mean %.1f",grid.min(),grid.max(),grid.mean());
+        if(Double.isFinite(grid.uniformity()))message+=String.format(Locale.US,"\nComplete-grid min/mean uniformity %.1f%%",grid.uniformity()*100);
+        if(grid.armed()>=0)message+="\nCollecting selected point — keep phone stationary.";
+        if(!canCapture)message+="\nSession ended; export this grid before replacing it.";
+        gridStatus.setText(message);
+    }
+    private void shareGrid(){
+        if(grid==null||grid.count()==0)return;
+        try{
+            JSONArray cells=new JSONArray();
+            for(int i=0;i<grid.size()*grid.size();i++){double v=grid.value(i);
+                cells.put(new JSONObject().put("row",i/grid.size()).put("column",i%grid.size()).put("value",Double.isFinite(v)?v:JSONObject.NULL).put("sensorTimestampNs",grid.timestamp(i)>=0?String.valueOf(grid.timestamp(i)):JSONObject.NULL));}
+            JSONObject j=new JSONObject().put("schema","thc-light-measured-grid@1").put("status","experimental-not-certified").put("basis",grid.basis()).put("unit",gridRun.profile.unit()).put("setup",gridRun.profile.setup).put("firmwareFingerprint",Build.FINGERPRINT).put("cameraId",gridRun.id).put("actualIso",gridRun.profile.iso).put("actualExposureNs",gridRun.profile.exposure).put("holdoutMapePercent",gridRun.profile.fit.mape).put("sessionStartedEpochMs",gridRun.startedEpochMs).put("rows",grid.size()).put("columns",grid.size()).put("measuredCount",grid.count()).put("uniformityMinOverMean",Double.isFinite(grid.uniformity())?grid.uniformity():JSONObject.NULL).put("cells",cells);
+            Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,j.toString(2));startActivity(Intent.createChooser(i,"Export measured grid"));
+        }catch(Exception e){gridStatus.setText("Grid export failed: "+e.getMessage());}
+    }
     private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();}
     private void updateSession(Run r){
         LightSession s=r.lightSession;if(s==null||s.count()==0)return;
@@ -364,7 +430,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }).setNegativeButton("Close",null).show();
     }
     private void finish(Run r,String message){if(run!=r)return;run=null;
-        invalidateEstimate(r);historyButton.setEnabled(true);
+        invalidateEstimate(r);historyButton.setEnabled(true);if(gridRun==r&&grid!=null)grid.cancel();renderGrid();
         if(r.lightSession!=null&&r.lightSession.count()>0){
             try{LightSession s=r.lightSession;
                 JSONObject j=new JSONObject().put("schema","thc-light-session-summary@1").put("status","experimental-not-certified").put("basis",s.basis()).put("unit",r.profile.unit()).put("setup",r.profile.setup).put("cameraId",r.id).put("firmwareFingerprint",Build.FINGERPRINT).put("iso",r.profile.iso).put("actualExposureNs",r.profile.exposure).put("holdoutMapePercent",r.profile.fit.mape).put("startedEpochMs",r.startedEpochMs).put("endedEpochMs",System.currentTimeMillis()).put("samples",s.count()).put("minimum",s.min()).put("maximum",s.max()).put("sampleMean",s.mean()).put("coveredSeconds",s.coveredSeconds()).put("measuredDoseMolPerM2",s.dose()==null?JSONObject.NULL:s.dose());
