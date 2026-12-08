@@ -1,0 +1,9 @@
+# Reference-bracketed gain sweep
+Roadmap systems 2 and 3: radiometry and calibration laboratory. This tool estimates a relative gain ratio per Bayer parity site, at fixed actual exposure, from reference-normalized, black-corrected RAW counts. It does not treat ISO as gain or generate physical units. Results are diagnostic and cannot authorize calibrated PPFD.
+
+Use one physical phone and camera, the same diffuser, orientation, optical setup, reference instrument and stable spectrum. Use the Android ten-frame capture mode for each series, not the live meter. Record the reference value beside each capture. Capture baseline ISO first, at least two separate captures for each test ISO, and baseline ISO again last, all in a single uninterrupted device boot. Use a non-identifying physical-unit label (do not use a serial number). Keep actual exposure unchanged. Some cameras lack dynamic black levels and will be rejected.
+
+Prepare a JSON manifest: schema "thc-light-gain-sweep@1", physicalUnitId, diffuserId, spectrumId, referenceInstrument, referenceBasis ("lux", "ppfd", or "eppfd"), sameSetupConfirmed: true only after checking setup, captures (array of objects with unique captureId, positive numeric reference and series containing the actual diagnostic JSON). Run:
+`node light-engine/calibration/characterize-gain.mjs manifest.json`
+
+Reject missing metadata, clipped/unstable frames, changed exposure/device/camera, out-of-order timestamps, reused capture IDs, unbracketed baseline, insufficient replicates and excessive reference drift or replicate variation. The provisional 2% reference/CV and 3% replicate screens are engineering screening targets, not a measured uncertainty or a physical validation result. Verify physical identity and source stability manually. Repeat independently and establish held-out gain accuracy before runtime integration; do not extrapolate outside characterized gain settings.
