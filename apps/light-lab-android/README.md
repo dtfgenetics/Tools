@@ -9,3 +9,6 @@ The live mode repeatedly requests timestamp-matched RAW frames in the same camer
 
 ## Reference capture wizard
 Create a local corpus, label the physical unit, diffuser, light source and calibrated reference meter, enter a reference reading and explicitly confirm the setup before each ten-frame capture. Fit requires three or more observations; freeze fit before starting a separately scheduled holdout session. Export the local JSON and run the profile registry CLI. Local drafts survive app restart; replacing a draft explicitly discards it. The app screens invalid RAW data but laboratory validation remains mandatory. This is not a calibrated live PPFD output.
+
+## Experimental live reference estimate
+Local original corpus is rebuilt on explicit activation; failed holdouts, changed firmware/camera/actual exposure/ISO/white level/sample layout, unstable ten-frame windows and out-of-range signals suppress the estimate. No arbitrary imported profile or certified accuracy claim. Confirm the same physical setup every activation. Older captures lacking firmwareFingerprint cannot activate native estimates. Holdout MAPE is a screening statistic, not uncertainty. Java fit mirrors the JS reference equations and has synthetic regression fixtures; physical validation remains mandatory.
