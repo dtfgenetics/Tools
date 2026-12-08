@@ -47,3 +47,5 @@ assert.equal(nonlinearGain.points[1].perSite[0].measuredResponseRatio,1.5);
 assert.equal(nonlinearGain.monotonic,true);
 assert.equal(nonlinearGain.withinProvisional5PercentOfNominalIso,false);
 console.log('7 consolidated gain sweep regressions passed');
+
+await import('./gain-profile.test.mjs');
