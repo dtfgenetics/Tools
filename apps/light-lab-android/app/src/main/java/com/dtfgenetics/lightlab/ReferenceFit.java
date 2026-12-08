@@ -13,7 +13,7 @@ public final class ReferenceFit {
         public final double mape,p95,max;
         public final boolean screened;
         Result(List<Point> points,double mape,double p95,double max){
-            this.points=List.copyOf(points);this.mape=mape;this.p95=p95;this.max=max;
+            this.points=Collections.unmodifiableList(new ArrayList<>(points));this.mape=mape;this.p95=p95;this.max=max;
             screened=mape<=10&&p95<=15;
         }
         public Double estimate(double signal){return screened?interpolate(points,signal):null;}

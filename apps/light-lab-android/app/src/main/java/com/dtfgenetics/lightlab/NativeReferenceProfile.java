@@ -8,14 +8,16 @@ import java.util.*;
 final class NativeReferenceProfile {
     final ReferenceFit.Result fit;
     final String basis, setup, manufacturer, model, fingerprint, camera;
-    final int iso, white, width, height, cfa;
-    final long exposure;
+    final int iso, requestedIso, white, width, height, cfa;
+    final long exposure, requestedExposure;
     final long[] samples;
     private NativeReferenceProfile(ReferenceFit.Result fit,JSONObject corpus,JSONObject f) throws Exception {
         this.fit=fit;basis=label(corpus,"referenceBasis");
         setup="Phone "+label(corpus,"physicalUnitId")+" · diffuser "+label(corpus,"diffuserId")+" · source "+label(corpus,"spectrumId")+" · reference "+label(corpus,"referenceInstrument");
         manufacturer=label(f,"manufacturer");model=label(f,"deviceModel");fingerprint=label(f,"firmwareFingerprint");camera=label(f,"cameraId");
-        iso=f.getInt("actualIso");exposure=f.getLong("actualExposureNs");white=f.getInt("whiteLevel");width=f.getInt("width");height=f.getInt("height");cfa=f.getInt("cfa");samples=counts(f);
+        iso=f.getInt("actualIso");exposure=f.getLong("actualExposureNs");
+        requestedIso=f.getInt("requestedIso");requestedExposure=f.getLong("requestedExposureNs");
+        if(requestedIso<=0||requestedExposure<=0||requestedExposure%1000!=0)throw new IllegalArgumentException("Unsupported requested exposure");white=f.getInt("whiteLevel");width=f.getInt("width");height=f.getInt("height");cfa=f.getInt("cfa");samples=counts(f);
     }
     private static String label(JSONObject j,String k) throws Exception {
         String s=j.getString(k);if(s.trim().isEmpty()||s.length()>512)throw new IllegalArgumentException("Invalid "+k);return s;
@@ -30,7 +32,7 @@ final class NativeReferenceProfile {
     }
     private static boolean same(JSONObject a,JSONObject b) throws Exception {
         for(String k:new String[]{"manufacturer","deviceModel","buildId","firmwareFingerprint","cameraId"})if(!label(a,k).equals(label(b,k)))return false;
-        for(String k:new String[]{"width","height","actualIso","actualExposureNs","whiteLevel","cfa"})if(a.getLong(k)!=b.getLong(k))return false;
+        for(String k:new String[]{"width","height","actualIso","actualExposureNs","requestedIso","requestedExposureNs","whiteLevel","cfa"})if(a.getLong(k)!=b.getLong(k))return false;
         return Arrays.equals(counts(a),counts(b));
     }
     static NativeReferenceProfile build(JSONObject corpus) throws Exception {

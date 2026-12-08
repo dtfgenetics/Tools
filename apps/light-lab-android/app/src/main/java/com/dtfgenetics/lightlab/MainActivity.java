@@ -147,7 +147,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if(cfa==null||cfa<0||cfa>3)throw new IllegalArgumentException("Live meter requires a supported Bayer pattern");
             }
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
-            if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.iso!=r.sensitivity||r.profile.exposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
+            if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=(requestedBurst||r.pair!=null)?10:1;
             run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();
             if(r.continuous)handler.postDelayed(()->{if(run==r)finish(r,"Five-minute diagnostic limit reached; restart to continue.");},300_000);
@@ -275,7 +275,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 .setMessage(p.setup+"\nConfirm the same physical phone, camera, diffuser, spectrum, orientation and fixed settings. Use the reference meter for consequential decisions. Older drafts without full firmware metadata must be recollected.")
                 .setNegativeButton("Cancel",null).setPositiveButton("Confirm same setup",(dialog,which)->{
                     pendingPair=null;pendingProfile=p;requestedLive=true;
-                    iso.setText(String.valueOf(p.iso));micros.setText(String.valueOf(p.exposure/1000));
+                    iso.setText(String.valueOf(p.requestedIso));micros.setText(String.valueOf(p.requestedExposure/1000));
                     begin();
                 }).show();
         }catch(Exception ex){output.setText("Experimental profile unavailable: "+ex.getMessage());}
