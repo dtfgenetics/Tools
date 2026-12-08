@@ -58,6 +58,7 @@ struct MeterHome: View {
     @State private var iso = "100"
     @State private var seconds = "0.01"
     @State private var continuous = true
+    @State private var automatic = true
     @State private var held: String?
     @State private var history: [SavedCapture] = []
     @State private var notice = ""
@@ -83,6 +84,7 @@ struct MeterHome: View {
         .onChange(of: phase) { _, value in if value != .active { camera.stop(); held = nil } }
         .onChange(of: tab) { _, value in if value != 0 { camera.stop(); held = nil } }
         .onChange(of: camera.running) { _, value in if !value { held = nil } }
+        .onChange(of: camera.report) { _, value in if value == nil { held = nil } }
         .onDisappear { camera.stop() }
     }
 
@@ -112,9 +114,12 @@ struct MeterHome: View {
 
                 Button {
                     if camera.running { camera.stop(); held = nil }
-                    else if let i = Double(iso), let t = Double(seconds) {
+                    else if automatic {
                         held = nil
-                        camera.start(front: front, seconds: t, iso: i, continuous: continuous)
+                        camera.start(front: front, seconds: 0.01, iso: 100, continuous: continuous, automatic: true)
+                    } else if let i = Double(iso), let t = Double(seconds) {
+                        held = nil
+                        camera.start(front: front, seconds: t, iso: i, continuous: continuous, automatic: false)
                     } else { camera.status = "Enter valid exposure settings in More." }
                 } label: {
                     Label(camera.running ? "Stop" : "Start measurement",
@@ -195,10 +200,13 @@ struct MeterHome: View {
             Section("Measurement setup") {
                 Toggle("Front camera", isOn: $front)
                 DisclosureGroup("Advanced capture settings") {
-                    TextField("ISO", text: $iso).keyboardType(.decimalPad)
-                    TextField("Exposure seconds", text: $seconds).keyboardType(.decimalPad)
+                    Toggle("Automatic exposure", isOn: $automatic)
+                    if !automatic {
+                        TextField("ISO", text: $iso).keyboardType(.decimalPad)
+                        TextField("Exposure seconds", text: $seconds).keyboardType(.decimalPad)
+                    }
                     Toggle("Continuous diagnostics", isOn: $continuous)
-                    Text("Fixed exposure for now. Continuous sessions stop after five minutes or when fresh frames are unavailable.")
+                    Text("Automatic exposure adjusts shutter time at a fixed sensor ISO. Continuous diagnostic sessions stop after five minutes or when fresh frames are unavailable.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
