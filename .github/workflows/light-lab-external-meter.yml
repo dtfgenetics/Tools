@@ -1,0 +1,25 @@
+name: Light Lab external meter protocol
+on:
+  pull_request:
+    paths:
+      - 'light-engine/external-meter/**'
+      - '.github/workflows/light-lab-external-meter.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-encoder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Compile and test portable C99 reference encoder
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          cc -std=c99 -Wall -Wextra -Werror -pedantic -fsanitize=undefined light-engine/external-meter/thc_meter.c light-engine/external-meter/test_thc_meter.c -o "$RUNNER_TEMP/thc-meter-test"
+          "$RUNNER_TEMP/thc-meter-test"
