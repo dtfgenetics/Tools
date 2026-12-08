@@ -53,7 +53,7 @@ export function analyzeGainSweep(seriesList){
   const nominalIsoRatio=summary.iso/reference.iso;
   const perSite=summary.perSite.map((v,i)=>{
    const measuredResponseRatio=v.countsPerSecond/reference.perSite[i].countsPerSecond;
-   return {site:i,measuredResponseRatio,nominalIsoDeviationPercent:Math.abs(measuredResponseRatio/nominalIsoRatio-1)*100};
+   return {site:i,measuredResponseRatio,cvPercent:v.cvPercent,nominalIsoDeviationPercent:Math.abs(measuredResponseRatio/nominalIsoRatio-1)*100};
   });
   if(perSite.some(v=>!Number.isFinite(v.measuredResponseRatio)||!Number.isFinite(v.nominalIsoDeviationPercent)))return null;
   points.push({iso:summary.iso,nominalIsoRatio,perSite});
@@ -61,5 +61,7 @@ export function analyzeGainSweep(seriesList){
  }
  return {referenceIso:reference.iso,exposureNs:first.actualExposureNs,points,
   withinProvisional5PercentOfNominalIso:points.every(p=>p.perSite.every(v=>v.nominalIsoDeviationPercent<=5)),
+  monotonic:points.every((p,i)=>i===0||p.perSite.every((v,j)=>v.measuredResponseRatio>points[i-1].perSite[j].measuredResponseRatio)),
+  constantIlluminationVerified:false,
   status:"relative-gain-experiment-not-calibration"};
 }
