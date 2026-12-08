@@ -1,0 +1,44 @@
+name: Light Lab Android diagnostics
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-android-diagnostics.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Verify exact head and RAW stats
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          cd apps/light-lab-android
+          mkdir -p "$RUNNER_TEMP/raw-tests"
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
+      - name: Build diagnostic APK
+        working-directory: apps/light-lab-android
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;34.0.0"
+          gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-diagnostics-debug
+          path: apps/light-lab-android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

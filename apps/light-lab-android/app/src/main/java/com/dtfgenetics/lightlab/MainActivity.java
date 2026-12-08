@@ -1,0 +1,144 @@
+package com.dtfgenetics.lightlab;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.ImageFormat;
+import android.hardware.*;
+import android.hardware.camera2.*;
+import android.hardware.camera2.params.BlackLevelPattern;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
+import android.os.*;
+import android.util.Range;
+import android.util.Size;
+import android.view.View;
+import android.widget.*;
+import org.json.*;
+import java.util.*;
+
+public final class MainActivity extends Activity implements SensorEventListener {
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private CameraManager cameras;
+    private SensorManager sensors;
+    private TextView ambient, level, output;
+    private Spinner choice;
+    private EditText iso, micros;
+    private Button capture, share;
+    private String[] ids = {};
+    private boolean visible;
+    private Run run;
+    private String report;
+    private final class Run {
+        String id; CameraCharacteristics chars; CameraDevice device; CameraCaptureSession session;
+        ImageReader reader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
+        Size size;
+    }
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        cameras=getSystemService(CameraManager.class); sensors=getSystemService(SensorManager.class);
+        ScrollView scroll=new ScrollView(this); LinearLayout body=new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL); body.setPadding(24,56,24,48); scroll.addView(body); setContentView(scroll);
+        text(body,"THC LIGHT LAB • Engineering diagnostics",23);
+        text(body,"Relative RAW signal only. No calibrated lux or PPFD is inferred from camera data. Ambient lux is the hardware-reported estimate.",16);
+        ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
+        choice=new Spinner(this); body.addView(choice);
+        text(body,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); body.addView(iso);
+        text(body,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); body.addView(micros);
+        capture=new Button(this); capture.setText("Capture RAW diagnostics"); body.addView(capture); capture.setOnClickListener(v->begin());
+        share=new Button(this); share.setText("Share diagnostic JSON"); body.addView(share); share.setEnabled(false); share.setOnClickListener(v->{
+            if(report==null)return; Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,report); startActivity(Intent.createChooser(i,"Export sensor statistics"));
+        });
+        output=text(body,"No RAW capture yet.",14); output.setTextIsSelectable(true);
+        try {
+            ids=cameras.getCameraIdList(); ArrayList<String> labels=new ArrayList<>();
+            for(String id:ids) {
+                CameraCharacteristics c=cameras.getCameraCharacteristics(id);
+                Integer facing=c.get(CameraCharacteristics.LENS_FACING);
+                labels.add(id+" • "+(Objects.equals(facing,CameraCharacteristics.LENS_FACING_FRONT)?"front":Objects.equals(facing,CameraCharacteristics.LENS_FACING_BACK)?"back":"other")
+                    +" • RAW "+has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
+                    +" • manual "+has(c,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR));
+            }
+            choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels)); capture.setEnabled(ids.length>0);
+        } catch(Exception e){output.setText("Camera discovery failed: "+e.getClass().getSimpleName()); capture.setEnabled(false);}
+    }
+    private TextView text(LinearLayout body,String value,int size){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setPadding(0,8,0,8);body.addView(t);return t;}
+    private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
+    @Override protected void onResume(){super.onResume();visible=true; register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
+    private void register(int type,TextView label){Sensor s=sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
+    @Override protected void onPause(){visible=false;sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
+    @Override public void onSensorChanged(SensorEvent e){
+        if(!visible)return;
+        if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];ambient.setText(Float.isFinite(v)&&v>=0?"Hardware estimate: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
+        if(e.sensor.getType()==Sensor.TYPE_GRAVITY&&e.values.length>=3){double x=e.values[0],y=e.values[1],z=e.values[2],norm=Math.sqrt(x*x+y*y+z*z);if(norm>0&&Double.isFinite(norm))level.setText(String.format(Locale.US,"Plane tilt: %.1f°",Math.toDegrees(Math.acos(Math.min(1,Math.abs(z)/norm)))));}
+    }
+    @Override public void onAccuracyChanged(Sensor s,int a){}
+    private void begin(){
+        if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
+        Run r=new Run();
+        try {
+            r.id=ids[choice.getSelectedItemPosition()];r.chars=cameras.getCameraCharacteristics(r.id);
+            if(!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))throw new IllegalArgumentException("Selected camera lacks RAW/manual capability");
+            r.sensitivity=Integer.parseInt(iso.getText().toString());r.exposure=Math.multiplyExact(Long.parseLong(micros.getText().toString()),1000);
+            Range<Integer> ir=r.chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+            Range<Long> er=r.chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
+            if(ir==null||er==null||!ir.contains(r.sensitivity)||!er.contains(r.exposure)||r.exposure>500_000_000L)throw new IllegalArgumentException("ISO/exposure outside sensor or diagnostic range: "+ir+" / "+er+" ns (max 0.5 s)");
+            StreamConfigurationMap map=r.chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+            Size[] sizes=map==null?null:map.getOutputSizes(ImageFormat.RAW_SENSOR);
+            if(sizes==null||sizes.length==0)throw new IllegalArgumentException("No RAW16 stream");
+            r.size=Collections.min(Arrays.asList(sizes),Comparator.comparingLong(s->(long)s.getWidth()*s.getHeight()));
+            if((long)r.size.getWidth()*r.size.getHeight()>30_000_000)throw new IllegalArgumentException("RAW stream exceeds diagnostic memory limit");
+            run=r;capture.setEnabled(false);share.setEnabled(false);report=null;output.setText("Opening camera…");
+            r.reader=ImageReader.newInstance(r.size.getWidth(),r.size.getHeight(),ImageFormat.RAW_SENSOR,2);
+            r.reader.setOnImageAvailableListener(reader->{
+                if(run!=r)return;
+                try{Image next=reader.acquireNextImage();if(next==null)return;if(r.image!=null)r.image.close();r.image=next;complete(r);}catch(Exception e){finish(r,"RAW image failed: "+e.getClass().getSimpleName());}
+            },handler);
+            handler.postDelayed(()->{if(run==r)finish(r,"Capture timed out");},12000);
+            cameras.openCamera(r.id,new CameraDevice.StateCallback(){
+                public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r);}
+                public void onDisconnected(CameraDevice d){d.close();finish(r,"Camera disconnected");}
+                public void onError(CameraDevice d,int error){d.close();finish(r,"Camera error "+error);}
+            },handler);
+        } catch(Exception e){if(run==r)finish(r,e.getMessage());else output.setText("Cannot capture: "+e.getMessage());}
+    }
+    @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==42){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&visible)begin();else output.setText("Camera permission not granted");}}
+    private void configure(Run r){
+        try{r.device.createCaptureSession(Collections.singletonList(r.reader.getSurface()),new CameraCaptureSession.StateCallback(){
+            public void onConfigured(CameraCaptureSession s){if(run!=r){s.close();return;}r.session=s;
+                try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
+                    b.set(CaptureRequest.CONTROL_MODE,CameraMetadata.CONTROL_MODE_OFF);
+                    b.set(CaptureRequest.CONTROL_AE_MODE,CameraMetadata.CONTROL_AE_MODE_OFF);
+                    b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_OFF);
+                    b.set(CaptureRequest.SENSOR_EXPOSURE_TIME,r.exposure);b.set(CaptureRequest.SENSOR_SENSITIVITY,r.sensitivity);
+                    s.capture(b.build(),new CameraCaptureSession.CaptureCallback(){
+                        @Override public void onCaptureCompleted(CameraCaptureSession session,CaptureRequest q,TotalCaptureResult result){if(run==r){r.result=result;complete(r);}}
+                        @Override public void onCaptureFailed(CameraCaptureSession session,CaptureRequest q,CaptureFailure failure){finish(r,"Capture failed "+failure.getReason());}
+                    },handler);
+                }catch(Exception e){finish(r,"Request failed: "+e.getClass().getSimpleName());}
+            }
+            public void onConfigureFailed(CameraCaptureSession s){s.close();finish(r,"RAW-only session unsupported");}
+        },handler);}catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
+    }
+    private void complete(Run r){
+        if(run!=r||r.image==null||r.result==null)return;
+        try{
+            Long ts=r.result.get(CaptureResult.SENSOR_TIMESTAMP),exposure=r.result.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+            Integer gain=r.result.get(CaptureResult.SENSOR_SENSITIVITY),white=r.result.get(CaptureResult.SENSOR_DYNAMIC_WHITE_LEVEL);
+            if(white==null)white=r.chars.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
+            if(ts==null||ts!=r.image.getTimestamp()||exposure==null||exposure<=0||gain==null||gain<=0||white==null)throw new IllegalArgumentException("Missing or unmatched frame metadata");
+            Image.Plane plane=r.image.getPlanes()[0];
+            RawStats.Result stats=RawStats.analyze(plane.getBuffer(),r.image.getWidth(),r.image.getHeight(),plane.getRowStride(),plane.getPixelStride(),white);
+            JSONObject j=new JSONObject();j.put("schema","thc-light-raw-diagnostic@1");j.put("deviceModel",Build.MODEL);j.put("manufacturer",Build.MANUFACTURER);j.put("buildId",Build.ID);j.put("cameraId",r.id);j.put("timestampNs",ts.toString());j.put("capturedAtEpochMs",System.currentTimeMillis());
+            j.put("width",r.image.getWidth());j.put("height",r.image.getHeight());j.put("requestedIso",r.sensitivity);j.put("actualIso",gain);j.put("requestedExposureNs",r.exposure);j.put("actualExposureNs",exposure);j.put("whiteLevel",white);
+            j.put("cfa",r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT));j.put("parityMean",new JSONArray(stats.mean));j.put("parityClippedFraction",new JSONArray(stats.clippedFraction));j.put("paritySampleCount",new JSONArray(stats.samples));
+            float[] dynamicBlack=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL);if(dynamicBlack!=null)j.put("dynamicBlackLevelReported",new JSONArray(dynamicBlack));
+            BlackLevelPattern black=r.chars.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN);if(black!=null){JSONArray a=new JSONArray();for(int y=0;y<2;y++)for(int x=0;x<2;x++)a.put(black.getOffsetForIndex(x,y));j.put("staticBlackLevelParity",a);}
+            j.put("status","uncalibrated");j.put("basis","relative-raw-parity-counts");report=j.toString(2);finish(r,report);share.setEnabled(true);
+        }catch(Exception e){finish(r,"Diagnostic rejected: "+e.getMessage());}
+    }
+    private void finish(Run r,String message){if(run!=r)return;run=null;if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null)r.image.close();if(r.reader!=null)r.reader.close();capture.setEnabled(ids.length>0);output.setText(message==null?"Capture unavailable":message);}
+}
