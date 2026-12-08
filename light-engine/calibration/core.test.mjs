@@ -1,3 +1,4 @@
+import './optical-uncertainty.test.mjs';
 import assert from 'node:assert/strict';
 import {validateProfile,estimate,scoreHoldout,spectralPhotonFlux} from './core.mjs';
 const ctx={"deviceModel":"synthetic","firmware":"test","cameraId":"0","method":"raw","diffuserId":"test","spectrumId":"test","signalVersion":"v1","basis":"ppfd"};
