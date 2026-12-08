@@ -31,7 +31,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/raw-tests"
-          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java app/src/main/java/com/dtfgenetics/lightlab/ExternalMeterPacket.java tests/ExternalMeterPacketTest.java
           java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
           java -cp "$RUNNER_TEMP/raw-tests" LiveRawEngineTest
           java -cp "$RUNNER_TEMP/raw-tests" ReferenceFitTest
@@ -42,6 +42,7 @@ jobs:
           java -cp "$RUNNER_TEMP/raw-tests" GridProjectionTest
           java -cp "$RUNNER_TEMP/raw-tests" SurveyComparisonTest
           java -cp "$RUNNER_TEMP/raw-tests" DailyDoseTest
+          java -cp "$RUNNER_TEMP/raw-tests" ExternalMeterPacketTest
       - uses: actions/setup-node@v7
         with:
           node-version: '20'

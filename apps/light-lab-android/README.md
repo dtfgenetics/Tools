@@ -30,3 +30,6 @@ Stop capture and choose Compare saved surveys. Select two separate sequential su
 
 ## Stationary daily photon-dose tracking
 Use the separate Daily light tracking section with a PPFD/ePPFD reference profile and a fixed station label. Camera timestamps must be REALTIME; the wall clock and zone must remain consistent. The accumulator splits accepted intervals at civil midnight, handles 23/25-hour DST days, and excludes intervals over two seconds or invalid samples. Runs are still limited to five minutes, saved on stop/pause, and never combined with mobile mapping. History groups by station, basis, exact original corpus hash and time zone; overlapping envelopes reject the total. Partial coverage is always identified. No unattended background capture, zero-light assumptions or certified accuracy.
+
+## External instruments
+Android 12+ foreground-only BLE adapter for the new [THC protocol v1](EXTERNAL_METER_PROTOCOL.md). Choose a matching advertised instrument explicitly. Read-only instrument-reported values, strict packet validation and disconnect on pause/timeout. No commercial device or physical accuracy is verified; no external readings feed phone calibration or daily dose.

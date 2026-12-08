@@ -41,6 +41,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button savedGrids;
     private String gridSaveStatus="";
     private Double latestEstimate;
+    private ExternalMeterClient externalMeter;
+    private TextView externalStatus;
     private SessionHistory dailyHistory;
     private Button dailyStart;
     private TextView dailyStatus;
@@ -104,6 +106,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         hold.setOnClickListener(v->{if(run!=null&&run.profile!=null&&latestEstimate!=null)heldReading.setText(String.format(Locale.US,"Held snapshot (not live): %.1f %s · %s",latestEstimate,run.profile.unit(),run.profile.basis));});
         history=new SessionHistory(this);gridHistory=new SessionHistory(this,"light-grids");
         historyButton=new Button(this);historyButton.setText("Saved measurement sessions");body.addView(historyButton);historyButton.setOnClickListener(v->showHistory());
+        LinearLayout externalPanel=section(body,"External instruments");
+        text(externalPanel,"Experimental THC BLE protocol v1 only. Instrument-reported readings are not verified calibration. No universal commercial meter compatibility.",14);
+        externalStatus=text(externalPanel,"External meter disconnected.",18);externalMeter=new ExternalMeterClient(this,status->externalStatus.setText(status));
+        Button discover=new Button(this);discover.setText("Find compatible external meter");externalPanel.addView(discover);discover.setOnClickListener(v->startExternal());
+        Button disconnect=new Button(this);disconnect.setText("Disconnect external meter");externalPanel.addView(disconnect);disconnect.setOnClickListener(v->externalMeter.stop("External meter disconnected."));
         LinearLayout dailyPanel=section(body,"Daily light tracking");
         text(dailyPanel,"Stationary reference-calibrated photon measurements only. Each run is limited to five minutes. Unmeasured periods remain unknown; this is not an unattended 24-hour logger.",14);
         dailyHistory=new SessionHistory(this,"light-daily");
@@ -183,14 +190,21 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
     @Override protected void onResume(){super.onResume();visible=true; register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
     private void register(int type,TextView label){Sensor s=sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
-    @Override protected void onPause(){visible=false;sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
+    @Override protected void onPause(){visible=false;if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
     @Override public void onSensorChanged(SensorEvent e){
         if(!visible)return;
         if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];ambient.setText(Float.isFinite(v)&&v>=0?"Hardware estimate: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
         if(e.sensor.getType()==Sensor.TYPE_GRAVITY&&e.values.length>=3){double x=e.values[0],y=e.values[1],z=e.values[2],norm=Math.sqrt(x*x+y*y+z*z);if(norm>0&&Double.isFinite(norm))level.setText(String.format(Locale.US,"Plane tilt: %.1f°",Math.toDegrees(Math.acos(Math.min(1,Math.abs(z)/norm)))));}
     }
     @Override public void onAccuracyChanged(Sensor s,int a){}
+    private void startExternal(){
+        if(run!=null){externalStatus.setText("Stop camera measurement first.");return;}
+        if(Build.VERSION.SDK_INT<31){externalStatus.setText("External BLE mode requires Android 12 or later; no location permission is requested.");return;}
+        if(!externalMeter.permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},44);externalStatus.setText("Grant nearby-device access, then tap Find again.");return;}
+        externalMeter.discover();
+    }
     private void begin(){
+        if(externalMeter!=null&&externalMeter.active())externalMeter.stop("External meter disconnected before camera capture.");
         if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
         Run r=new Run();r.temporal=requestedTemporal;requestedTemporal=false;
