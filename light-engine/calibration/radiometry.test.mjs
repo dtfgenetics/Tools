@@ -15,7 +15,9 @@ assert.equal(summarizeNormalizedSeries(a).stableWithinProvisional2Percent,true);
 assert.equal(compareExposureSeries(d,c).withinProvisional5Percent,true);
 assert.equal(compareExposureSeries(a,series({...frame,actualExposureNs:20000000,parityMean:[264,464,664,864]},3)),null);
 assert.equal(compareExposureSeries(d,series({...c.frames[0],actualIso:200},3)),null);
-console.log('10 fixed-ISO radiometry regression checks passed');
+assert.equal(compareExposureSeries(d,series({...c.frames[0],paritySampleCount:[5,4,4,4]},3)),null);
+assert.equal(compareExposureSeries(d,series({...c.frames[0],whiteLevel:2047},3)),null);
+console.log('12 fixed-ISO radiometry regression checks passed');
 
 const g0={...frame,parityMean:[114,124,134,144]};
 const g1={...g0,actualIso:200,parityMean:[164,184,204,224]};
