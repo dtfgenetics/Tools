@@ -30,6 +30,7 @@ final class SpectralImport {
             bytes.write(buffer,0,n);
         }
         String content=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes.toByteArray())).toString();
+        if(!NativeSpectralAnalysis.safeJsonDepth(content))throw new IllegalArgumentException("Invalid or deeply nested JSON");
         JSONTokener tokener=new JSONTokener(content);
         Object object=tokener.nextValue();
         if(!(object instanceof JSONObject)||tokener.nextClean()!=0)throw new IllegalArgumentException("Expected one JSON object");

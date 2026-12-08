@@ -22,6 +22,7 @@ jobs:
           java-version: '17'
       - name: Test native photon integration
         run: |
+          test "$(git hash-object apps/light-lab-android/LICENSE.android-storage-samples)" = d3a882dfb0fe4fb66a633ce8d498e402900628ea
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/spectrum"
           javac -d "$RUNNER_TEMP/spectrum" app/src/main/java/com/dtfgenetics/lightlab/NativeSpectralAnalysis.java tests/NativeSpectralAnalysisTest.java

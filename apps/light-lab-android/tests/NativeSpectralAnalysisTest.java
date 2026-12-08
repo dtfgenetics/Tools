@@ -17,6 +17,11 @@ public class NativeSpectralAnalysisTest {
         v[0]=.01;nm[1]=nm[0];check(!NativeSpectralAnalysis.valid(nm,v),"duplicate wavelength");
         check(!NativeSpectralAnalysis.valid(grid(200,1100),constant(901,1)),"oversized");
         check(!NativeSpectralAnalysis.valid(null,v),"missing input");
-        System.out.println("10 native spectral analysis regression checks passed");
+        check(NativeSpectralAnalysis.safeJsonDepth("{\"samples\":[{\"nm\":400}]}"),"ordinary JSON depth");
+        check(!NativeSpectralAnalysis.safeJsonDepth("[".repeat(17)+"]".repeat(17)),"depth limit");
+        check(NativeSpectralAnalysis.safeJsonDepth("{\"label\":\"[[[[[[[[[[[[[[[[[[[[[\"}"),"quoted brackets");
+        check(!NativeSpectralAnalysis.safeJsonDepth("{\"a\":/* comment */1}"),"no comments");
+        check(!NativeSpectralAnalysis.safeJsonDepth("{\u0027a\u0027:1}"),"no single quotes");
+        System.out.println("15 native spectral analysis regression checks passed");
     }
 }
