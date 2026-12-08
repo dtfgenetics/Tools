@@ -1,0 +1,32 @@
+name: Light Lab HPCS-330P integration
+on:
+  pull_request:
+    paths:
+      - 'light-engine/external-meter/hpcs330/**'
+      - 'light-engine/calibration/core.mjs'
+      - '.github/workflows/light-lab-hpcs330.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Verify upstream blobs and synthetic end-to-end integration
+        run: |
+          test "$(git hash-object light-engine/external-meter/hpcs330/vendor/LICENSE)" = 1833a5301c010c705e1010856982a631202a39ba
+          test "$(git hash-object light-engine/external-meter/hpcs330/vendor/hpcs330/protocol.py)" = 2e434b10831ccb97d41bdaefe9f3fe88280f6cec
+          test "$(git hash-object light-engine/external-meter/hpcs330/vendor/hpcs330/meter.py)" = eab40caae85cadaaba8855bbc8b2b9cf10950abe
+          test "$(git hash-object light-engine/external-meter/hpcs330/vendor/hpcs330/__init__.py)" = c77a86f2328584dc640ed30a53369795fb13eb00
+          python3 light-engine/external-meter/hpcs330/test_integration.py
