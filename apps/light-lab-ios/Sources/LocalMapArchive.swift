@@ -17,12 +17,12 @@ enum LocalMapArchive {
         try data.write(to:directory().appendingPathComponent(item.id.uuidString+".json"),options:.atomic)
     }
     static func load() throws -> (items:[IOSMapArchive],skipped:Int) {
-        let files=try FileManager.default.contentsOfDirectory(at:directory(),includingPropertiesForKeys:[.fileSizeKey,.isRegularFileKey])
+        let files=try FileManager.default.contentsOfDirectory(at:directory(),includingPropertiesForKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey],options:[.skipsHiddenFiles])
         var items=[IOSMapArchive](),skipped=0
         for file in files where file.pathExtension=="json" {
             do {
-                let meta=try file.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey])
-                guard meta.isRegularFile==true,let size=meta.fileSize,size>0,size<=maximumBytes else{skipped+=1;continue}
+                let meta=try file.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
+                guard meta.isRegularFile==true,meta.isSymbolicLink==false,let size=meta.fileSize,size>0,size<=maximumBytes else{skipped+=1;continue}
                 let data=try Data(contentsOf:file)
                 guard data.count<=maximumBytes else{skipped+=1;continue}
                 let item=try JSONDecoder().decode(IOSMapArchive.self,from:data)
