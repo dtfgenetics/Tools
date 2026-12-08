@@ -32,6 +32,7 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
   if(session){
    if(session.timer!==null)cancel(session.timer);
    if(session.deadline!==null)cancel(session.deadline);
+   if(session.expiry!==null)cancel(session.expiry);
    if(session.device&&session.disconnected)session.device.removeEventListener('gattserverdisconnected',session.disconnected);
    release(session.device);
   }
@@ -45,11 +46,13 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
    const data=await session.characteristic.readValue();
    if(active!==session)return;
    cancel(session.deadline);session.deadline=null;
+   if(session.expiry!==null)cancel(session.expiry);session.expiry=null;
    const packet=session.stream.accept(data),elapsed=now()-started;
    if(!packet||!Number.isFinite(elapsed)||elapsed<0||packet.ageMillis+elapsed>1500){
     onReading(null);status('invalid-or-stale-reading');
    }else{
     onReading(packet);status('instrument-reported');
+    if(active===session)session.expiry=schedule(()=>{if(active===session){session.expiry=null;onReading(null);status('reading-expired')}},Math.max(0,1500-packet.ageMillis-elapsed));
    }
    if(active===session)session.timer=schedule(()=>poll(session),1000);
   }catch{if(active===session)stop('read-failed')}
@@ -57,7 +60,7 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
  async function connect(){
   if(active||busy)return false;
   if(typeof bluetooth?.requestDevice!=='function'){stop('unsupported');return false}
-  const session={device:null,characteristic:null,disconnected:null,timer:null,deadline:null,stream:createExternalMeterStream()};
+  const session={device:null,characteristic:null,disconnected:null,timer:null,deadline:null,expiry:null,stream:createExternalMeterStream()};
   active=session;busy=true;onReading(null);status('select-device');
   try{
    const device=await bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
