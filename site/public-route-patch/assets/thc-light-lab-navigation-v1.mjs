@@ -3,7 +3,8 @@ export const VIEWS=Object.freeze(['meter','map','history','more']);
 export function viewForHash(hash,documentRef){
  let id;try{id=decodeURIComponent(String(hash||'').replace(/^#/,''))}catch{return 'meter'}
  if(VIEWS.includes(id))return id;
- const target=id&&documentRef.getElementById(id);
+ if(!id)return 'meter';
+ const target=documentRef.getElementById(id);
  return target?.closest('[data-light-view]')?.dataset.lightView||'meter';
 }
 export function mountLightLabNavigation(doc,win){
