@@ -69,4 +69,5 @@ jobs:
         with:
           node-version: '22'
       - run: node light-engine/validation/inspect-as7341.test.mjs
+      - run: node light-engine/validation/as7341-transfer.test.mjs
       - run: node light-engine/validation/fetch-inspect-as7341.mjs
