@@ -224,7 +224,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void refreshSourceControls(){
         if(capabilityStatus==null||draft==null||dailyStart==null)return;
         MeasurementCapabilities selected=selectedCapabilities();
-        boolean idle=run==null,matching=matchingProfile(screenedProfile);
+        boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile);
         MeasurementCapabilities reference=matching?capabilityByCamera.get(screenedProfile.camera):null;
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
         experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
@@ -513,7 +513,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             final CalibrationCorpusImport.Reviewed candidate=reviewed;final String reason=error;
             handler.post(()->{
                 if(activityDestroyed||isFinishing())return;
-                if(candidate==null||run!=null||!matchingProfile(candidate.profile)){
+                if(candidate==null||run!=null||!visible||!matchingProfile(candidate.profile)){
                     importingCorpus=false;updateCalibrationControls();calibrationStatus.setText(candidate==null?"Import rejected: "+reason:"Import rejected: profile does not match current camera and firmware metadata.");return;
                 }
                 NativeReferenceProfile p=candidate.profile;
@@ -542,7 +542,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         calibrationStatus.setText(draft.description());refreshSourceControls();
     }
     private void startExperimental(){
-        if(run!=null)return;
+        if(run!=null||importingCorpus)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then confirm the experimental setup again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
