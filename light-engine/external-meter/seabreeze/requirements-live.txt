@@ -1,0 +1,1 @@
+seabreeze[pyseabreeze] @ git+https://github.com/ap--/python-seabreeze.git@3de4fdd6bbb533a701309c746c94cac2ffc05be0
