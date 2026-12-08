@@ -39,7 +39,13 @@
 <section class="panel"><h2>Light reading</h2><div class="fields"><div class="field"><label for="ppfd">PPFD (µmol·m⁻²·s⁻¹)</label><input id="ppfd" type="number" min="0" max="3000" step="1" value="700" inputmode="numeric"></div><div class="field"><label for="hours">Light hours</label><input id="hours" type="number" min="1" max="24" step="0.25" value="12" inputmode="decimal"></div><div class="field"><label for="stage">Plant stage</label><select id="stage"><option value="seedling">Seedling / young plant</option><option value="earlyveg">Early vegetative</option><option value="veg">Established vegetative</option><option value="transition">Transition</option><option value="flower" selected>Flowering</option><option value="finish">Late flower / finish</option></select></div><div class="field"><label for="method">Measurement method</label><select id="method"><option value="quantum">Quantum PAR meter</option><option value="epar">ePAR meter</option><option value="phone">Calibrated phone app</option><option value="map">Manufacturer PPFD map</option><option value="estimate">Estimate / unknown</option></select></div><div class="field"><label for="targetMin">Your target low (optional)</label><input id="targetMin" type="number" min="0" max="3000" step="1" placeholder="e.g. 600" inputmode="numeric"></div><div class="field"><label for="targetMax">Your target high (optional)</label><input id="targetMax" type="number" min="0" max="3000" step="1" placeholder="e.g. 1000" inputmode="numeric"></div></div><div class="result" id="readingOut" aria-live="polite"></div><div class="gauge"><div class="track"><span class="pointer" id="pointer"></span></div><div class="labels"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000+</span></div></div><div class="learnline"><strong>PPFD is intensity now. DLI is exposure over time.</strong><span id="methodNote">A calibrated quantum sensor gives the strongest direct measurement context.</span></div></section>
 <section class="panel"><h2>Daily light exposure</h2><div class="clock" aria-label="Photoperiod visualization"><div class="clockfill" id="clockfill"></div></div><p class="muted"><span id="hoursLabel">12</span> hours light in a 24-hour day</p><div class="fields"><div class="field"><label for="targetDli">Target DLI (optional)</label><input id="targetDli" type="number" min="0" max="150" step=".1" placeholder="e.g. 30" inputmode="decimal"></div><div class="field"><label for="lightPattern">Light pattern</label><select id="lightPattern"><option value="constant">Stable electric-light output</option><option value="variable">Sunlight / variable output</option></select></div></div><div class="metrics"><div class="metric"><b id="dliValue">30.2</b><span>Calculated DLI</span></div><div class="metric"><b id="requiredPpfd">—</b><span>PPFD for your target DLI</span></div><div class="metric"><b id="stageContext">—</b><span>Stage context</span></div><div class="metric"><b id="confidence">—</b><span>Measurement context</span></div></div><div class="learnline"><strong>Why it changes</strong><span id="dliCaution">At the same PPFD, a longer photoperiod increases DLI. This shortcut assumes PPFD is stable while the lights are on; variable sunlight or dimming schedules require integrated measurements over time.</span></div></section>
 <section class="panel" id="phone-light-meter" aria-labelledby="phoneLightTitle">
-<h2 id="phoneLightTitle">Phone light meter (experimental)</h2>
+<h2 id="phoneLightTitle">Use your phone (experimental)</h2>
+<div class="learnline" style="margin-top:0"><strong>Camera mode · no app installation</strong> Check image brightness and near-white clipping. Automatic exposure and processing can change the result independently of light intensity. This mode does not measure lux or PPFD.</div>
+<div class="toolbar"><button class="toolbtn primary" type="button" id="startPhoneCamera">Start phone camera</button><button class="toolbtn" type="button" id="stopPhoneCamera" disabled>Stop camera</button></div>
+<video id="phoneCameraPreview" aria-label="Local camera preview" muted playsinline hidden style="width:100%;max-height:220px;object-fit:contain;margin-top:12px;border-radius:12px;background:#07170f"></video>
+<div class="metrics"><div class="metric"><b id="cameraBrightness">—</b><span>Image brightness (0–255)</span></div><div class="metric"><b id="cameraClipping">—</b><span>Near-white pixels</span></div></div>
+<p class="session-status" id="phoneCameraStatus" role="status" aria-live="polite">Camera off. No images are saved or uploaded.</p>
+<h3 style="margin-top:20px">Lux / PPFD reference mode</h3>
 <p class="muted">Use a supported ambient-light sensor or enter lux from a separate meter. A phone camera image is not a calibrated light reading. Lux measures visible brightness; PPFD requires a reference measurement under the same spectrum and sensor setup.</p>
 <div class="fields">
 <div class="field full"><label for="phoneLightSource">Lux source</label><select id="phoneLightSource"><option value="manual">Manual lux reading</option><option value="sensor">Phone ambient-light sensor (if available)</option></select></div>
@@ -51,7 +57,7 @@
 <div class="toolbar"><button class="toolbtn" type="button" id="startPhoneLux" disabled>Start phone sensor</button><button class="toolbtn" type="button" id="stopPhoneLux" disabled>Stop sensor</button><button class="toolbtn primary" type="button" id="applyPhoneLux" disabled>Use current PPFD estimate</button></div>
 <div class="metrics"><div class="metric"><b id="phoneLuxOut">—</b><span>lux</span></div><div class="metric"><b id="phoneFcOut">—</b><span>foot-candles</span></div><div class="metric"><b id="phonePpfdOut">—</b><span>estimated PPFD</span></div><div class="metric"><b id="phoneDliOut">—</b><span>estimated DLI (constant light)</span></div></div>
 <p class="session-status" id="phoneLightStatus" role="status" aria-live="polite">Enter lux and a paired reference to estimate PPFD.</p>
-<div class="learnline"><strong>Calibration is specific to your setup.</strong> Keep the same sensor orientation, diffuser (if used), fixture spectrum and geometry. One-point conversion assumes linear response and is not a verified accuracy range. Estimates beyond half to twice the reference lux cannot be transferred. Check against a quantum meter at multiple intensities; phone sensors may saturate. Browser support varies; no image capture or upload occurs.</div>
+<div class="learnline"><strong>Calibration is specific to your setup.</strong> Keep the same sensor orientation, diffuser (if used), fixture spectrum and geometry. One-point conversion assumes linear response and is not a verified accuracy range. Estimates beyond half to twice the reference lux cannot be transferred. Check against a quantum meter at multiple intensities; phone sensors may saturate. Ambient sensor support varies; this lux mode does not capture images. Camera mode above processes frames only on this device.</div>
 </section>
 <section class="panel"><h2>Variable-light DLI schedule</h2><p class="muted">Use this when PPFD changes during the light period. Add each stable time block; the tool integrates photon exposure across the schedule instead of pretending one reading represents the whole day.</p><div id="scheduleRows" class="schedule" aria-live="polite"></div><div class="toolbar"><button class="toolbtn" id="addScheduleRow" type="button">Add time block</button><button class="toolbtn" id="loadScheduleExample" type="button">Load ramp example</button><button class="toolbtn" id="clearSchedule" type="button">Clear schedule</button></div><div class="schedule-summary"><strong id="scheduleDli">0.0 mol·m⁻²·day⁻¹</strong><div id="scheduleHours" class="muted">0.0 scheduled hours</div><div id="scheduleNote" class="muted">DLI = Σ(PPFD × hours × 0.0036) for each block.</div></div><div class="learnline"><strong>Use blocks only when output is reasonably stable inside each block.</strong><span>For sunlight, cloud-driven changes, or frequent dimming, use a logger that records PPFD repeatedly and integrate the time series.</span></div></section>
 </div>
@@ -379,5 +385,74 @@ diary.addEventListener('click',()=>{
   diary.disabled=true;preview.textContent='Experimental summary sent to GrowLens diary.';
  }catch(error){preview.textContent=error.message||'GrowLens save failed.';}
 });
+</script>
+<script>
+(() => {
+  const el=id=>document.getElementById(id);
+  const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
+    brightness=el('cameraBrightness'),clipping=el('cameraClipping'),status=el('phoneCameraStatus');
+  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+  let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0;
+  const say=message=>{if(status.textContent!==message)status.textContent=message};
+  const clear=()=>{brightness.textContent='—';clipping.textContent='—'};
+  const release=s=>{if(s)for(const track of s.getTracks())track.stop()};
+  function end(message='Camera off. No images are saved or uploaded.'){
+    generation++;
+    if(timer!==null){clearInterval(timer);timer=null}
+    const old=stream;stream=null;release(old);
+    video.pause();video.srcObject=null;video.hidden=true;
+    lastFrame=null;lastFrameAt=0;clear();
+    start.disabled=false;stop.disabled=true;say(message);
+  }
+  function sample(){
+    if(!stream)return;
+    if(document.hidden){end();return}
+    const now=performance.now();
+    if(video.readyState<2||!video.videoWidth||!video.videoHeight||video.currentTime===lastFrame){
+      if(now-lastFrameAt>2000){clear();say('Waiting for a fresh camera frame. No reading available.')}
+      return;
+    }
+    lastFrame=video.currentTime;lastFrameAt=now;
+    try{
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      const side=Math.min(video.videoWidth,video.videoHeight);
+      ctx.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,64,64);
+      const data=ctx.getImageData(0,0,64,64).data;
+      let sum=0,white=0;
+      for(let i=0;i<data.length;i+=4){
+        const y=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+        sum+=y;if(y>=250)white++;
+      }
+      brightness.textContent=(sum/4096).toFixed(1);
+      clipping.textContent=(100*white/4096).toFixed(1)+'%';
+      say('Camera active. Processed image diagnostic only; not lux or PPFD.');
+    }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
+  }
+  start.addEventListener('click',async()=>{
+    if(start.disabled)return;
+    if(!window.isSecureContext||!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
+      say('Camera access is unavailable here. Open the HTTPS site in your phone browser or use manual lux.');return;
+    }
+    const request=++generation;start.disabled=true;stop.disabled=false;clear();
+    say('Allow camera access when prompted.');
+    try{
+      const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});
+      if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
+      stream=acquired;
+      for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
+      video.srcObject=acquired;video.hidden=false;
+      await video.play();
+      if(request!==generation)return;
+      lastFrameAt=performance.now();sample();if(stream===acquired)timer=setInterval(sample,500);
+    }catch(error){
+      if(request!==generation)return;
+      end(error?.name==='NotAllowedError'?'Camera permission denied. You can retry or use manual lux.':'Camera unavailable. Try your phone browser or use manual lux.');
+    }
+  });
+  stop.addEventListener('click',()=>end());
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)end()});
+  window.addEventListener('pagehide',()=>end());
+  el('learnMode').addEventListener('click',()=>end());
+})();
 </script>
 </body></html>
