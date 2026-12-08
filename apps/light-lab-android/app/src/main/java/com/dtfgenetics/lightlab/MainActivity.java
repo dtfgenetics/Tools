@@ -24,6 +24,10 @@ import java.io.File;
 public final class MainActivity extends Activity implements SensorEventListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
+    private final java.util.concurrent.ExecutorService importWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final int IMPORT_CORPUS=91;
+    private boolean importingCorpus,activityDestroyed;
+    private Button calibrationImport;
     private boolean rawReleasePending;
     private CameraManager cameras;
     private SensorManager sensors;
@@ -173,6 +177,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             .setNegativeButton("Cancel",null).setPositiveButton("Begin holdout",(d,w)->{try{draft.beginHoldout();updateCalibrationControls();}catch(Exception e){calibrationStatus.setText(e.getMessage());}}).show());
         calibrationExport=new Button(this);calibrationExport.setText("Share calibration corpus JSON");lab.addView(calibrationExport);
         calibrationExport.setOnClickListener(v->{try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,draft.exportCorpus());startActivity(Intent.createChooser(i,"Export calibration corpus"));}catch(Exception e){calibrationStatus.setText(e.getMessage());}});
+        calibrationImport=new Button(this);calibrationImport.setText("Import complete calibration corpus");lab.addView(calibrationImport);calibrationImport.setOnClickListener(v->pickCalibrationCorpus());
         updateCalibrationControls();
         try {
             hasAmbient=sensors!=null&&sensors.getDefaultSensor(Sensor.TYPE_LIGHT)!=null;
@@ -219,11 +224,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void refreshSourceControls(){
         if(capabilityStatus==null||draft==null||dailyStart==null)return;
         MeasurementCapabilities selected=selectedCapabilities();
-        boolean idle=run==null,matching=matchingProfile(screenedProfile);
+        boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile);
         MeasurementCapabilities reference=matching?capabilityByCamera.get(screenedProfile.camera):null;
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
         experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
-        calibrationCapture.setEnabled(idle&&selected.live&&draft.canCapture());
+        calibrationCapture.setEnabled(idle&&!importingCorpus&&selected.live&&draft.canCapture());
         boolean anyLive=capabilityByCamera.values().stream().anyMatch(c->c.live);
         boolean anyDiagnostic=capabilityByCamera.values().stream().anyMatch(c->c.diagnostic);
         sourceRecommendation.setEnabled(idle&&(matching||anyLive||hasAmbient||anyDiagnostic||selected.ble));
@@ -259,8 +264,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(!externalMeter.permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},44);externalStatus.setText("Grant nearby-device access, then tap Find again.");return;}
         externalMeter.discover();
     }
-    @Override protected void onDestroy(){if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
+    @Override protected void onDestroy(){activityDestroyed=true;importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
+        if(importingCorpus){output.setText("Finish calibration import review first.");return;}
         if(rawReleasePending||rawWorker.busy()){output.setText("Previous RAW analysis is still releasing its image. Try again shortly.");return;}
         if(externalMeter!=null&&externalMeter.active())externalMeter.stop("External meter disconnected before camera capture.");
         if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
@@ -489,16 +495,54 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(gridRun==r&&grid!=null&&grid.count()==0&&grid.armed()<0&&r.sequence==1)renderGrid();
         handler.postDelayed(()->requestFrame(r),150);
     }
+    private void pickCalibrationCorpus(){
+        if(run!=null||importingCorpus||activityDestroyed)return;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+        try{startActivityForResult(i,IMPORT_CORPUS);}catch(RuntimeException e){calibrationStatus.setText("Document picker unavailable.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=IMPORT_CORPUS||result!=RESULT_OK||data==null||data.getData()==null||activityDestroyed||run!=null||importingCorpus)return;
+        android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){calibrationStatus.setText("Unsupported document URI.");return;}
+        importingCorpus=true;updateCalibrationControls();calibrationStatus.setText("Replaying complete original calibration evidence…");
+        importWorker.execute(()->{
+            CalibrationCorpusImport.Reviewed reviewed=null;String error=null;
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){reviewed=CalibrationCorpusImport.read(in);}
+            catch(Exception ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}
+            final CalibrationCorpusImport.Reviewed candidate=reviewed;final String reason=error;
+            handler.post(()->{
+                if(activityDestroyed||isFinishing())return;
+                if(candidate==null||run!=null||!visible||!matchingProfile(candidate.profile)){
+                    importingCorpus=false;updateCalibrationControls();calibrationStatus.setText(candidate==null?"Import rejected: "+reason:"Import rejected: profile does not match current camera and firmware metadata.");return;
+                }
+                NativeReferenceProfile p=candidate.profile;
+                CheckBox confirm=new CheckBox(this);confirm.setText("I confirm this is evidence from this same physical phone, camera, diffuser, source and reference setup. I have exported any previous draft I need.");
+                AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Review imported experimental profile")
+                    .setMessage(p.setup+"\n"+candidate.count+" original capture series · holdout MAPE "+String.format(Locale.US,"%.2f%%",p.fit.mape)+" · P95 "+String.format(Locale.US,"%.2f%%",p.fit.p95)+"\nSHA-256 "+candidate.sha256+"\nReplace current draft with read-only evidence? Matching metadata and replay do not establish authentic calibration.")
+                    .setView(confirm).setNegativeButton("Cancel",null).setPositiveButton("Replace draft",null).create();
+                dialog.setOnDismissListener(x->{importingCorpus=false;updateCalibrationControls();});
+                dialog.setOnShowListener(x->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                    if(!confirm.isChecked()){confirm.setError("Confirm the physical setup and previous draft export.");return;}
+                    if(!visible||run!=null||!matchingProfile(p)){dialog.dismiss();return;}
+                    try{draft.restoreReviewed(candidate);dialog.dismiss();}
+                    catch(Exception e){confirm.setError("Save failed: "+e.getMessage());}
+                }));
+                dialog.show();
+            });
+        });
+    }
     private void updateCalibrationControls(){
         if(draft==null||calibrationSetup==null||calibrationExport==null)return;
         boolean idle=run==null;
         screenedProfile=null;if(idle&&draft.hasDraft())try{screenedProfile=draft.experimentalProfile();}catch(Exception ignored){}
-        calibrationSetup.setEnabled(idle);calibrationCapture.setEnabled(idle&&draft.canCapture());
-        calibrationHoldout.setEnabled(idle&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
+        calibrationSetup.setEnabled(idle&&!importingCorpus);calibrationCapture.setEnabled(idle&&!importingCorpus&&draft.canCapture());
+        if(calibrationImport!=null)calibrationImport.setEnabled(idle&&!importingCorpus);
+        calibrationHoldout.setEnabled(idle&&!importingCorpus&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
         calibrationStatus.setText(draft.description());refreshSourceControls();
     }
     private void startExperimental(){
-        if(run!=null)return;
+        if(run!=null||importingCorpus)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then confirm the experimental setup again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
