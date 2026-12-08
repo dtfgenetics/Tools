@@ -41,6 +41,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button savedGrids;
     private String gridSaveStatus="";
     private Double latestEstimate;
+    private SessionHistory dailyHistory;
+    private Button dailyStart;
+    private TextView dailyStatus;
+    private String pendingStation;
+    private String pendingCorpusHash;
     private CanopyGrid grid;
     private Run gridRun;
     private Button newGrid, exportGrid, cancelCell, viewGrid3d;
@@ -68,6 +73,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         LiveRawEngine engine=new LiveRawEngine();
         NativeReferenceProfile profile;
         LightSession lightSession;
+        DailyDose daily;
+        String station,corpusHash,dailyId;
+        java.time.ZoneId dailyZone;
+        long anchorWallMs,anchorElapsedNs;
+        boolean dailyClockInvalid;
         long startedEpochMs;
         int gridSkipSequence=-1;
         final JSONArray frames=new JSONArray();
@@ -94,6 +104,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
         hold.setOnClickListener(v->{if(run!=null&&run.profile!=null&&latestEstimate!=null)heldReading.setText(String.format(Locale.US,"Held snapshot (not live): %.1f %s · %s",latestEstimate,run.profile.unit(),run.profile.basis));});
         history=new SessionHistory(this);gridHistory=new SessionHistory(this,"light-grids");
         historyButton=new Button(this);historyButton.setText("Saved measurement sessions");body.addView(historyButton);historyButton.setOnClickListener(v->showHistory());
+        LinearLayout dailyPanel=section(body,"Daily light tracking");
+        text(dailyPanel,"Stationary reference-calibrated photon measurements only. Each run is limited to five minutes. Unmeasured periods remain unknown; this is not an unattended 24-hour logger.",14);
+        dailyHistory=new SessionHistory(this,"light-daily");
+        dailyStatus=text(dailyPanel,"No stationary capture active.",14);
+        dailyStart=new Button(this);dailyStart.setText("Start stationary photon-dose run");dailyPanel.addView(dailyStart);dailyStart.setOnClickListener(v->startDaily());
+        Button dailyReport=new Button(this);dailyReport.setText("Review saved daily coverage");dailyPanel.addView(dailyReport);dailyReport.setOnClickListener(v->showDaily());
         stop=new Button(this);stop.setText("Stop measurement");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,run.continuous?"Live meter stopped":"Capture stopped; incomplete series discarded");});
         output=text(body,"Ready to measure.",14);output.setTextIsSelectable(true);
         LinearLayout map=section(body,"Canopy map");
@@ -180,9 +196,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Run r=new Run();r.temporal=requestedTemporal;requestedTemporal=false;
         r.pair=pendingPair;pendingPair=null;
         r.profile=pendingProfile;pendingProfile=null;
+        r.station=pendingStation;pendingStation=null;r.corpusHash=pendingCorpusHash;pendingCorpusHash=null;
+        if(r.station!=null&&r.profile!=null){
+            r.dailyZone=java.time.ZoneId.systemDefault();r.daily=new DailyDose(r.dailyZone);
+            r.dailyId=UUID.randomUUID().toString();
+            r.anchorElapsedNs=SystemClock.elapsedRealtimeNanos();r.anchorWallMs=System.currentTimeMillis();
+        }
         if(r.profile!=null){r.engine=new LiveRawEngine(10);r.lightSession=new LightSession(r.profile.basis);r.startedEpochMs=System.currentTimeMillis();}
         try {
             r.id=ids[choice.getSelectedItemPosition()];r.chars=cameras.getCameraCharacteristics(r.id);
+            if(r.daily!=null&&!Objects.equals(r.chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE),CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME))throw new IllegalArgumentException("Stationary dose requires a camera timestamp synchronized with elapsed realtime");
             if(!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))throw new IllegalArgumentException("Selected camera lacks RAW/manual capability");
             Range<Integer> ir=r.chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
             Range<Long> er=r.chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
@@ -338,7 +361,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
-                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count)){saveGrid();renderGrid();}}else invalidateEstimate(r);
+                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(r.daily!=null)acceptDaily(r,ts,estimate);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count)){saveGrid();renderGrid();}}else invalidateEstimate(r);
                     value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
@@ -356,7 +379,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void updateCalibrationControls(){
         if(draft==null||calibrationSetup==null||calibrationExport==null)return;
         boolean idle=run==null;
-        experimental.setEnabled(idle&&draft.hasDraft());
+        experimental.setEnabled(idle&&draft.hasDraft());dailyStart.setEnabled(idle&&draft.hasDraft());
         calibrationSetup.setEnabled(idle);calibrationCapture.setEnabled(idle&&draft.canCapture());
         calibrationHoldout.setEnabled(idle&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
         calibrationStatus.setText(draft.description());
@@ -406,7 +429,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }));dialog.show();
     }
     private void chooseGrid(){
-        if(run==null||run.profile==null||!run.continuous)return;
+        if(run==null||run.profile==null||!run.continuous||run.daily!=null)return;
         Run owner=run;
         new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Start another grid? The saved snapshot remains in history.")
             .setItems(new String[]{"3 × 3 (9 points)","5 × 5 (25 points)"},(d,w)->{
@@ -416,7 +439,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void renderGrid(){
         if(gridRows==null)return;
-        boolean active=run!=null&&run.continuous&&run.profile!=null;
+        boolean active=run!=null&&run.continuous&&run.profile!=null&&run.daily==null;
         newGrid.setEnabled(active);cancelCell.setEnabled(active&&gridRun==run&&grid!=null&&grid.armed()>=0);
         exportGrid.setEnabled(grid!=null&&grid.count()>0);viewGrid3d.setEnabled(grid!=null&&grid.count()>0);
         gridRows.removeAllViews();
@@ -596,7 +619,86 @@ public final class MainActivity extends Activity implements SensorEventListener 
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);
         new AlertDialog.Builder(this).setTitle("Before / after comparison").setView(scroll).setNegativeButton("Close",null).setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(report);}catch(Exception ex){gridStatus.setText("Comparison export failed");}}).show();
     }
-    private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();}
+    private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();if(r.daily!=null)r.daily.gap();}
+    private void startDaily(){
+        if(run!=null)return;
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);dailyStatus.setText("Grant camera access and start again.");return;}
+        try{
+            NativeReferenceProfile p=draft.experimentalProfile();
+            if("lux".equals(p.basis))throw new IllegalArgumentException("Photon dose requires PPFD or ePPFD reference calibration, not lux.");
+            byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(draft.exportCorpus().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder h=new StringBuilder();for(byte b:hash)h.append(String.format(Locale.ROOT,"%02x",b&255));
+            LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(24,12,24,12);
+            text(panel,p.setup,14);EditText station=new EditText(this);station.setHint("Station label (fixed location)");panel.addView(station);
+            CheckBox confirm=new CheckBox(this);confirm.setText("Same physical phone, calibration, diffuser, spectrum and fixed position/orientation for the whole run.");panel.addView(confirm);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Stationary dose (experimental)").setView(panel).setNegativeButton("Cancel",null).setPositiveButton("Start",null).create();
+            dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+                String label=station.getText().toString().trim();
+                if(label.isEmpty()||label.length()>100||!confirm.isChecked()){station.setError("Enter 1–100 characters and confirm the setup.");return;}
+                int selected=Arrays.asList(ids).indexOf(p.camera);if(selected<0){dailyStatus.setText("Reference camera unavailable.");dialog.dismiss();return;}
+                choice.setSelection(selected);pendingPair=null;pendingProfile=p;pendingStation=label;pendingCorpusHash=h.toString();
+                requestedTemporal=false;requestedLive=true;requestedBurst=false;
+                iso.setText(String.valueOf(p.requestedIso));micros.setText(String.valueOf(p.requestedExposure/1000));
+                dailyStatus.setText("Starting stationary run — no measured intervals yet.");dialog.dismiss();begin();
+            }));dialog.show();
+        }catch(Exception e){dailyStatus.setText("Stationary mode unavailable: "+e.getMessage());}
+    }
+    private void acceptDaily(Run r,long ts,double estimate){
+        long now=SystemClock.elapsedRealtimeNanos(),wall=System.currentTimeMillis();
+        long elapsedMs=(now-r.anchorElapsedNs)/1_000_000L;
+        if(!java.time.ZoneId.systemDefault().equals(r.dailyZone)||Math.abs(wall-(r.anchorWallMs+elapsedMs))>1000||ts<r.anchorElapsedNs||ts>now||now-ts>2_000_000_000L){
+            r.daily.gap();dailyStatus.setText("Clock, zone or sensor timing changed. Stop and restart stationary tracking.");r.dailyClockInvalid=true;return;
+        }
+        if(r.dailyClockInvalid)return;
+        r.daily.accept(r.anchorWallMs+(ts-r.anchorElapsedNs)/1_000_000L,estimate);
+        double dose=0;long millis=0;for(DailyDose.Slice s:r.daily.slices()){dose+=s.dose;millis+=s.coveredMillis;}
+        dailyStatus.setText(String.format(Locale.US,"Station %s · %s\nCovered this run: %.1f s · %.6f mol/m²\nNot a full-day DLI.",r.station,r.profile.basis.toUpperCase(Locale.ROOT),millis/1000.0,dose));
+    }
+    private void saveDaily(Run r) throws Exception {
+        JSONArray slices=new JSONArray();
+        for(DailyDose.Slice s:r.daily.slices())slices.put(new JSONObject().put("date",s.date.toString()).put("firstMs",s.first).put("lastMs",s.last).put("coveredMs",s.coveredMillis).put("doseMolPerM2",s.dose));
+        if(slices.length()==0)return;
+        dailyHistory.saveSnapshot(r.dailyId,new JSONObject().put("schema","thc-light-stationary-dose@1").put("status","experimental-covered-dose-not-certified").put("runId",r.dailyId).put("station",r.station).put("basis",r.profile.basis).put("corpusSha256",r.corpusHash).put("zone",r.dailyZone.getId()).put("setup",r.profile.setup).put("slices",slices));
+        dailyStatus.setText("Stationary intervals saved. Review saved daily coverage.");
+    }
+    private void showDaily(){
+        if(run!=null){dailyStatus.setText("Stop capture before reviewing saved coverage.");return;}
+        try{
+            Map<String,List<DailyDose.Segment>> grouped=new TreeMap<>();
+            Map<String,JSONObject> info=new HashMap<>();Set<String> ids=new HashSet<>();int unreadable=0;
+            for(File file:dailyHistory.list()){
+                try{
+                    JSONObject j=dailyHistory.read(file);
+                    if(!"thc-light-stationary-dose@1".equals(j.getString("schema"))||!"experimental-covered-dose-not-certified".equals(j.getString("status"))||!file.getName().equals(j.getString("runId")+".json")||!ids.add(j.getString("runId"))||!j.getString("corpusSha256").matches("[0-9a-f]{64}")||!Arrays.asList("ppfd","eppfd").contains(j.getString("basis")))throw new IllegalArgumentException();
+                    java.time.ZoneId zone=java.time.ZoneId.of(j.getString("zone"));JSONArray slices=j.getJSONArray("slices");
+                    if(slices.length()<1||slices.length()>2||j.getString("station").trim().isEmpty())throw new IllegalArgumentException();
+                    Set<String> dates=new HashSet<>();List<JSONObject> validated=new ArrayList<>();
+                    for(int i=0;i<slices.length();i++){
+                        JSONObject s=slices.getJSONObject(i);java.time.LocalDate date=java.time.LocalDate.parse(s.getString("date"));
+                        if(!dates.add(date.toString()))throw new IllegalArgumentException();
+                        DailyDose.Segment seg=new DailyDose.Segment(s.getLong("firstMs"),s.getLong("lastMs"),s.getLong("coveredMs"),s.getDouble("doseMolPerM2"));
+                        if(DailyDose.aggregate(date,zone,Collections.singletonList(seg))==null)throw new IllegalArgumentException();
+                        validated.add(s);
+                    }
+                    for(JSONObject s:validated){
+                        String key=new JSONArray().put(j.getString("station")).put(j.getString("basis")).put(j.getString("corpusSha256")).put(j.getString("zone")).put(s.getString("date")).toString();
+                        grouped.computeIfAbsent(key,k->new ArrayList<>()).add(new DailyDose.Segment(s.getLong("firstMs"),s.getLong("lastMs"),s.getLong("coveredMs"),s.getDouble("doseMolPerM2")));info.put(key,j);
+                    }
+                }catch(Exception e){unreadable++;}
+            }
+            StringBuilder result=new StringBuilder("Experimental covered dose only. Unmeasured time is unknown.\n");
+            if(unreadable>0)result.append(unreadable).append(" unreadable records excluded.\n");
+            for(Map.Entry<String,List<DailyDose.Segment>> item:grouped.entrySet()){
+                JSONArray key=new JSONArray(item.getKey());
+                DailyDose.Total total=DailyDose.aggregate(java.time.LocalDate.parse(key.getString(4)),java.time.ZoneId.of(key.getString(3)),item.getValue());
+                result.append("\n").append(key.getString(4)).append(" · ").append(key.getString(0)).append(" · ").append(key.getString(1).toUpperCase(Locale.ROOT)).append(" · profile ").append(key.getString(2).substring(0,8)).append(" · ").append(key.getString(3)).append("\n");
+                if(total==null)result.append("Overlapping or invalid intervals — total unavailable.\n");
+                else result.append(String.format(Locale.US,"%.6f mol/m² · %.1f of %.1f hours covered (%.3f%%)%s\n",total.dose,total.covered/3600000.0,total.dayMillis/3600000.0,total.coveragePercent(),total.complete()&&unreadable==0?" · complete covered civil day":" · partial"));
+            }
+            if(grouped.isEmpty())result.append("\nNo saved stationary intervals.");
+            new AlertDialog.Builder(this).setTitle("Daily light coverage").setMessage(result.toString()).setPositiveButton("Close",null).show();
+        }catch(Exception e){dailyStatus.setText("Daily history unavailable: "+e.getMessage());}
+    }
     private void updateSession(Run r){
         LightSession s=r.lightSession;if(s==null||s.count()==0)return;
         String dose=s.dose()==null?"":"\n"+("eppfd".equals(s.basis())?"Extended":"PAR")+" measured session dose: "+String.format(Locale.US,"%.6f mol/m²",s.dose());
@@ -613,7 +715,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void finish(Run r,String message){if(run!=r)return;run=null;
         if(r.temporal&&report==null)temporalReading.setText("Temporal result unavailable: "+(message==null?"Capture ended":message));
-        invalidateEstimate(r);historyButton.setEnabled(true);if(gridRun==r&&grid!=null)grid.cancel();renderGrid();
+        invalidateEstimate(r);if(r.daily!=null){try{saveDaily(r);}catch(Exception e){dailyStatus.setText("Daily save failed: "+e.getMessage());}}historyButton.setEnabled(true);if(gridRun==r&&grid!=null)grid.cancel();renderGrid();
         if(r.lightSession!=null&&r.lightSession.count()>0){
             try{LightSession s=r.lightSession;
                 JSONObject j=new JSONObject().put("schema","thc-light-session-summary@1").put("status","experimental-not-certified").put("basis",s.basis()).put("unit",r.profile.unit()).put("setup",r.profile.setup).put("cameraId",r.id).put("firmwareFingerprint",Build.FINGERPRINT).put("iso",r.profile.iso).put("actualExposureNs",r.profile.exposure).put("holdoutMapePercent",r.profile.fit.mape).put("startedEpochMs",r.startedEpochMs).put("endedEpochMs",System.currentTimeMillis()).put("samples",s.count()).put("minimum",s.min()).put("maximum",s.max()).put("sampleMean",s.mean()).put("coveredSeconds",s.coveredSeconds()).put("measuredDoseMolPerM2",s.dose()==null?JSONObject.NULL:s.dose());

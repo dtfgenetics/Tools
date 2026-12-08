@@ -9,7 +9,7 @@ import java.util.*;
 final class SessionHistory {
     private final File directory;
     SessionHistory(Context c){this(c,"light-sessions");}
-    SessionHistory(Context c,String name){if(!"light-sessions".equals(name)&&!"light-grids".equals(name))throw new IllegalArgumentException("Invalid history directory");directory=new File(c.getFilesDir(),name);}
+    SessionHistory(Context c,String name){if(!"light-sessions".equals(name)&&!"light-grids".equals(name)&&!"light-daily".equals(name))throw new IllegalArgumentException("Invalid history directory");directory=new File(c.getFilesDir(),name);}
     void saveSnapshot(String id,JSONObject record) throws Exception {
         if(!UUID.fromString(id).toString().equals(id))throw new IOException("Invalid snapshot ID");
         if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create history");
