@@ -1,0 +1,63 @@
+name: Light Lab Android diagnostic distribution
+on:
+  workflow_dispatch:
+    inputs:
+      tested_run:
+        description: Successful main-branch Android diagnostics workflow run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Verify source and tested build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.tested_run }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/lightlab-run.json"
+          jq -e --arg sha "$EXPECTED_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/light-lab-android-diagnostics.yml" and
+            .head_sha == $sha and .head_branch == "main" and
+            .head_repository.full_name == $repo and
+            .event == "workflow_dispatch" and .status == "completed" and
+            .conclusion == "success"
+          ' "$RUNNER_TEMP/lightlab-run.json"
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name thc-light-lab-diagnostics-debug --dir "$RUNNER_TEMP/lightlab-tested"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Verify APK metadata and signature; package tested artifact
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          sdkmanager "build-tools;34.0.0"
+          TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          mapfile -d '' apks < <(find "$RUNNER_TEMP/lightlab-tested" -type f -name '*.apk' -print0)
+          test "${#apks[@]}" = 1
+          "$TOOLS/apksigner" verify --verbose "${apks[0]}"
+          "$TOOLS/aapt" dump badging "${apks[0]}" > "$RUNNER_TEMP/lightlab-badging.txt"
+          PACKAGE=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/lightlab-badging.txt")
+          VERSION=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/lightlab-badging.txt")
+          grep -qx 'application-debuggable' "$RUNNER_TEMP/lightlab-badging.txt"
+          python3 apps/light-lab-android/scripts/package-diagnostic.py "${apks[0]}" "$RUNNER_TEMP/lightlab-distribution" "$EXPECTED_SHA" "$VERSION" "$PACKAGE"
+          cd "$RUNNER_TEMP/lightlab-distribution"
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-experimental-android-${{ github.sha }}
+          path: ${{ runner.temp }}/lightlab-distribution/
+          if-no-files-found: error
+          retention-days: 30
