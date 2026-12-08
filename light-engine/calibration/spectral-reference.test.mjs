@@ -3,7 +3,7 @@ import {integrateObserverSpectrum,loadOfficialTable,computeCiePhotometry,CIE_TAB
 const flat=Array.from({length:95},(_,i)=>({nm:360+i*5,wattsPerM2PerNm:2}));
 const ones=Array.from({length:471},()=>[1]);
 const three=Array.from({length:471},()=>[1,2,3]);
-const approx=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,String(a)+' != '+String(b));
+const approx=(a,b)=>assert.ok(Math.abs(a-b)<=Math.max(1e-10,Math.abs(b)*1e-12),String(a)+' != '+String(b));
 approx(integrateObserverSpectrum(flat,ones)[0],940);
 assert.deepEqual(integrateObserverSpectrum(flat,three),[940,1880,2820]);
 const lin=flat.map(s=>({...s,wattsPerM2PerNm:s.nm-360}));

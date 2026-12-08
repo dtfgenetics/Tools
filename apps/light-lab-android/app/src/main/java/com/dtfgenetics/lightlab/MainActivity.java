@@ -31,7 +31,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private CheckBox burst, autoExposure;
     private boolean requestedBurst, requestedLive;
     private TextView liveReading;
-    private Button live;
+    private Button live, experimental;
+    private NativeReferenceProfile pendingProfile;
     private String[] ids = {};
     private boolean visible;
     private Run run;
@@ -47,7 +48,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive;
         long minExposure, maxExposure, lastTimestamp=-1;
-        final LiveRawEngine engine=new LiveRawEngine();
+        LiveRawEngine engine=new LiveRawEngine();
+        NativeReferenceProfile profile;
         final JSONArray frames=new JSONArray();
         CalibrationDraft.Pair pair;
         boolean fullArrayParityAligned;
@@ -58,15 +60,17 @@ public final class MainActivity extends Activity implements SensorEventListener 
         ScrollView scroll=new ScrollView(this); LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL); body.setPadding(24,56,24,48); scroll.addView(body); setContentView(scroll);
         text(body,"THC LIGHT LAB • Engineering diagnostics",23);
-        text(body,"Relative RAW signal only. No calibrated lux or PPFD is inferred from camera data. Ambient lux is the hardware-reported estimate.",16);
+        text(body,"Relative RAW signal or explicitly enabled experimental local reference estimate. Not a certified meter. Ambient lux is the hardware-reported estimate.",16);
         ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
         choice=new Spinner(this); body.addView(choice);
         text(body,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); body.addView(iso);
         text(body,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); body.addView(micros);
-        capture=new Button(this); capture.setText("Capture RAW diagnostics"); body.addView(capture); capture.setOnClickListener(v->{pendingPair=null;requestedLive=false;requestedBurst=burst.isChecked();begin();});
+        capture=new Button(this); capture.setText("Capture RAW diagnostics"); body.addView(capture); capture.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedLive=false;requestedBurst=burst.isChecked();begin();});
         burst=new CheckBox(this);burst.setText("Collect 10 frames at fixed settings");body.addView(burst);
         autoExposure=new CheckBox(this);autoExposure.setText("Automatic exposure (fixed ISO, experimental)");body.addView(autoExposure);
-        live=new Button(this);live.setText("Start live relative meter");body.addView(live);live.setOnClickListener(v->{pendingPair=null;requestedLive=true;begin();});
+        live=new Button(this);live.setText("Start live relative meter");body.addView(live);live.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedLive=true;begin();});
+        experimental=new Button(this);experimental.setText("Start experimental reference meter");body.addView(experimental);
+        experimental.setOnClickListener(v->startExperimental());
         liveReading=text(body,"Live signal: unavailable",18);
         stop=new Button(this);stop.setText("Stop capture");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,run.continuous?"Live meter stopped":"Capture stopped; incomplete series discarded");});
         share=new Button(this); share.setText("Share diagnostic JSON"); body.addView(share); share.setEnabled(false); share.setOnClickListener(v->{
@@ -74,7 +78,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         });
         output=text(body,"No RAW capture yet.",14); output.setTextIsSelectable(true);
         text(body,"Reference calibration laboratory",21);
-        text(body,"Collect at least 3 fit points and 5 independent holdout points with a calibrated reference meter. No absolute phone reading is enabled.",14);
+        text(body,"Collect at least 3 fit points and 5 independent holdout points with a calibrated reference meter. Experimental estimates require a passing local holdout screen and matching setup.",14);
         calibrationStatus=text(body,"Loading calibration draft…",16);
         draft=new CalibrationDraft(getSharedPreferences("light_lab_calibration",MODE_PRIVATE));
         calibrationSetup=new Button(this);calibrationSetup.setText("New calibration setup");body.addView(calibrationSetup);
@@ -116,6 +120,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
         Run r=new Run();
         r.pair=pendingPair;pendingPair=null;
+        r.profile=pendingProfile;pendingProfile=null;
+        if(r.profile!=null)r.engine=new LiveRawEngine(10);
         try {
             r.id=ids[choice.getSelectedItemPosition()];r.chars=cameras.getCameraCharacteristics(r.id);
             if(!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))throw new IllegalArgumentException("Selected camera lacks RAW/manual capability");
@@ -134,13 +140,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 r.size=Collections.min(Arrays.asList(sizes),Comparator.comparingLong(s->(long)s.getWidth()*s.getHeight()));
             }
             if((long)r.size.getWidth()*r.size.getHeight()>30_000_000)throw new IllegalArgumentException("RAW stream exceeds diagnostic memory limit");
-            r.continuous=requestedLive;r.adaptive=r.continuous&&autoExposure.isChecked();
+            r.continuous=requestedLive;r.adaptive=r.continuous&&r.profile==null&&autoExposure.isChecked();
             r.minExposure=er.getLower();r.maxExposure=Math.min(er.getUpper(),500_000_000L);
             if(r.continuous||r.pair!=null){
                 Integer cfa=r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
                 if(cfa==null||cfa<0||cfa>3)throw new IllegalArgumentException("Live meter requires a supported Bayer pattern");
             }
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
+            if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=(requestedBurst||r.pair!=null)?10:1;
             run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();
             if(r.continuous)handler.postDelayed(()->{if(run==r)finish(r,"Five-minute diagnostic limit reached; restart to continue.");},300_000);
@@ -198,8 +205,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 LiveRawEngine.Reading check=r.engine.accept(stats.mean,stats.clippedFraction,r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL),white,exposure,gain);
                 if(check.state!=LiveRawEngine.State.OK)throw new IllegalArgumentException("Invalid calibration signal: "+check.state);
             }
-            if(r.continuous){handleLive(r,ts,exposure,gain,white,stats);return;}
-            JSONObject j=new JSONObject();j.put("schema","thc-light-raw-diagnostic@1");j.put("deviceModel",Build.MODEL);j.put("manufacturer",Build.MANUFACTURER);j.put("buildId",Build.ID);j.put("cameraId",r.id);j.put("timestampNs",ts.toString());j.put("capturedAtEpochMs",System.currentTimeMillis());
+            if(r.continuous){if(r.image.getWidth()!=r.size.getWidth()||r.image.getHeight()!=r.size.getHeight())throw new IllegalArgumentException("Live layout changed");handleLive(r,ts,exposure,gain,white,stats);return;}
+            JSONObject j=new JSONObject();j.put("schema","thc-light-raw-diagnostic@1");j.put("deviceModel",Build.MODEL);j.put("manufacturer",Build.MANUFACTURER);j.put("buildId",Build.ID);j.put("firmwareFingerprint",Build.FINGERPRINT);j.put("cameraId",r.id);j.put("timestampNs",ts.toString());j.put("capturedAtEpochMs",System.currentTimeMillis());
             j.put("width",r.image.getWidth());j.put("height",r.image.getHeight());j.put("requestedIso",r.sensitivity);j.put("actualIso",gain);j.put("requestedExposureNs",r.exposure);j.put("actualExposureNs",exposure);j.put("whiteLevel",white);
             j.put("cfa",r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT));j.put("parityMean",new JSONArray(stats.mean));j.put("parityClippedFraction",new JSONArray(stats.clippedFraction));j.put("paritySampleCount",new JSONArray(stats.samples));
             float[] dynamicBlack=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL);if(dynamicBlack!=null)j.put("dynamicBlackLevelReported",new JSONArray(dynamicBlack));
@@ -233,7 +240,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if(reading.state==LiveRawEngine.State.OK){
                 StringBuilder value=new StringBuilder("Relative counts/s • fixed ISO ").append(gain).append("\n");
                 for(int i=0;i<4;i++)value.append(String.format(Locale.US,"Site %d: %.0f%s",i,reading.mean[i],i==3?"":"\n"));
-                value.append(String.format(Locale.US,"\n%d frames • %s",reading.count,reading.count<5?"collecting":reading.stable?"stable (provisional)":"variable"));
+                value.append(String.format(Locale.US,"\n%d frames • %s",reading.count,reading.count<(r.profile==null?5:10)?"collecting":reading.stable?"stable (provisional)":"variable"));
+                if(r.profile!=null){
+                    Integer cfa=r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+                    boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
+                    Double estimate=matched?r.profile.estimate(reading):null;
+                    if(!matched)r.engine.reset();
+                    value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
+                }
                 liveReading.setText(value.toString());
             }else{
                 long next=r.adaptive?LiveRawEngine.nextExposure(r.exposure,r.minExposure,r.maxExposure,reading.state):r.exposure;
@@ -241,15 +255,30 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if(next!=r.exposure){r.exposure=next;r.engine.reset();}
             }
         }
-        output.setText("Live RAW diagnostics • frame "+r.sequence+" • no calibrated light units");
+        output.setText("Live RAW diagnostics • frame "+r.sequence+(r.profile==null?" • no calibrated light units":" • experimental profile, not certified"));
         handler.postDelayed(()->requestFrame(r),150);
     }
     private void updateCalibrationControls(){
         if(draft==null||calibrationSetup==null||calibrationExport==null)return;
         boolean idle=run==null;
+        experimental.setEnabled(idle&&draft.hasDraft());
         calibrationSetup.setEnabled(idle);calibrationCapture.setEnabled(idle&&draft.canCapture());
         calibrationHoldout.setEnabled(idle&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
         calibrationStatus.setText(draft.description());
+    }
+    private void startExperimental(){
+        if(run!=null)return;
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then confirm the experimental setup again.");return;}
+        try{
+            NativeReferenceProfile p=draft.experimentalProfile();
+            new AlertDialog.Builder(this).setTitle("Experimental estimate — not certified")
+                .setMessage(p.setup+"\nConfirm the same physical phone, camera, diffuser, spectrum, orientation and fixed settings. Use the reference meter for consequential decisions. Older drafts without full firmware metadata must be recollected.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Confirm same setup",(dialog,which)->{
+                    pendingPair=null;pendingProfile=p;requestedLive=true;
+                    iso.setText(String.valueOf(p.requestedIso));micros.setText(String.valueOf(p.requestedExposure/1000));
+                    begin();
+                }).show();
+        }catch(Exception ex){output.setText("Experimental profile unavailable: "+ex.getMessage());}
     }
     private void setupCalibration(){
         if(run!=null)return;
