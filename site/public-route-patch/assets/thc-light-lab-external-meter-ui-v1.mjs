@@ -35,7 +35,7 @@ export function mountExternalMeterUI(root,{doc=root?.ownerDocument,win=doc?.defa
   try{await meter.connect()}catch{meter.stop('connection-failed')}
   finally{connecting=false;if(!disposed)refresh()}
  }
- const disconnect=()=>{meter.stop();refresh()};
+ const disconnect=()=>{meter.stop(supported?'disconnected':'unsupported');refresh()};
  const visibility=()=>{if(doc.hidden)disconnect()};
  const viewchange=event=>{if(event.detail?.view!=='more')disconnect()};
  const disclosure=root.closest('details');
