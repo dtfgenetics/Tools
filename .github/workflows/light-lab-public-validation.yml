@@ -20,6 +20,7 @@ jobs:
         with:
           node-version: '22'
       - run: node light-engine/validation/benchmark.test.mjs
+      - run: node light-engine/validation/compare-models.test.mjs
   acquire-and-inspect:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,12 +47,15 @@ jobs:
           python light-engine/validation/normalize_ugm.py --cache "$RUNNER_TEMP/light-validation" --output "$RUNNER_TEMP/normalized-ppfd.json"
           node light-engine/validation/run-benchmark.mjs "$RUNNER_TEMP/normalized-ppfd.json" > "$RUNNER_TEMP/light-validation-benchmark.json"
           cat "$RUNNER_TEMP/light-validation-benchmark.json"
+          node light-engine/validation/run-model-comparison.mjs "$RUNNER_TEMP/normalized-ppfd.json" > "$RUNNER_TEMP/light-validation-model-comparison.json"
+          cat "$RUNNER_TEMP/light-validation-model-comparison.json"
       - uses: actions/upload-artifact@v4
         with:
           name: light-validation-schema
           path: |
             ${{ runner.temp }}/light-validation-schema.json
             ${{ runner.temp }}/light-validation-benchmark.json
+            ${{ runner.temp }}/light-validation-model-comparison.json
           if-no-files-found: error
   as7341-source-integrity:
     runs-on: ubuntu-latest
