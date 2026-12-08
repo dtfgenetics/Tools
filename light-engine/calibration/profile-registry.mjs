@@ -8,19 +8,29 @@ const physicalKeys=['physicalUnitId','manufacturer','deviceModel','firmware','ca
 const same=(a,b)=>!!a&&!!b&&physicalKeys.every(k=>a[k]===b[k])&&Array.isArray(a.paritySampleCount)&&Array.isArray(b.paritySampleCount)&&a.paritySampleCount.length===4&&a.paritySampleCount.every((v,i)=>v===b.paritySampleCount[i]);
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
-function readObservation(setup,capture){
- if(!capture||!text(capture.captureId)||!text(capture.session)||!['fit','holdout'].includes(capture.phase)||
-    !Number.isFinite(capture.reference)||capture.reference<=0||capture.sameSetupConfirmed!==true)return null;
+// Derive signal and quality from actual frame data, not caller-supplied values.
+function deriveCapture(setup,capture){
+ if(!setup||!['physicalUnitId','diffuserId','spectrumId'].every(k=>text(setup[k]))||
+    !bases.has(setup.referenceBasis)||!capture||capture.sameSetupConfirmed!==true)return {reason:'setup-unconfirmed'};
  const series=capture.series, summary=summarizeNormalizedSeries(series);
- if(!summary||!summary.stableWithinProvisional2Percent||series.frames.length!==10)return null;
+ if(!summary)return {reason:'invalid-frame-data'};
+ if(series.frames.length!==10)return {reason:'incomplete-capture'};
+ if(!summary.stableWithinProvisional2Percent)return {reason:'unstable-signal'};
  const f=series.frames[0],last=series.frames.at(-1);
- if(f.fullArrayParityAligned!==true||series.frames.some(x=>x.fullArrayParityAligned!==true))return null;
+ if(series.frames.some(x=>x.fullArrayParityAligned!==true))return {reason:'unaligned-sensor-layout'};
  const context={physicalUnitId:setup.physicalUnitId,manufacturer:f.manufacturer,deviceModel:f.deviceModel,firmware:f.buildId,cameraId:f.cameraId,
  method:'android-raw-fixed-iso',diffuserId:setup.diffuserId,spectrumId:setup.spectrumId,signalVersion:'parity-mean-counts-per-second@1',basis:setup.referenceBasis,
  actualIso:f.actualIso,actualExposureNs:f.actualExposureNs,whiteLevel:f.whiteLevel,width:f.width,height:f.height,cfa:f.cfa,paritySampleCount:[...f.paritySampleCount]};
  const signal=summary.perSite.reduce((a,r)=>a+r.countsPerSecond/4,0);
- if(!Number.isFinite(signal)||signal<=0)return null;
- return {context,signal,captureId:capture.captureId,session:capture.session,phase:capture.phase,reference:capture.reference,quality:'accepted',start:BigInt(f.timestampNs),end:BigInt(last.timestampNs)};
+ if(!Number.isFinite(signal)||signal<=0)return {reason:'invalid-signal'};
+ return {context,signal,quality:'accepted',start:BigInt(f.timestampNs),end:BigInt(last.timestampNs)};
+}
+
+function readObservation(setup,capture){
+ if(!capture||!text(capture.captureId)||!text(capture.session)||!['fit','holdout'].includes(capture.phase)||
+    !Number.isFinite(capture.reference)||capture.reference<=0)return null;
+ const result=deriveCapture(setup,capture);
+ return result.reason?null:{...result,captureId:capture.captureId,session:capture.session,phase:capture.phase,reference:capture.reference};
 }
 
 /** Rebuild from the original capture corpus, never from an imported claimed score. */
@@ -62,4 +72,21 @@ export function estimateWithRegistry(corpus,claimed,measurement){
  if(!entry||!entry.screeningPassed||!measurement||!same(entry.context,measurement.context))return null;
  const e=estimate(entry.profile,measurement);
  return e&&Number.isFinite(e.value)?{...e,status:'experimental-reference-estimate-not-certified',profileId:entry.profileId}:null;
+}
+
+// Use this entry point for imported native diagnostic captures. Do not accept a
+// caller-asserted signal/quality, or silently convert a gain-normalized signal.
+export function evaluateRegistryCapture(corpus,claimed,setup,capture){
+ const reject=reason=>({status:'unavailable',reason,value:null});
+ const entry=importRegistryEntry(corpus,claimed);
+ if(!entry||!entry.screeningPassed)return reject('profile-unavailable');
+ const derived=deriveCapture(setup,capture);
+ if(derived.reason)return reject(derived.reason);
+ if(!same(entry.context,derived.context))return reject('profile-context-mismatch');
+ if(derived.start<=BigInt(corpus.captures.at(-1).series.frames.at(-1).timestampNs))
+  return reject('capture-not-after-validation');
+ const result=estimate(entry.profile,derived);
+ if(!result||!Number.isFinite(result.value))return reject('outside-calibrated-range');
+ return {...result,status:'experimental-reference-estimate-not-certified',profileId:entry.profileId,
+  quality:'accepted',physicalSetupVerified:false};
 }
