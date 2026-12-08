@@ -43,7 +43,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Double latestEstimate;
     private CanopyGrid grid;
     private Run gridRun;
-    private Button newGrid, exportGrid, cancelCell;
+    private Button newGrid, exportGrid, cancelCell, viewGrid3d;
     private LinearLayout gridRows;
     private TextView gridStatus;
     private NativeReferenceProfile pendingProfile;
@@ -103,6 +103,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         gridRows=new LinearLayout(this);gridRows.setOrientation(LinearLayout.VERTICAL);map.addView(gridRows);
         cancelCell=new Button(this);cancelCell.setText("Cancel point capture");cancelCell.setEnabled(false);map.addView(cancelCell);cancelCell.setOnClickListener(v->{if(grid!=null)grid.cancel();renderGrid();});
         exportGrid=new Button(this);exportGrid.setText("Share measured grid JSON");exportGrid.setEnabled(false);map.addView(exportGrid);exportGrid.setOnClickListener(v->shareGrid());
+        viewGrid3d=new Button(this);viewGrid3d.setText("View measured 3D chart");viewGrid3d.setEnabled(false);map.addView(viewGrid3d);viewGrid3d.setOnClickListener(v->{if(grid!=null&&grid.count()>0)showGrid3d(grid);});
         savedGrids=new Button(this);savedGrids.setText("Saved canopy maps");map.addView(savedGrids);savedGrids.setOnClickListener(v->showSavedGrids());
         LinearLayout advanced=section(body,"Advanced capture settings");
         text(advanced,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); advanced.addView(iso);
@@ -416,7 +417,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(gridRows==null)return;
         boolean active=run!=null&&run.continuous&&run.profile!=null;
         newGrid.setEnabled(active);cancelCell.setEnabled(active&&gridRun==run&&grid!=null&&grid.armed()>=0);
-        exportGrid.setEnabled(grid!=null&&grid.count()>0);
+        exportGrid.setEnabled(grid!=null&&grid.count()>0);viewGrid3d.setEnabled(grid!=null&&grid.count()>0);
         gridRows.removeAllViews();
         if(grid==null){gridStatus.setText("Start a reference-calibrated estimate to begin mapping.");return;}
         boolean canCapture=active&&gridRun==run;
@@ -481,6 +482,26 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(result.count()==0||result.count()!=j.getInt("measuredCount"))throw new IllegalArgumentException("Invalid measured count");
         return result;
     }
+    private void showGrid3d(CanopyGrid source){
+        // Copy the current measured values; rotation must not depend on a mutable live grid.
+        int n=source.size();double[] values=new double[n*n];long[] times=new long[n*n];
+        for(int i=0;i<values.length;i++){values[i]=source.value(i);times[i]=source.timestamp(i);}
+        CanopyGrid snapshot=CanopyGrid.restore(n,source.basis(),values,times);
+        String unit="lux".equals(snapshot.basis())?"lx":"µmol/m²/s";
+        LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(16,12,16,12);
+        text(panel,"Measured points only • "+snapshot.basis().toUpperCase(Locale.ROOT)+" • experimental",16);
+        text(panel,String.format(Locale.US,"Column intensity scale: 0–%.1f %s. Grey cells are unmeasured. Not physical canopy height.",snapshot.max(),unit),14);
+        CanopyColumnView chart=new CanopyColumnView(this,snapshot);
+        panel.addView(chart,new LinearLayout.LayoutParams(-1,(int)(280*getResources().getDisplayMetrics().density)));
+        TextView angle=text(panel,"Viewing angle 45°",14);SeekBar rotation=new SeekBar(this);rotation.setMax(359);rotation.setProgress(45);rotation.setContentDescription("Rotate measured intensity chart");panel.addView(rotation);
+        rotation.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar s,int progress,boolean user){chart.rotate(progress);angle.setText("Viewing angle "+progress+"°");}
+            public void onStartTrackingTouch(SeekBar s){}
+            public void onStopTrackingTouch(SeekBar s){}
+        });
+        ScrollView scroll=new ScrollView(this);scroll.addView(panel);
+        new AlertDialog.Builder(this).setTitle("Measured 3D intensity chart").setView(scroll).setPositiveButton("Close",null).show();
+    }
     private void showSavedGrids(){
         File[] files=gridHistory.list();if(files.length==0){new AlertDialog.Builder(this).setMessage("No saved canopy maps. Measured points are saved automatically.").setPositiveButton("OK",null).show();return;}
         String[] labels=new String[files.length];
@@ -499,6 +520,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                         row.addView(cell,new LinearLayout.LayoutParams(0,-2,1));}}
                 text(panel,String.format(Locale.US,"%d measured · min %.1f · max %.1f · mean %.1f",m.count(),m.min(),m.max(),m.mean()),14);
                 if(Double.isFinite(m.uniformity()))text(panel,String.format(Locale.US,"Complete-grid uniformity %.1f%%",m.uniformity()*100),14);
+                Button chart=new Button(this);chart.setText("View measured 3D chart");panel.addView(chart);chart.setOnClickListener(v->showGrid3d(m));
                 ScrollView scroll=new ScrollView(this);scroll.addView(panel);
                 new AlertDialog.Builder(this).setTitle("Saved map (read-only)").setView(scroll).setNegativeButton("Close",null)
                     .setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(j);}catch(Exception e){gridStatus.setText("Export failed");}}).show();
