@@ -241,3 +241,6 @@ try{
  assert.deepEqual(errors,[],'Browser JavaScript errors and missing local assets are release failures');
  console.log('PPFD browser acceptance passed: known-answer DLI, live updates, variable schedule, invalid-state clearing, map, mobile/desktop, and asset loading.');
 }finally{await browser.close()}
+
+// Exercise the dedicated database on the same existing browser CI server.
+await import('./test-light-lab-history-db-browser.mjs');
