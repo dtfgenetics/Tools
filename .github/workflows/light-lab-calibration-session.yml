@@ -1,0 +1,29 @@
+name: Light Lab calibration session
+on:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/assets/thc-light-lab-*-calibration-*.mjs'
+      - 'site/public-route-patch/assets/thc-light-lab-calibration-session-v1.mjs'
+      - 'scripts/test-light-lab-calibration-session.mjs'
+      - '.github/workflows/light-lab-calibration-session.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test exact head
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node scripts/test-light-lab-calibration-session.mjs
