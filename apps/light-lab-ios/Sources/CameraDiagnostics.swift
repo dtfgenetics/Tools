@@ -53,6 +53,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var update: Update?
     private var token = UUID()
     private var ready = false
+    private var frameLayout: (width: Int, height: Int, stride: Int)?
 
     func start(front: Bool, exposure: Exposure, update: @escaping Update) {
         queue.async {
@@ -74,10 +75,13 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 let input = try AVCaptureDeviceInput(device: device)
                 s.beginConfiguration()
                 if s.canSetSessionPreset(.hd1280x720) { s.sessionPreset = .hd1280x720 }
-                guard s.canAddInput(input), s.canAddOutput(out) else {
-                    s.commitConfiguration(); self.finish("Camera video configuration unsupported."); return
+                guard s.canAddInput(input) else {
+                    s.commitConfiguration(); self.finish("Camera input unsupported."); return
                 }
                 s.addInput(input)
+                guard s.canAddOutput(out) else {
+                    s.commitConfiguration(); self.finish("Camera video output unsupported."); return
+                }
                 out.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
                 out.alwaysDiscardsLateVideoFrames = true
                 out.setSampleBufferDelegate(self, queue: self.queue)
@@ -121,7 +125,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     func stop() { queue.async { self.cleanup() } }
 
     private func cleanup() {
-        token = UUID(); ready = false
+        token = UUID(); ready = false; frameLayout = nil
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
         output = nil; session = nil; device = nil; series = nil; update = nil
@@ -150,6 +154,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
             guard height > 0, stride > 0, height <= 16_000_000 / stride,
                   let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
+            if let layout = frameLayout, layout.width != width || layout.height != height || layout.stride != stride { return nil }
             let bytes = Array(UnsafeRawBufferPointer(start: base, count: height * stride))
             return SignalDiagnostics.analyze(bgra: bytes, width: width, height: height, bytesPerRow: stride,
                                              exposure: Exposure(seconds: seconds, iso: iso))
@@ -158,6 +163,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: seconds, iso: iso,
                                           relativeSignal: result.relativeSignal)) else { return }
         self.series = series
+        frameLayout = (width, height, stride)
         if !series.complete {
             update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false)
             return
@@ -167,10 +173,16 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                               camera: device.position == .front ? "front" : "back", width: width, height: height,
                               samples: series.samples)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(envelope), let json = String(data: data, encoding: .utf8) else {
-            finish("Diagnostic export failed."); return
+        // End capture only after returning from the sample-buffer delegate.
+        // stopRunning is synchronous and must not block an active delivery callback.
+        ready = false
+        let current = token
+        let json = (try? encoder.encode(envelope)).flatMap { String(data: $0, encoding: .utf8) }
+        queue.async {
+            guard self.token == current else { return }
+            if let json = json { self.finish("Ten matching diagnostic frames captured. Relative signal only.", result: json) }
+            else { self.finish("Diagnostic export failed.") }
         }
-        finish("Ten matching diagnostic frames captured. Relative signal only.", result: json)
     }
 
     private struct Export: Encodable {
