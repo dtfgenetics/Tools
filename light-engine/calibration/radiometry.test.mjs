@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeFrame,summarizeNormalizedSeries,compareExposureSeries} from './radiometry.mjs';
+import {normalizeFrame,summarizeNormalizedSeries,compareExposureSeries,analyzeGainSweep} from './radiometry.mjs';
 const frame={...{"schema":"thc-light-raw-diagnostic@1","status":"uncalibrated","basis":"relative-raw-parity-counts","cfa":0,"actualExposureNs":10000000,"actualIso":100,"whiteLevel":1023,"parityMean":[164,264,364,464],"dynamicBlackLevelReported":[64,64,64,64],"parityClippedFraction":[0,0,0,0]},manufacturer:"synthetic",deviceModel:"synthetic",buildId:"test",cameraId:"0",width:4,height:4,paritySampleCount:[4,4,4,4]};
 const series=(base,ns)=>({schema:"thc-light-raw-series@1",status:"uncalibrated",frameCount:2,frames:[0,1].map(i=>({...base,sequence:i+1,timestampNs:String(ns+i)}))});
 const a=series(frame,1);
@@ -16,3 +16,36 @@ assert.equal(compareExposureSeries(d,c).withinProvisional5Percent,true);
 assert.equal(compareExposureSeries(a,series({...frame,actualExposureNs:20000000,parityMean:[264,464,664,864]},3)),null);
 assert.equal(compareExposureSeries(d,series({...c.frames[0],actualIso:200},3)),null);
 console.log('10 fixed-ISO radiometry regression checks passed');
+
+const g0={...frame,parityMean:[114,124,134,144]};
+const g1={...g0,actualIso:200,parityMean:[164,184,204,224]};
+const g2={...g0,actualIso:400,parityMean:[264,304,344,384]};
+const sweep=[series(g0,1),series(g1,3),series(g2,5)];
+const gain=analyzeGainSweep(sweep);
+assert.equal(gain.status,"relative-gain-experiment-not-calibration");
+assert.equal(gain.referenceIso,100);
+assert.equal(gain.points[2].perSite[3].measuredResponseRatio,4);
+assert.equal(gain.withinProvisional5PercentOfNominalIso,true);
+assert.equal(analyzeGainSweep([sweep[0],series({...g1,parityMean:g0.parityMean},3)]).withinProvisional5PercentOfNominalIso,false);
+assert.equal(analyzeGainSweep([sweep[1],sweep[0]]),null);
+assert.equal(analyzeGainSweep([sweep[0],series({...g1,actualExposureNs:20000000},3)]),null);
+assert.equal(analyzeGainSweep([sweep[0],series({...g1,cameraId:"1"},3)]),null);
+assert.equal(analyzeGainSweep([sweep[0],series({...g1,paritySampleCount:[5,4,4,4]},3)]),null);
+assert.equal(analyzeGainSweep([sweep[0],series(g1,2)]),null);
+assert.equal(analyzeGainSweep([sweep[0],series({...g1,parityClippedFraction:[0,0,0,0.1]},3)]),null);
+assert.equal(analyzeGainSweep([sweep[0],{...sweep[1],frames:[sweep[1].frames[0],{...sweep[1].frames[1],parityMean:[114,124,134,144]}]}]),null);
+assert.equal(analyzeGainSweep([sweep[0]]),null);
+console.log('13 gain sweep regression checks passed');
+
+assert.equal(gain.monotonic,true);
+assert.equal(gain.constantIlluminationVerified,false);
+assert.equal(gain.points[0].perSite[0].cvPercent,0);
+const flatGain=analyzeGainSweep([sweep[0],series({...g1,parityMean:g0.parityMean},3)]);
+assert.equal(flatGain.monotonic,false);
+const nonlinearGain=analyzeGainSweep([sweep[0],series({...g1,parityMean:[139,154,169,184]},3)]);
+assert.equal(nonlinearGain.points[1].perSite[0].measuredResponseRatio,1.5);
+assert.equal(nonlinearGain.monotonic,true);
+assert.equal(nonlinearGain.withinProvisional5PercentOfNominalIso,false);
+console.log('7 consolidated gain sweep regressions passed');
+
+await import('./gain-profile.test.mjs');

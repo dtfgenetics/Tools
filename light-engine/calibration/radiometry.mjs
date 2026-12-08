@@ -35,3 +35,33 @@ export function compareExposureSeries(a,b){
  const errors=aa.perSite.map((v,i)=>Math.abs(bb.perSite[i].countsPerSecond-v.countsPerSecond)/v.countsPerSecond*100);
  return {iso:aa.iso,exposureRatio:y.actualExposureNs/x.actualExposureNs,perSiteDeviationPercent:errors,withinProvisional5Percent:errors.every(v=>v<=5),status:"exposure-linearity-diagnostic-not-calibration"};
 }
+
+// Fixed-exposure gain experiment. ISO is a label, not an assumed physical gain.
+// Illumination, geometry and diffuser must be independently held constant.
+export function analyzeGainSweep(seriesList){
+ if(!Array.isArray(seriesList)||seriesList.length<2||seriesList.length>32)return null;
+ const keys=["manufacturer","deviceModel","buildId","cameraId","width","height","cfa","whiteLevel","actualExposureNs"];
+ let first=null,reference=null,priorIso=0,priorTime=-1n;
+ const points=[];
+ for(const series of seriesList){
+  const summary=summarizeNormalizedSeries(series);
+  if(!summary||!summary.stableWithinProvisional2Percent)return null;
+  const f=series.frames[0];
+  if(summary.iso<=priorIso||BigInt(f.timestampNs)<=priorTime)return null;
+  if(first&&(!keys.every(k=>f[k]===first[k])||!f.paritySampleCount.every((n,i)=>n===first.paritySampleCount[i])))return null;
+  if(!first){first=f;reference=summary;}
+  const nominalIsoRatio=summary.iso/reference.iso;
+  const perSite=summary.perSite.map((v,i)=>{
+   const measuredResponseRatio=v.countsPerSecond/reference.perSite[i].countsPerSecond;
+   return {site:i,measuredResponseRatio,cvPercent:v.cvPercent,nominalIsoDeviationPercent:Math.abs(measuredResponseRatio/nominalIsoRatio-1)*100};
+  });
+  if(perSite.some(v=>!Number.isFinite(v.measuredResponseRatio)||!Number.isFinite(v.nominalIsoDeviationPercent)))return null;
+  points.push({iso:summary.iso,nominalIsoRatio,perSite});
+  priorIso=summary.iso;priorTime=BigInt(series.frames[series.frames.length-1].timestampNs);
+ }
+ return {referenceIso:reference.iso,exposureNs:first.actualExposureNs,points,
+  withinProvisional5PercentOfNominalIso:points.every(p=>p.perSite.every(v=>v.nominalIsoDeviationPercent<=5)),
+  monotonic:points.every((p,i)=>i===0||p.perSite.every((v,j)=>v.measuredResponseRatio>points[i-1].perSite[j].measuredResponseRatio)),
+  constantIlluminationVerified:false,
+  status:"relative-gain-experiment-not-calibration"};
+}
