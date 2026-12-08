@@ -26,7 +26,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView ambient, level, output;
     private Spinner choice;
     private EditText iso, micros;
-    private Button capture, share;
+    private Button capture, share, stop;
+    private CheckBox burst;
+    private boolean requestedBurst;
     private String[] ids = {};
     private boolean visible;
     private Run run;
@@ -35,6 +37,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         String id; CameraCharacteristics chars; CameraDevice device; CameraCaptureSession session;
         ImageReader reader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
         Size size;
+        int target=1, sequence=0;
+        final JSONArray frames=new JSONArray();
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -47,7 +51,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         choice=new Spinner(this); body.addView(choice);
         text(body,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); body.addView(iso);
         text(body,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); body.addView(micros);
-        capture=new Button(this); capture.setText("Capture RAW diagnostics"); body.addView(capture); capture.setOnClickListener(v->begin());
+        capture=new Button(this); capture.setText("Capture RAW diagnostics"); body.addView(capture); capture.setOnClickListener(v->{requestedBurst=burst.isChecked();begin();});
+        burst=new CheckBox(this);burst.setText("Collect 10 frames at fixed settings");body.addView(burst);
+        stop=new Button(this);stop.setText("Stop capture");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,"Capture stopped; incomplete series discarded");});
         share=new Button(this); share.setText("Share diagnostic JSON"); body.addView(share); share.setEnabled(false); share.setOnClickListener(v->{
             if(report==null)return; Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,report); startActivity(Intent.createChooser(i,"Export sensor statistics"));
         });
@@ -91,13 +97,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if(sizes==null||sizes.length==0)throw new IllegalArgumentException("No RAW16 stream");
             r.size=Collections.min(Arrays.asList(sizes),Comparator.comparingLong(s->(long)s.getWidth()*s.getHeight()));
             if((long)r.size.getWidth()*r.size.getHeight()>30_000_000)throw new IllegalArgumentException("RAW stream exceeds diagnostic memory limit");
-            run=r;capture.setEnabled(false);share.setEnabled(false);report=null;output.setText("Opening camera…");
+            r.target=requestedBurst?10:1;
+            run=r;capture.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;output.setText("Opening camera…");
             r.reader=ImageReader.newInstance(r.size.getWidth(),r.size.getHeight(),ImageFormat.RAW_SENSOR,2);
             r.reader.setOnImageAvailableListener(reader->{
                 if(run!=r)return;
                 try{Image next=reader.acquireNextImage();if(next==null)return;if(r.image!=null)r.image.close();r.image=next;complete(r);}catch(Exception e){finish(r,"RAW image failed: "+e.getClass().getSimpleName());}
             },handler);
-            handler.postDelayed(()->{if(run==r)finish(r,"Capture timed out");},12000);
+            handler.postDelayed(()->{if(run==r&&r.sequence==0)finish(r,"Camera setup timed out");},12000);
             cameras.openCamera(r.id,new CameraDevice.StateCallback(){
                 public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r);}
                 public void onDisconnected(CameraDevice d){d.close();finish(r,"Camera disconnected");}
@@ -109,19 +116,25 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void configure(Run r){
         try{r.device.createCaptureSession(Collections.singletonList(r.reader.getSurface()),new CameraCaptureSession.StateCallback(){
             public void onConfigured(CameraCaptureSession s){if(run!=r){s.close();return;}r.session=s;
+                requestFrame(r);
+            }
+            public void onConfigureFailed(CameraCaptureSession s){s.close();finish(r,"RAW-only session unsupported");}
+        },handler);}catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
+    }
+    private void requestFrame(Run r){
+        if(run!=r||!visible)return;
+        final int seq=++r.sequence;
+        handler.postDelayed(()->{if(run==r&&r.sequence==seq&&r.frames.length()<seq)finish(r,"Frame "+seq+" timed out");},12000);
                 try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
                     b.set(CaptureRequest.CONTROL_MODE,CameraMetadata.CONTROL_MODE_OFF);
                     b.set(CaptureRequest.CONTROL_AE_MODE,CameraMetadata.CONTROL_AE_MODE_OFF);
                     b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_OFF);
                     b.set(CaptureRequest.SENSOR_EXPOSURE_TIME,r.exposure);b.set(CaptureRequest.SENSOR_SENSITIVITY,r.sensitivity);
-                    s.capture(b.build(),new CameraCaptureSession.CaptureCallback(){
-                        @Override public void onCaptureCompleted(CameraCaptureSession session,CaptureRequest q,TotalCaptureResult result){if(run==r){r.result=result;complete(r);}}
-                        @Override public void onCaptureFailed(CameraCaptureSession session,CaptureRequest q,CaptureFailure failure){finish(r,"Capture failed "+failure.getReason());}
+                    r.session.capture(b.build(),new CameraCaptureSession.CaptureCallback(){
+                        @Override public void onCaptureCompleted(CameraCaptureSession session,CaptureRequest q,TotalCaptureResult result){if(run==r&&r.sequence==seq){r.result=result;complete(r);}}
+                        @Override public void onCaptureFailed(CameraCaptureSession session,CaptureRequest q,CaptureFailure failure){if(run==r&&r.sequence==seq)finish(r,"Capture failed "+failure.getReason());}
                     },handler);
                 }catch(Exception e){finish(r,"Request failed: "+e.getClass().getSimpleName());}
-            }
-            public void onConfigureFailed(CameraCaptureSession s){s.close();finish(r,"RAW-only session unsupported");}
-        },handler);}catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
     }
     private void complete(Run r){
         if(run!=r||r.image==null||r.result==null)return;
@@ -137,8 +150,20 @@ public final class MainActivity extends Activity implements SensorEventListener 
             j.put("cfa",r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT));j.put("parityMean",new JSONArray(stats.mean));j.put("parityClippedFraction",new JSONArray(stats.clippedFraction));j.put("paritySampleCount",new JSONArray(stats.samples));
             float[] dynamicBlack=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL);if(dynamicBlack!=null)j.put("dynamicBlackLevelReported",new JSONArray(dynamicBlack));
             BlackLevelPattern black=r.chars.get(CameraCharacteristics.SENSOR_BLACK_LEVEL_PATTERN);if(black!=null){JSONArray a=new JSONArray();for(int y=0;y<2;y++)for(int x=0;x<2;x++)a.put(black.getOffsetForIndex(x,y));j.put("staticBlackLevelParity",a);}
-            j.put("status","uncalibrated");j.put("basis","relative-raw-parity-counts");report=j.toString(2);finish(r,report);share.setEnabled(true);
+            j.put("status","uncalibrated");j.put("basis","relative-raw-parity-counts");
+            j.put("sequence",r.sequence);
+            r.frames.put(j);
+            r.image.close();r.image=null;r.result=null;
+            if(r.frames.length()<r.target){
+                output.setText("Captured "+r.frames.length()+" of "+r.target+" diagnostic frames (not a calibrated measurement).");
+                handler.postDelayed(()->requestFrame(r),150);
+                return;
+            }
+            JSONObject series=new JSONObject();
+            series.put("schema","thc-light-raw-series@1");series.put("status","uncalibrated");
+            series.put("frames",r.frames);series.put("frameCount",r.frames.length());
+            report=series.toString(2);finish(r,report);share.setEnabled(true);
         }catch(Exception e){finish(r,"Diagnostic rejected: "+e.getMessage());}
     }
-    private void finish(Run r,String message){if(run!=r)return;run=null;if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null)r.image.close();if(r.reader!=null)r.reader.close();capture.setEnabled(ids.length>0);output.setText(message==null?"Capture unavailable":message);}
+    private void finish(Run r,String message){if(run!=r)return;run=null;if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null)r.image.close();if(r.reader!=null)r.reader.close();capture.setEnabled(ids.length>0);stop.setEnabled(false);output.setText(message==null?"Capture unavailable":message);}
 }
