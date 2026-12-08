@@ -1,0 +1,22 @@
+{
+  "repository": "https://github.com/waleedrizwan/canopy",
+  "revision": "a6a76c87ceb9bc958130f87dceebc43d6aa7b316",
+  "license": "MIT",
+  "files": [
+    {
+      "upstream": "Core/Sources/CanopyCore/FrameStats.swift",
+      "blob": "6ac98d3e4732a5d0109de9666ca527eb457cd49a",
+      "local": "light-engine/ios-signal/Sources/THCSignal/FrameStats.swift"
+    },
+    {
+      "upstream": "Core/Sources/CanopyCore/Exposure.swift",
+      "blob": "d04d57d72c918c30241aaf6d3226891e4b47f579",
+      "local": "light-engine/ios-signal/Sources/THCSignal/Exposure.swift"
+    },
+    {
+      "upstream": "LICENSE",
+      "blob": "57f7fed6a229e31885ea002dfefeffb8a2f1ff63",
+      "local": "light-engine/ios-signal/LICENSE.canopy"
+    }
+  ]
+}
