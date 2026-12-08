@@ -12,3 +12,6 @@ Create a local corpus, label the physical unit, diffuser, light source and calib
 
 ## Experimental live reference estimate
 Local original corpus is rebuilt on explicit activation; failed holdouts, changed firmware/camera/actual exposure/ISO/white level/sample layout, unstable ten-frame windows and out-of-range signals suppress the estimate. No arbitrary imported profile or certified accuracy claim. Confirm the same physical setup every activation. Older captures lacking firmwareFingerprint cannot activate native estimates. Holdout MAPE is a screening statistic, not uncertainty. Java fit mirrors the JS reference equations and has synthetic regression fixtures; physical validation remains mandatory.
+
+## Experimental session controls
+Hold stores a visibly labeled snapshot; it never freezes acquisition. Session min/max and sample mean use accepted experimental estimates only. Trapezoidal photon dose integrates adjacent accepted readings at most two seconds apart; rejected or stale readings break continuity. This is covered session dose, not a full-day DLI; lux does not generate photon dose. Session summaries are saved locally on stop or pause, and can be viewed/shared individually. No photos or network storage. Physical accuracy remains unvalidated.

@@ -19,6 +19,7 @@ import android.view.View;
 import android.widget.*;
 import org.json.*;
 import java.util.*;
+import java.io.File;
 
 public final class MainActivity extends Activity implements SensorEventListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -31,7 +32,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private CheckBox burst, autoExposure;
     private boolean requestedBurst, requestedLive;
     private TextView liveReading;
-    private Button live, experimental;
+    private Button live, experimental, hold, historyButton;
+    private TextView sessionReading, heldReading;
+    private SessionHistory history;
+    private Double latestEstimate;
     private NativeReferenceProfile pendingProfile;
     private String[] ids = {};
     private boolean visible;
@@ -50,6 +54,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         long minExposure, maxExposure, lastTimestamp=-1;
         LiveRawEngine engine=new LiveRawEngine();
         NativeReferenceProfile profile;
+        LightSession lightSession;
+        long startedEpochMs;
         final JSONArray frames=new JSONArray();
         CalibrationDraft.Pair pair;
         boolean fullArrayParityAligned;
@@ -72,6 +78,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
         experimental=new Button(this);experimental.setText("Start experimental reference meter");body.addView(experimental);
         experimental.setOnClickListener(v->startExperimental());
         liveReading=text(body,"Live signal: unavailable",18);
+        sessionReading=text(body,"Session: no accepted reference estimates",16);
+        heldReading=text(body,"Held snapshot: none",14);
+        hold=new Button(this);hold.setText("Hold current estimate");hold.setEnabled(false);body.addView(hold);
+        hold.setOnClickListener(v->{if(run!=null&&run.profile!=null&&latestEstimate!=null)heldReading.setText(String.format(Locale.US,"Held snapshot (not live): %.1f %s · %s",latestEstimate,run.profile.unit(),run.profile.basis));});
+        history=new SessionHistory(this);
+        historyButton=new Button(this);historyButton.setText("Saved measurement sessions");body.addView(historyButton);historyButton.setOnClickListener(v->showHistory());
         stop=new Button(this);stop.setText("Stop capture");stop.setEnabled(false);body.addView(stop);stop.setOnClickListener(v->{if(run!=null)finish(run,run.continuous?"Live meter stopped":"Capture stopped; incomplete series discarded");});
         share=new Button(this); share.setText("Share diagnostic JSON"); body.addView(share); share.setEnabled(false); share.setOnClickListener(v->{
             if(report==null)return; Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,report); startActivity(Intent.createChooser(i,"Export sensor statistics"));
@@ -121,7 +133,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Run r=new Run();
         r.pair=pendingPair;pendingPair=null;
         r.profile=pendingProfile;pendingProfile=null;
-        if(r.profile!=null)r.engine=new LiveRawEngine(10);
+        if(r.profile!=null){r.engine=new LiveRawEngine(10);r.lightSession=new LightSession(r.profile.basis);r.startedEpochMs=System.currentTimeMillis();}
         try {
             r.id=ids[choice.getSelectedItemPosition()];r.chars=cameras.getCameraCharacteristics(r.id);
             if(!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))throw new IllegalArgumentException("Selected camera lacks RAW/manual capability");
@@ -149,7 +161,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
             if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=(requestedBurst||r.pair!=null)?10:1;
-            run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();
+            run=r;capture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();
             if(r.continuous)handler.postDelayed(()->{if(run==r)finish(r,"Five-minute diagnostic limit reached; restart to continue.");},300_000);
             r.reader=ImageReader.newInstance(r.size.getWidth(),r.size.getHeight(),ImageFormat.RAW_SENSOR,2);
             r.reader.setOnImageAvailableListener(reader->{
@@ -176,7 +188,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void requestFrame(Run r){
         if(run!=r||!visible)return;
         final int seq=++r.sequence;
-        handler.postDelayed(()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq&&r.continuous){r.engine.reset();liveReading.setText("Live signal stale; waiting for next frame…");}},2000);
+        handler.postDelayed(()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq&&r.continuous){r.engine.reset();invalidateEstimate(r);liveReading.setText("Live signal stale; waiting for next frame…");}},2000);
         handler.postDelayed(()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq)finish(r,"Frame "+seq+" timed out");},12000);
                 try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
                     b.set(CaptureRequest.CONTROL_MODE,CameraMetadata.CONTROL_MODE_OFF);
@@ -234,7 +246,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(ts<=r.lastTimestamp){finish(r,"Non-increasing RAW timestamp");return;}
         r.lastTimestamp=ts;
         if(gain!=r.sensitivity||Math.abs((double)exposure-r.exposure)>0.02*r.exposure){
-            r.engine.reset();liveReading.setText("Actual exposure/ISO differs; no valid signal.");
+            r.engine.reset();invalidateEstimate(r);liveReading.setText("Actual exposure/ISO differs; no valid signal.");
         }else{
             LiveRawEngine.Reading reading=r.engine.accept(stats.mean,stats.clippedFraction,black,white,exposure,gain);
             if(reading.state==LiveRawEngine.State.OK){
@@ -246,10 +258,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
+                    if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);}else invalidateEstimate(r);
                     value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
             }else{
+                invalidateEstimate(r);
                 long next=r.adaptive?LiveRawEngine.nextExposure(r.exposure,r.minExposure,r.maxExposure,reading.state):r.exposure;
                 liveReading.setText("Relative signal unavailable: "+reading.state+(next!=r.exposure?" • adjusting exposure":""));
                 if(next!=r.exposure){r.exposure=next;r.engine.reset();}
@@ -307,5 +321,27 @@ public final class MainActivity extends Activity implements SensorEventListener 
             catch(Exception e){ref.setError(e.getMessage());}
         }));dialog.show();
     }
-    private void finish(Run r,String message){if(run!=r)return;run=null;if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null)r.image.close();if(r.reader!=null)r.reader.close();capture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
+    private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();}
+    private void updateSession(Run r){
+        LightSession s=r.lightSession;if(s==null||s.count()==0)return;
+        String dose=s.dose()==null?"":"\n"+("eppfd".equals(s.basis())?"Extended":"PAR")+" measured session dose: "+String.format(Locale.US,"%.6f mol/m²",s.dose());
+        sessionReading.setText(String.format(Locale.US,"Session (experimental): min %.1f · max %.1f · sample mean %.1f %s\nAccepted samples: %d · covered %.1f s%s",s.min(),s.max(),s.mean(),r.profile.unit(),s.count(),s.coveredSeconds(),dose));
+    }
+    private void showHistory(){
+        File[] files=history.list();if(files.length==0){new AlertDialog.Builder(this).setMessage("No saved experimental sessions.").setPositiveButton("OK",null).show();return;}
+        ArrayList<String> names=new ArrayList<>();
+        for(File f:files){try{JSONObject j=history.read(f);names.add(j.getString("basis").toUpperCase(Locale.ROOT)+" · "+new java.util.Date(j.getLong("startedEpochMs"))+" · "+j.getLong("samples")+" samples");}catch(Exception e){names.add("Unreadable session");}}
+        new AlertDialog.Builder(this).setTitle("Local measurement history").setItems(names.toArray(new String[0]),(dialog,which)->{
+            try{String data=history.read(files[which]).toString(2);new AlertDialog.Builder(this).setTitle("Experimental session — not certified").setMessage(data).setNegativeButton("Close",null).setPositiveButton("Share JSON",(d,w)->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,data);startActivity(Intent.createChooser(i,"Export session"));}).show();}
+            catch(Exception e){output.setText("Unable to read session: "+e.getMessage());}
+        }).setNegativeButton("Close",null).show();
+    }
+    private void finish(Run r,String message){if(run!=r)return;run=null;
+        invalidateEstimate(r);historyButton.setEnabled(true);
+        if(r.lightSession!=null&&r.lightSession.count()>0){
+            try{LightSession s=r.lightSession;
+                JSONObject j=new JSONObject().put("schema","thc-light-session-summary@1").put("status","experimental-not-certified").put("basis",s.basis()).put("unit",r.profile.unit()).put("setup",r.profile.setup).put("cameraId",r.id).put("firmwareFingerprint",Build.FINGERPRINT).put("iso",r.profile.iso).put("actualExposureNs",r.profile.exposure).put("holdoutMapePercent",r.profile.fit.mape).put("startedEpochMs",r.startedEpochMs).put("endedEpochMs",System.currentTimeMillis()).put("samples",s.count()).put("minimum",s.min()).put("maximum",s.max()).put("sampleMean",s.mean()).put("coveredSeconds",s.coveredSeconds()).put("measuredDoseMolPerM2",s.dose()==null?JSONObject.NULL:s.dose());
+                history.save(j);message=(message==null?"Session ended":message)+" • experimental session saved";
+            }catch(Exception e){message=(message==null?"Session ended":message)+" • history save failed: "+e.getMessage();}
+        }if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null)r.image.close();if(r.reader!=null)r.reader.close();capture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
 }
