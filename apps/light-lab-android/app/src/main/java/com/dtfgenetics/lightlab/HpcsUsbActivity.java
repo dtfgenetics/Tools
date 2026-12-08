@@ -19,6 +19,7 @@ public final class HpcsUsbActivity extends Activity {
     private TextView output;
     private Button scan;
     private boolean busy,visible,destroyed,permissionPending;
+    private final Handler permissionHandler=new Handler(Looper.getMainLooper());
     private UsbDevice selected;
     private final String permissionAction="com.dtfgenetics.lightlab.USB_PERMISSION";
     private final BroadcastReceiver receiver=new BroadcastReceiver(){
@@ -56,6 +57,7 @@ public final class HpcsUsbActivity extends Activity {
             try{
                 PendingIntent callback=PendingIntent.getBroadcast(this,0,new Intent(permissionAction).setPackage(getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
                 manager.requestPermission(device,callback);output.setText("Approve USB access, then select the instrument again.");
+                permissionHandler.postDelayed(()->{if(!destroyed&&permissionPending){permissionPending=false;scan.setEnabled(!busy);output.setText("USB permission request ended or timed out. Select device again.");}},60000);
             }catch(RuntimeException e){permissionPending=false;scan.setEnabled(true);output.setText("USB permission unavailable.");}
             return;
         }
@@ -87,5 +89,5 @@ public final class HpcsUsbActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();visible=true;}
     @Override protected void onPause(){visible=false;cancel.set(true);super.onPause();}
-    @Override protected void onDestroy(){destroyed=true;cancel.set(true);unregisterReceiver(receiver);executor.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){destroyed=true;cancel.set(true);permissionHandler.removeCallbacksAndMessages(null);unregisterReceiver(receiver);executor.shutdown();super.onDestroy();}
 }
