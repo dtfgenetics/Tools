@@ -15,3 +15,6 @@ Local original corpus is rebuilt on explicit activation; failed holdouts, change
 
 ## Experimental session controls
 Hold stores a visibly labeled snapshot; it never freezes acquisition. Session min/max and sample mean use accepted experimental estimates only. Trapezoidal photon dose integrates adjacent accepted readings at most two seconds apart; rejected or stale readings break continuity. This is covered session dose, not a full-day DLI; lux does not generate photon dose. Session summaries are saved locally on stop or pause, and can be viewed/shared individually. No photos or network storage. Physical accuracy remains unvalidated.
+
+## Meter-first Android experience
+The main screen prioritizes live signal, ambient hardware lux, level and start/stop controls. Advanced diagnostics and calibration are expandable sections. Uncalibrated live RAW defaults to automatic shutter adjustment at the camera's minimum ISO and a hardware-bounded initial exposure; manual diagnostic/reference captures and experimental fitted profiles retain fixed settings. The first compatible full-array Bayer camera is preferred; an experimental profile selects its own recorded camera and still requires confirmation of the same physical setup. This change does not assert physical accuracy or remove the provisional diagnostic time cap.
