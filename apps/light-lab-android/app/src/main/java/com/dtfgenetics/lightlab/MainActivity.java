@@ -126,6 +126,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         externalStatus=text(externalPanel,"External meter disconnected.",18);externalMeter=new ExternalMeterClient(this,status->externalStatus.setText(status));
         Button discover=new Button(this);discover.setText("Find compatible external meter");externalPanel.addView(discover);discover.setOnClickListener(v->startExternal());
         Button disconnect=new Button(this);disconnect.setText("Disconnect external meter");externalPanel.addView(disconnect);disconnect.setOnClickListener(v->externalMeter.stop("External meter disconnected."));
+        Button usbSpectral=new Button(this);usbSpectral.setText("USB spectral meter (HPCS-330P)");externalPanel.addView(usbSpectral);usbSpectral.setOnClickListener(v->{if(run!=null){externalStatus.setText("Stop camera measurement first.");return;}startActivity(new Intent(this,UsbSpectralActivity.class));});
         LinearLayout dailyPanel=section(body,"Daily light tracking");
         text(dailyPanel,"Stationary reference-calibrated photon measurements only. Choose 5 minutes, 1 hour or 24 hours (experimental). Extended mode requires external power, foreground screen and thermal monitoring. Missing intervals stay unknown.",14);
         dailyHistory=new SessionHistory(this,"light-daily");
