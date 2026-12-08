@@ -1,3 +1,4 @@
+import './survey-comparison.test.mjs';
 import './optical-uncertainty.test.mjs';
 import assert from 'node:assert/strict';
 import {validateProfile,estimate,scoreHoldout,spectralPhotonFlux} from './core.mjs';

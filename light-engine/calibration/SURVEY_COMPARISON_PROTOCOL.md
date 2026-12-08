@@ -1,0 +1,7 @@
+# Before/after measured canopy surveys
+Uses the persisted Android thc-light-measured-grid@1 format with grid ID and saved timestamp. Compare two different sequential sessions measured using the same physical phone, calibration evidence, fixed camera settings, diffuser, spectrum, orientation, measurement plane and actual grid coordinates. The current map format does not encode a physical calibration hash or position coordinates; the operator must confirm these from their records. Equal setup labels alone are not proof. Compare lamp placement or intensity only when the spectrum stays within the calibrated conditions. Never compare different spectral calibrations through this path.
+
+Run: node light-engine/calibration/compare-surveys.mjs before.json after.json confirmation.json
+
+Confirmation JSON: {"samePhysicalUnitAndCalibrationConfirmed":true,"sameGridPositionsAndPlaneConfirmed":true,"sameDiffuserSpectrumAndOrientationConfirmed":true,"changeDescription":"document the change"}
+Only confirm after checking the evidence. Missing cells remain missing; only common measured positions contribute to paired means and changes. Complete-grid uniformity and min/max statistics require all points on both maps. Percent changes are undefined at zero baseline. No extrapolation, interpolation, area weighting, uncertainty or significance claims. All outputs remain experimental and descriptive. This module is a CLI and shared numerical foundation, not yet an in-app comparison screen.
