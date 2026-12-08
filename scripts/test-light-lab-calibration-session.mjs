@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import * as api from '../site/public-route-patch/assets/thc-light-lab-calibration-session-v1.mjs';
+function runChecks(assert,api){
+ const context={localDeviceId:'fixture',sensorId:'ambient',browserBuild:'browser',diffuserId:'none',spectrumId:'white',geometryId:'plane',referenceInstrument:'reference',referenceCalibrationId:'check',method:'ambient-lux@1'};
+ let tick=0,sequence=0;
+ const session=api.createSession(context,{clock:()=>tick,id:()=>String(++sequence)});
+ const take=(lux,reference)=>{let a=session.start({reference,sameSetupConfirmed:true});if(!a.ok)return a;for(let i=0;i<5;i++){tick+=300;const p=session.append(a.token,lux);if(!p.ok)return p}return session.finish(a.token)};
+ assert(session.state().phase==='fit');
+ assert(!session.start({reference:100}).ok);
+ assert(!session.beginHoldout().ok);
+ const early=session.start({reference:100,sameSetupConfirmed:true});
+ assert(early.ok);assert(!session.append('bad',1000).ok);assert(!session.finish(early.token).ok);
+ assert(take(1000,100).ok);assert(take(2000,200).ok);assert(take(3000,300).ok);
+ assert(session.beginHoldout().ok);assert(!session.validate().ok);
+ for(const v of [1200,1500,1800,2200,2800])assert(take(v,v/10).ok);
+ assert(session.validate().ok);assert(session.state().profile.screeningPassed);
+ assert(take(2500,null).result.value===250);assert(!take(4000,null).ok);
+ const evidence=session.exportEvidence();assert(evidence.captures.length===8);
+ evidence.captures[0].reference=999;assert(session.exportEvidence().captures[0].reference===100);
+ const data=new Map(),storage={setItem:(k,v)=>data.set(k,v),getItem:k=>data.get(k)??null,removeItem:k=>data.delete(k)};
+ assert(api.readArchive(storage).archive===null);assert(!api.saveArchive(storage,evidence).ok);
+ assert(api.saveArchive(storage,session.exportEvidence()).ok);
+ assert(api.readArchive(storage).archive.status==='archived-evidence-not-live-calibration');
+ assert(api.clearArchive(storage).ok);assert(api.readArchive(storage).archive===null);
+ storage.setItem('thc-light-lab-lux-calibration-archive-v1','{broken');assert(!api.readArchive(storage).ok);
+ assert(!api.saveArchive({setItem(){throw Error('quota')}},session.exportEvidence()).ok);
+ const late=session.start({sameSetupConfirmed:true});for(let i=0;i<5;i++){tick+=300;session.append(late.token,2000)}tick+=2000;assert(!session.finish(late.token).ok);
+ const canceled=session.start({sameSetupConfirmed:true});session.cancel();assert(!session.append(canceled.token,2000).ok);
+ assert(api.createSession({...context,method:'camera'},{clock:()=>tick,id:()=>String(++sequence)})===null);
+}
+let n=0;runChecks(x=>{assert.ok(x,'assertion '+(n+1));n++},api);console.log(n+' session assertions passed');
