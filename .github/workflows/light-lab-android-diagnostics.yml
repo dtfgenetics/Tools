@@ -31,8 +31,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/raw-tests"
-          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java
           java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
+          java -cp "$RUNNER_TEMP/raw-tests" LiveRawEngineTest
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
