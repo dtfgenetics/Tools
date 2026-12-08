@@ -8,6 +8,7 @@ struct IOSMapHistory: View {
         List {
             if !notice.isEmpty{Text(notice).font(.footnote)}
             if items.isEmpty{Text("No saved maps. Accepted points are saved automatically.").foregroundStyle(.secondary)}
+            if items.count>=2 {NavigationLink{IOSMapCompareView(items:items)}label:{Label("Compare saved maps",systemImage:"square.split.2x1")}}
             ForEach(items){item in
                 NavigationLink{
                     if let grid=item.rebuild(){detail(item,grid)}else{Text("Map evidence unavailable")}
