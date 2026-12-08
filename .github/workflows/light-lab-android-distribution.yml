@@ -1,5 +1,9 @@
 name: Light Lab Android diagnostic distribution
 on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/scripts/**'
+      - '.github/workflows/light-lab-android-distribution.yml'
   workflow_dispatch:
     inputs:
       tested_run:
@@ -10,8 +14,18 @@ permissions:
   contents: read
   actions: read
 jobs:
+  manifest-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: python3 apps/light-lab-android/scripts/test-package-diagnostic.py
   package:
-    if: github.ref == 'refs/heads/main'
+    needs: manifest-tests
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
