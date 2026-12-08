@@ -1,0 +1,22 @@
+name: Light Lab Bayer sweep analysis
+on:
+  pull_request:
+    paths:
+      - 'light-engine/validation/bayer-sweep/**'
+      - '.github/workflows/light-lab-bayer-sweep.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/validation/bayer-sweep/analyze.test.mjs
