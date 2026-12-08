@@ -1,0 +1,123 @@
+{
+  "sourceId": "hka-as7341",
+  "revision": "8c17ed346ef995e40cb1d68ea60b06ed35151d88",
+  "status": "source-content-inspected-not-calibration",
+  "results": [
+    {
+      "file": "Calibration.2025.sensor1.csv",
+      "gitBlobSha1": "bb1435625017ad78cb23f4d197bd8011c67bfba2",
+      "rows": 925,
+      "uniqueWavelengths": 185,
+      "wavelengthRangeNm": [
+        390,
+        1100
+      ],
+      "minimumObservationsPerWavelength": 5,
+      "maximumObservationsPerWavelength": 5,
+      "recordedPowerRange": [
+        2.86691e-7,
+        0.0000383118
+      ],
+      "maxRawCountsByChannel": [
+        2098,
+        6273,
+        11394,
+        18896,
+        28026,
+        34228,
+        38552,
+        58362,
+        22344,
+        23063
+      ],
+      "physicalDeviceValidated": false
+    },
+    {
+      "file": "Calibration.2025.sensor2.csv",
+      "gitBlobSha1": "2152344c79a1f09ad52444413b91e153eee8b408",
+      "rows": 925,
+      "uniqueWavelengths": 185,
+      "wavelengthRangeNm": [
+        390,
+        1100
+      ],
+      "minimumObservationsPerWavelength": 5,
+      "maximumObservationsPerWavelength": 5,
+      "recordedPowerRange": [
+        2.84763e-7,
+        0.0000383118
+      ],
+      "maxRawCountsByChannel": [
+        1805,
+        4950,
+        8247,
+        12888,
+        17948,
+        21080,
+        22741,
+        33526,
+        15319,
+        14878
+      ],
+      "physicalDeviceValidated": false
+    },
+    {
+      "file": "Calibration.2025.sensor3.csv",
+      "gitBlobSha1": "abcf47746e5937850cfd12081a2ef95c60347c74",
+      "rows": 925,
+      "uniqueWavelengths": 185,
+      "wavelengthRangeNm": [
+        390,
+        1100
+      ],
+      "minimumObservationsPerWavelength": 5,
+      "maximumObservationsPerWavelength": 5,
+      "recordedPowerRange": [
+        2.81099e-7,
+        0.00000183589
+      ],
+      "maxRawCountsByChannel": [
+        1670,
+        4892,
+        7900,
+        12700,
+        18084,
+        19851,
+        21874,
+        30977,
+        14597,
+        14503
+      ],
+      "physicalDeviceValidated": false
+    },
+    {
+      "file": "Calibration.2025.sensor4.csv",
+      "gitBlobSha1": "d149fb6fa3ce3a22d97e9887bd49c175421550f2",
+      "rows": 925,
+      "uniqueWavelengths": 185,
+      "wavelengthRangeNm": [
+        390,
+        1100
+      ],
+      "minimumObservationsPerWavelength": 5,
+      "maximumObservationsPerWavelength": 5,
+      "recordedPowerRange": [
+        2.89677e-7,
+        0.00000184437
+      ],
+      "maxRawCountsByChannel": [
+        1499,
+        3985,
+        6691,
+        10727,
+        14795,
+        16898,
+        18010,
+        25794,
+        11134,
+        10030
+      ],
+      "physicalDeviceValidated": false
+    }
+  ]
+}

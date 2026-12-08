@@ -15,3 +15,12 @@ The first two steps are independently exercised by GitHub Actions. The workbook 
 Normalized JSON is an array of 3,600 paired rows with cycle (1–25), elapsedSeconds (0, 600, ... 85800 within cycle), lampOn (boolean), referencePPFD (nonnegative), channels (11 finite numbers in ascending wavelength order: 410, 435, 460, 485, 510, 535, 560, 585, 610, 645, 680 nm). Reject missing/duplicate/irregular cycles, invalid values and degenerate fits. The engine independently implements the published development-only median dark correction, wavelength-weighted empirical index, affine calibration, transition exclusion and frozen holdout PPFD and observed-span DLI evaluation. It does not import legacy prediction columns. The 144 samples span 85,800 seconds; no extrapolation for the final 600 seconds. No confidence interval or complete manuscript reproduction is claimed. Compare actual endpoint counts to published 1,108 development and 520 holdout only once the pinned workbook is mapped.
 
 The benchmark is configuration-specific AS7265x versus LI-COR LI-180, not a universal phone calibration. No generated coefficients may enter a native device profile. No public application changes. Other sources are tracked for later acquisition; use the existing CIE downloader rather than duplicate it.
+
+## AS7341 calibration sweep integrity
+
+The HKA repository is pinned at 8c17ed346ef995e40cb1d68ea60b06ed35151d88. Four raw CSV files are read externally, with exact byte lengths and Git blob SHA-1 checks in CI. The separate inspector reports coverage, repeated wavelength counts, power range as recorded and maximum raw channel counts, without fitting any coefficients or inferring irradiance. No upstream GPL code or raw data is redistributed. The checked-in source-inspection summary is based on the full source content retrieved through GitHub (matching reported blob IDs and lengths); CI independently checks downloaded bytes. Run:
+
+```sh
+node light-engine/validation/inspect-as7341.test.mjs
+node light-engine/validation/fetch-inspect-as7341.mjs
+```

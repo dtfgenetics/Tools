@@ -43,9 +43,42 @@
     {
       "id": "hka-as7341",
       "record": "https://github.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor",
-      "license": "GPL-3.0",
-      "scope": "Separate research benchmark; exact revision/data terms pending",
-      "status": "not-acquired"
+      "revision": "8c17ed346ef995e40cb1d68ea60b06ed35151d88",
+      "publicationDoi": "10.1016/j.measurement.2026.120734",
+      "license": "GPL-3.0 repository; separate research use, no source or raw data redistributed",
+      "attribution": "Klueppel, Johannes; Jurzcak, Megan; Wallrabe, Ulrike; Comella, Laura Maria (2026), Calibration of multi-spectral photosynthetically active radiation sensor, Measurement 270, 120734.",
+      "scope": "Four AS7341 calibration sweeps; not smartphone calibration; no coefficients fitted here",
+      "files": [
+        {
+          "name": "Calibration.2025.sensor1.csv",
+          "url": "https://raw.githubusercontent.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor/8c17ed346ef995e40cb1d68ea60b06ed35151d88/data/Calibration.2025.sensor1.csv",
+          "gitBlobSha1": "bb1435625017ad78cb23f4d197bd8011c67bfba2",
+          "bytes": 79113,
+          "expectedRows": 925
+        },
+        {
+          "name": "Calibration.2025.sensor2.csv",
+          "url": "https://raw.githubusercontent.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor/8c17ed346ef995e40cb1d68ea60b06ed35151d88/data/Calibration.2025.sensor2.csv",
+          "gitBlobSha1": "2152344c79a1f09ad52444413b91e153eee8b408",
+          "bytes": 75995,
+          "expectedRows": 925
+        },
+        {
+          "name": "Calibration.2025.sensor3.csv",
+          "url": "https://raw.githubusercontent.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor/8c17ed346ef995e40cb1d68ea60b06ed35151d88/data/Calibration.2025.sensor3.csv",
+          "gitBlobSha1": "abcf47746e5937850cfd12081a2ef95c60347c74",
+          "bytes": 76589,
+          "expectedRows": 925
+        },
+        {
+          "name": "Calibration.2025.sensor4.csv",
+          "url": "https://raw.githubusercontent.com/HKA-IES/Calibration-Multi-Spectral-PAR-Sensor/8c17ed346ef995e40cb1d68ea60b06ed35151d88/data/Calibration.2025.sensor4.csv",
+          "gitBlobSha1": "d149fb6fa3ce3a22d97e9887bd49c175421550f2",
+          "bytes": 75260,
+          "expectedRows": 925
+        }
+      ],
+      "status": "source-content-inspected"
     },
     {
       "id": "monocle-balaton",

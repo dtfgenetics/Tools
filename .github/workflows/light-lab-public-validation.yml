@@ -42,3 +42,16 @@ jobs:
           name: light-validation-schema
           path: ${{ runner.temp }}/light-validation-schema.json
           if-no-files-found: error
+  as7341-source-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/validation/inspect-as7341.test.mjs
+      - run: node light-engine/validation/fetch-inspect-as7341.mjs
