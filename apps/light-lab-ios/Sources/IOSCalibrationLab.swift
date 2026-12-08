@@ -8,10 +8,16 @@ struct IOSCalibrationLab: View {
     @StateObject private var camera=CameraDiagnostics()
     @Binding var draft: IOSCalibrationDraft?
     let activate: (IOSCalibrationDraft) -> Void
-    @State private var phone="", diffuser="", spectrum="", instrument="", calibration=""
+    @State private var phone=""
+    @State private var diffuser=""
+    @State private var spectrum=""
+    @State private var instrument=""
+    @State private var calibration=""
     @State private var basis: IOSCalibrationCorpus.Basis = .ppfd
     @State private var front=false
-    @State private var exposure="0.01", iso="100", reference=""
+    @State private var exposure="0.01"
+    @State private var iso="100"
+    @State private var reference=""
     @State private var confirmed=false
     @State private var pending: Double?
     @State private var notice=""
@@ -82,13 +88,16 @@ struct IOSCalibrationLab: View {
                 .confirmationDialog("Replace calibration evidence?",isPresented:$resetConfirmation,titleVisibility:.visible){
                     Button("Replace",role:.destructive){draft=nil;confirmed=false;notice="Setup cleared."}
                 } message:{Text("Export the current evidence first if you want to retain it.")}
-                .onChange(of:camera.report){_,report in
-                    guard let value=pending,let report,let data=report.data(using:.utf8) else{return}
+                .onChange(of:camera.running){_,running in
+                    guard !running,let value=pending else{return}
                     pending=nil;confirmed=false;reference=""
-                    guard let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data),draft?.append(capture:capture,reference:value,confirmed:true) == true else {notice="Capture rejected: unstable signal, changed settings, chronology or nonmonotonic fit.";return}
+                    guard let report=camera.report,let data=report.data(using:.utf8),
+                          let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data),
+                          draft?.append(capture:capture,reference:value,confirmed:true) == true else {
+                        notice="Capture rejected or incomplete: check stability, settings, chronology and fit.";return
+                    }
                     notice="Reference pair recorded."
                 }
-                .onChange(of:camera.running){_,running in if !running && pending != nil {pending=nil;notice="No complete accepted reference capture."}}
                 .onChange(of:scene){_,value in if value != .active {pending=nil;camera.stop();confirmed=false}}
                 .onDisappear{pending=nil;camera.stop()}
         }
