@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {normalizeFrame,summarizeNormalizedSeries,compareExposureSeries} from './radiometry.mjs';
+const frame={...{"schema":"thc-light-raw-diagnostic@1","status":"uncalibrated","basis":"relative-raw-parity-counts","cfa":0,"actualExposureNs":10000000,"actualIso":100,"whiteLevel":1023,"parityMean":[164,264,364,464],"dynamicBlackLevelReported":[64,64,64,64],"parityClippedFraction":[0,0,0,0]},manufacturer:"synthetic",deviceModel:"synthetic",buildId:"test",cameraId:"0",width:4,height:4,paritySampleCount:[4,4,4,4]};
+const series=(base,ns)=>({schema:"thc-light-raw-series@1",status:"uncalibrated",frameCount:2,frames:[0,1].map(i=>({...base,sequence:i+1,timestampNs:String(ns+i)}))});
+const a=series(frame,1);
+const d=series({...frame,parityMean:[164,264,364,414]},1);
+const c=series({...frame,actualExposureNs:20000000,parityMean:[264,464,664,764]},3);
+assert.equal(normalizeFrame(frame).countsPerSecond[0],10000);
+assert.equal(normalizeFrame({...frame,dynamicBlackLevelReported:undefined}),null);
+assert.equal(normalizeFrame({...frame,parityClippedFraction:[0,0,0,.01]}),null);
+assert.equal(normalizeFrame({...frame,parityMean:[64,264,364,464]}),null);
+assert.equal(normalizeFrame({...frame,parityMean:[1023,264,364,464]}),null);
+assert.equal(normalizeFrame({...frame,actualExposureNs:0}),null);
+assert.equal(summarizeNormalizedSeries(a).stableWithinProvisional2Percent,true);
+assert.equal(compareExposureSeries(d,c).withinProvisional5Percent,true);
+assert.equal(compareExposureSeries(a,series({...frame,actualExposureNs:20000000,parityMean:[264,464,664,864]},3)),null);
+assert.equal(compareExposureSeries(d,series({...c.frames[0],actualIso:200},3)),null);
+console.log('10 fixed-ISO radiometry regression checks passed');
