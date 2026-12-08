@@ -179,9 +179,14 @@ struct MeterHome: View {
     }
 
     private var map: some View {
-        ContentUnavailableView("Calibrated mapping unavailable", systemImage: "square.grid.3x3",
-            description: Text("Mapping will use verified physical measurements. The current diagnostic signal is not a PPFD measurement."))
-            .navigationTitle("Map")
+        Group {
+            if let draft=activeCalibration {
+                IOSCanopyMap(draft:draft).id(draft.corpus.observations.last?.id ?? "")
+            } else {
+                ContentUnavailableView("Reference profile required", systemImage: "square.grid.3x3",
+                    description: Text("Activate a screened reference profile in More before collecting experimental map points."))
+            }
+        }.navigationTitle("Map")
     }
 
     private var historyView: some View {
