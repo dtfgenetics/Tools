@@ -21,3 +21,6 @@ The main screen prioritizes live signal, ambient hardware lux, level and start/s
 
 ## Measured canopy map
 In the experimental reference mode, open Canopy map and choose 3×3 or 5×5. Move the phone to each fixed-height grid point, hold position, then select the cell. The app excludes an in-flight frame, resets the rolling window, and records only a new stable ten-frame accepted estimate. A missing cell stays missing; min/mean uniformity is shown only for complete grids. No interpolation, area-weighted estimate or 3D reconstruction is implied. Keep the same reference setup and light geometry. The current grid is in memory and can be shared as JSON after stopping; export before replacing it or closing the app. No certified accuracy claim.
+
+## Measured 3D chart
+Current and saved surveys can display a rotatable orthographic column chart. The chart snapshots measured values, labels its intensity scale and leaves missing positions flat and grey; it does not interpolate or represent physical canopy height. Each chart uses its own observed maximum, so compare numeric readings rather than visual heights across surveys. All exact values remain in the accessible 2D grid. No new permissions or external rendering dependencies.
