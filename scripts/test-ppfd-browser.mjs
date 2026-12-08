@@ -6,7 +6,7 @@ const chrome=process.env.CHROME_PATH||'/usr/bin/chromium';
 const errors=[];
 const browser=await puppeteer.launch({
  executablePath:chrome,headless:true,
- args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']
+ args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']
 });
 try{
  const page=await browser.newPage();
@@ -24,6 +24,22 @@ try{
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6',
    '500 µmol/m²/s for 12 hours should produce 21.6 mol/m²/day');
+ // Camera stream lifecycle, using Chromium's fake camera only (not accuracy validation).
+ await page.click('#startPhoneCamera');
+ await page.waitForFunction(()=>document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
+ assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject.getAudioTracks().length),0);
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Camera diagnostics must never overwrite PPFD');
+ assert.match(await page.$eval('#phoneCameraStatus',el=>el.textContent),/not lux or PPFD/);
+ await page.evaluate(()=>{window.__cameraTestTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]});
+ await page.click('#stopPhoneCamera');
+ assert.equal(await page.evaluate(()=>window.__cameraTestTrack.readyState),'ended');
+ assert.equal(await page.$eval('#cameraBrightness',el=>el.textContent),'—');
+ assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject===null),true);
+ await page.evaluate(()=>{window.__cameraOriginal=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('denied','NotAllowedError'))});
+ await page.click('#startPhoneCamera');
+ await page.waitForFunction(()=>document.querySelector('#phoneCameraStatus').textContent.includes('permission denied'));
+ assert.equal(await page.$eval('#startPhoneCamera',el=>el.disabled),false);
+ await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.__cameraOriginal});
  // Invalid user input must not silently become a plausible numerical DLI.
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.match(await page.$eval('#readingOut',el=>el.textContent),/Enter valid PPFD/);
