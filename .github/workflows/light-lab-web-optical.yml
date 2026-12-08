@@ -1,0 +1,28 @@
+name: Light Lab web optical diagnostics
+on:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/assets/thc-light-lab-optical-v1.mjs'
+      - 'scripts/test-light-lab-optical.mjs'
+      - '.github/workflows/light-lab-web-optical.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  optical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Verify exact head and optical fixtures
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node scripts/test-light-lab-optical.mjs
