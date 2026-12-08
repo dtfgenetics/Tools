@@ -239,6 +239,9 @@ struct MeterHome: View {
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
                 Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
             }
+            Section("External instruments") {
+                NavigationLink { IOSExternalMeterView() } label: { Label("External Bluetooth meter",systemImage:"antenna.radiowaves.left.and.right") }
+            }
             Section("Privacy and access") {
                 Text("Free, offline diagnostics. No account required. Saved readings stay on this device unless shared.")
             }
