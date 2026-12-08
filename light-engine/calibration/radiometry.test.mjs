@@ -36,3 +36,14 @@ assert.equal(analyzeGainSweep([sweep[0],series({...g1,parityClippedFraction:[0,0
 assert.equal(analyzeGainSweep([sweep[0],{...sweep[1],frames:[sweep[1].frames[0],{...sweep[1].frames[1],parityMean:[114,124,134,144]}]}]),null);
 assert.equal(analyzeGainSweep([sweep[0]]),null);
 console.log('13 gain sweep regression checks passed');
+
+assert.equal(gain.monotonic,true);
+assert.equal(gain.constantIlluminationVerified,false);
+assert.equal(gain.points[0].perSite[0].cvPercent,0);
+const flatGain=analyzeGainSweep([sweep[0],series({...g1,parityMean:g0.parityMean},3)]);
+assert.equal(flatGain.monotonic,false);
+const nonlinearGain=analyzeGainSweep([sweep[0],series({...g1,parityMean:[139,154,169,184]},3)]);
+assert.equal(nonlinearGain.points[1].perSite[0].measuredResponseRatio,1.5);
+assert.equal(nonlinearGain.monotonic,true);
+assert.equal(nonlinearGain.withinProvisional5PercentOfNominalIso,false);
+console.log('7 consolidated gain sweep regressions passed');
