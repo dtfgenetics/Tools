@@ -97,6 +97,7 @@ struct MeterHome: View {
                         .monospacedDigit()
                         .minimumScaleFactor(0.5)
                         .accessibilityLabel("Relative signal")
+                        .accessibilityValue(summary(shownReport)?.mean.formatted(.number.precision(.significantDigits(4))) ?? "Unavailable")
                     Text(held != nil ? "Held diagnostic reading" : "Uncalibrated · relative units only")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
