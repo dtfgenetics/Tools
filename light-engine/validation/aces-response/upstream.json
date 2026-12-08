@@ -1,0 +1,11 @@
+{
+  "repository": "AcademySoftwareFoundation/rawtoaces-data",
+  "revision": "e9b8503cf8a0641f40e5345d9757bde60c15f423",
+  "license": "Apache-2.0",
+  "gitBlobs": {
+    "vendor/LICENSE": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "vendor/data/camera/Canon_EOS_R5_380_780_5.json": "0db8d4c00b06b8d9cf057181a99ff623fee68193",
+    "vendor/data/camera/Sony_ILCE-7M3_380_780_5.json": "dd657d28f5793d1820dc2d10939ef58b31ff64dd",
+    "vendor/data/illuminant/iso7589_stutung_380_780_5.json": "34a7fe01876eb06a393071c1e66ff3d778bc9943"
+  }
+}
