@@ -18,11 +18,13 @@ final class CalibrationDraft {
     }
     CalibrationDraft(SharedPreferences store){
         this.store=store;
-        String raw=store.getString("corpus",null);
-        if(raw!=null)try{
+        try{
+            String raw=store.getString("corpus",null);
+            if(raw==null)return;
             data=new JSONObject(raw);
             if(!"thc-light-calibration-corpus@1".equals(data.getString("schema"))||data.getJSONArray("captures").length()>30)throw new JSONException("invalid draft");
             data.getString("draftId");data.getString("fitSession");
+            for(int i=0;i<data.getJSONArray("captures").length();i++)data.getJSONArray("captures").getJSONObject(i).getString("phase");
         }catch(Exception e){data=null;unreadable=true;}
     }
     private void save(JSONObject value) throws Exception {
@@ -37,7 +39,7 @@ final class CalibrationDraft {
     String basis(){return hasDraft()?data.optString("referenceBasis"):"";}
     private int count(){return hasDraft()?data.optJSONArray("captures").length():0;}
     private int fitCount(){int n=0;for(int i=0;i<count();i++)if("fit".equals(data.optJSONArray("captures").optJSONObject(i).optString("phase")))n++;return n;}
-    boolean canCapture(){return hasDraft()&&count()<30;}
+    boolean canCapture(){return hasDraft()&&count()<("fit".equals(phase())?25:30);}
     boolean canBeginHoldout(){return hasDraft()&&"fit".equals(phase())&&fitCount()>=3&&count()<=25;}
     String description(){return unreadable?"Stored draft unreadable; explicitly replace it to begin.":!hasDraft()?"No calibration corpus. Create a setup.":"Fit "+fitCount()+" / 3 minimum · holdout "+(count()-fitCount())+" / 5 minimum · "+phase()+" stage · "+basis()+" · local draft only";}
     void create(String unit,String diffuser,String spectrum,String instrument,String calibration,String basis) throws Exception {

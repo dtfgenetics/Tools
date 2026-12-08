@@ -266,6 +266,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void captureReference(){
         if(run!=null||!draft.canCapture())return;
+        if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);calibrationStatus.setText("Grant camera access, then start a new reference pair.");return;}
         LinearLayout fields=new LinearLayout(this);fields.setOrientation(LinearLayout.VERTICAL);fields.setPadding(24,12,24,12);
         text(fields,"Reference reading ("+draft.basis()+")",16);EditText ref=new EditText(this);ref.setInputType(8194);fields.addView(ref);
         CheckBox confirmation=new CheckBox(this);confirmation.setText("Same phone, camera, fixed settings, diffuser, stable spectrum and reference setup confirmed. Reference reading recorded now.");fields.addView(confirmation);
