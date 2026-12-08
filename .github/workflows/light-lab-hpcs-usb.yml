@@ -1,0 +1,27 @@
+name: Light Lab native HPCS USB
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-hpcs-usb.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test HPCS USB protocol without hardware
+        run: |
+          cd apps/light-lab-android
+          mkdir -p "$RUNNER_TEMP/hpcs-usb"
+          javac -d "$RUNNER_TEMP/hpcs-usb" app/src/main/java/com/dtfgenetics/lightlab/NativeSpectralAnalysis.java app/src/main/java/com/dtfgenetics/lightlab/HpcsUsbProtocol.java tests/HpcsUsbProtocolTest.java
+          java -cp "$RUNNER_TEMP/hpcs-usb" HpcsUsbProtocolTest
