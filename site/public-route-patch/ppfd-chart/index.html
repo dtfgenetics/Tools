@@ -201,14 +201,22 @@ $('startPhoneLux').addEventListener('click',()=>{
  if(!window.isSecureContext||typeof window.AmbientLightSensor!=='function'){phoneError='This browser does not expose an ambient-light sensor. Switch to manual lux; no simulated reading is provided.';renderPhoneLight();return}
  try{
   const active=new window.AmbientLightSensor({frequency:2});phoneSensor=active;
-  active.addEventListener('reading',()=>{if(phoneSensor!==active)return;const v=active.illuminance;phoneReadingAt=typeof v==='number'&&Number.isFinite(v)&&v>=0?performance.now():null;phoneLux.value=phoneReadingAt===null?'':String(v);renderPhoneLight();if(typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux:v}}))});
+  active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
+   const lux=active.illuminance;
+   const valid=typeof lux==='number'&&Number.isFinite(lux)&&lux>=0;
+   phoneReadingAt=valid?performance.now():null;
+   phoneLux.value=valid?String(lux):'';
+   renderPhoneLight();
+   if(valid&&typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux}}))});
   active.addEventListener('error',()=>{if(phoneSensor!==active)return;phoneError='Sensor access failed or was denied. Switch to manual lux.';stopPhoneSensor()});
-  active.start();$('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,1000);renderPhoneLight();
+  active.start();if(phoneSensor!==active)return;
+  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,1000);renderPhoneLight();
  }catch{phoneError='Ambient sensor is unavailable. Switch to manual lux.';stopPhoneSensor()}
 });
 $('stopPhoneLux').addEventListener('click',()=>{phoneError='';stopPhoneSensor()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phoneSensor)stopPhoneSensor()});
 window.addEventListener('pagehide',()=>{if(phoneSensor)stopPhoneSensor()});
+$('phoneOptions').addEventListener('toggle',event=>{if(!event.target.open&&phoneSensor)stopPhoneSensor()});
 document.addEventListener('lightlab:viewchange',event=>{if(event.detail?.view!=='meter'&&phoneSensor)stopPhoneSensor()});
 $('applyPhoneLux').addEventListener('click',()=>{
  const estimate=estimatePhoneLight(currentPhoneLux(),phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
@@ -446,6 +454,15 @@ diary.addEventListener('click',()=>{
 }
   const lock=el('lockCameraExposure'),unlock=el('unlockCameraExposure'),exposureStatus=el('cameraExposureStatus');
   let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0,heldExposure=null,exposureBusy=false,exposureFault='';
+  const tracksPresentedFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
+  let frameCallback=null,presentedFrame=null;
+  function watchFrame(request){
+    frameCallback=video.requestVideoFrameCallback((_,metadata)=>{
+      if(request!==generation||!stream)return;
+      presentedFrame=metadata.presentedFrames;
+      watchFrame(request);
+    });
+  }
   const track=()=>stream?.getVideoTracks()[0];
   const sayExposure=message=>{if(exposureStatus.textContent!==message)exposureStatus.textContent=message};
   function exposureInfo(t){
@@ -473,7 +490,7 @@ diary.addEventListener('click',()=>{
       if(manual&&exposureMatches(plan,after))heldExposure=plan;
       else if(manual||after.exposureMode!=='continuous')exposureFault='Browser did not confirm the requested exposure settings.';
     }catch{if(track()===t)exposureFault='Camera rejected the requested exposure settings.'}
-    finally{if(track()===t){exposureBusy=false;lastFrame=null;refreshExposure()}}
+    finally{if(track()===t){exposureBusy=false;lastFrame=tracksPresentedFrames?presentedFrame:null;refreshExposure()}}
   }
   lock.addEventListener('click',()=>changeExposure(true));
   unlock.addEventListener('click',()=>changeExposure(false));
@@ -483,6 +500,8 @@ diary.addEventListener('click',()=>{
   function end(message='Camera off. No images are saved or uploaded.'){
     generation++;
     if(timer!==null){clearInterval(timer);timer=null}
+    if(frameCallback!==null){video.cancelVideoFrameCallback(frameCallback);frameCallback=null}
+    presentedFrame=null;
     const old=stream;stream=null;release(old);
     video.pause();video.srcObject=null;video.hidden=true;
     lastFrame=null;lastFrameAt=0;clear();
@@ -494,11 +513,12 @@ diary.addEventListener('click',()=>{
     if(document.hidden){end();return}
     refreshExposure();if(exposureBusy)return;
     const now=performance.now();
-    if(video.readyState<2||!video.videoWidth||!video.videoHeight||video.currentTime===lastFrame){
+    const frame=tracksPresentedFrames?presentedFrame:video.currentTime;
+    if(video.readyState<2||!video.videoWidth||!video.videoHeight||frame===null||frame===lastFrame){
       if(now-lastFrameAt>2000){clear();say('Waiting for a fresh camera frame. No reading available.')}
       return;
     }
-    lastFrame=video.currentTime;lastFrameAt=now;
+    lastFrame=frame;lastFrameAt=now;
     try{
       const ctx=canvas.getContext('2d',{willReadFrequently:true});
       const side=Math.min(video.videoWidth,video.videoHeight);
@@ -529,6 +549,7 @@ diary.addEventListener('click',()=>{
       video.srcObject=acquired;video.hidden=false;
       await video.play();
       if(request!==generation)return;
+      if(tracksPresentedFrames)watchFrame(request);
       lastFrameAt=performance.now();sample();if(stream===acquired)timer=setInterval(sample,500);
     }catch(error){
       if(request!==generation)return;
