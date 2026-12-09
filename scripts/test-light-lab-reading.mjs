@@ -81,3 +81,27 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
  assert.equal(cols.value,'3');assert.deepEqual(calls,[false]);
 }
 console.log('Canopy resize contract passed: cancel preserves readings, confirmed resize starts a new grid, and invalid dimensions are rejected.');
+
+
+// Validate the actual inline PPFD parser and its use in map statistics.
+{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const page=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ const parser=page.match(/function mapPoint\(v\)\{[^\n]+\}/)?.[0];
+ const stats=page.match(/function currentNumbers\(\)\{.*?\}(?=function mappedEntries)/)?.[0];
+ const entries=page.match(/function mappedEntries\(\)\{.*?\}(?=function edgeCenterStats)/)?.[0];
+ const coverage=page.match(/function comparisonCoverage\(base\)\{[^\n]+\}/)?.[0];
+ assert.ok(parser&&stats&&entries&&coverage,'Missing map validation functions');
+ const context={values:[0,'600','3000',3001,-1,null,true,' ',NaN,Infinity,'bad'],cols:{value:'3'}};
+ runInNewContext([parser,stats,entries,coverage].join('\n'),context);
+ assert.deepEqual(Array.from(context.currentNumbers()),[0,600,3000]);
+ assert.deepEqual(Array.from(context.mappedEntries(),x=>x.v),[0,600,3000]);
+ for(const v of [null,undefined,'', ' ',true,false,[],{},3001,-1,Infinity,NaN])assert.equal(context.mapPoint(v),null);
+ assert.equal(context.mapPoint('0'),0);
+ assert.equal(context.mapPoint('123.5'),123.5);
+ const result=context.comparisonCoverage({values:[0,600,3001,200,0,0,0,0,0,0,0]});
+ assert.equal(result.paired,2);
+ assert.equal(result.total,11);
+}
+console.log('Map input validation passed: zero retained, invalid readings excluded from statistics and paired coverage.');
