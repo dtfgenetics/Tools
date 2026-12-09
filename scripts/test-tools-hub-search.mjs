@@ -40,11 +40,11 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
  const document={getElementById:id=>({toolSearch:input,toolSearchStatus:status,toolSearchEmpty:empty,toolSearchReset:reset})[id]||null,querySelectorAll:s=>s==='#expanded-tools .tool-group'?[group]:[],addEventListener(n,fn){events.set(n,fn);}};
  const window={location:{assign(url){visited.push(url);}}};
  vm.runInNewContext(script,{document,window});
- return {input,status,empty,reset,cards,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
+ return {input,status,empty,reset,cards,group,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
 }
 {
  const t=fixture();
- assert.equal(t.status.textContent,'2 tools shown');
+ assert.equal(t.status.textContent,'2 tools available');
  t.input.value='  root   zone  ';
  t.handlers.get('input:input')();
  assert.match(t.status.textContent,/best: Root Zone$/);
@@ -64,7 +64,7 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
  t.handlers.get('reset:click')();
  assert.equal(t.input.value,'');
  assert.equal(t.empty.classList.contains('tool-hidden'),true);
- assert.equal(t.status.textContent,'2 tools shown');
+ assert.equal(t.status.textContent,'2 tools available');
  t.input.value='root';
  const e=t.event('Escape');t.handlers.get('input:keydown')(e);
  assert.equal(t.input.value,'');
@@ -80,7 +80,7 @@ console.log('Tools search inline script syntax and DOM interactions passed.');
 // Core standalone routes must be discoverable through the primary tool chooser,
 // not merely mentioned in the hero/quick links where search cannot see them.
 const expanded=page.split('id="expanded-tools">')[1]?.split('</section>')[0] || '';
-const coreRoutes=['/ph-meter/','/tds-meter/','/vpd-chart/','/terpene-atlas/','/science-labs/'];
+const coreRoutes=['/growlens/','/atlas/','/ph-meter/','/tds-meter/','/vpd-chart/','/terpene-atlas/','/science-labs/'];
 const linkedCards=[...expanded.matchAll(/<article>\s*<strong>[^<]+<\/strong>[\s\S]*?<a[^>]+href="(\/[^"]+\/)"[^>]*>/g)].map(m=>m[1]);
 for (const route of coreRoutes) {
  assert.equal(linkedCards.filter(link=>link===route).length,1,
@@ -163,7 +163,7 @@ console.log('Tools search commerce-hold keyboard guard passed.');
 {
  // Search status and visible cards must never recommend an unsafe destination.
  const t=fixture([['External Best','//attacker.example/'],['Local Best','/ph-meter/']]);
- assert.equal(t.status.textContent,'1 tools shown');
+ assert.equal(t.status.textContent,'1 tools available');
  t.input.value='External Best';
  t.handlers.get('input:input')();
  assert.equal(t.status.textContent,'No matching tools');
@@ -181,7 +181,7 @@ console.log('Unsafe tool cards excluded from visible results and best-match stat
 // Unsafe cards must not remain visible when excluded from search inventory.
 {
  const t=fixture([['External','//attacker.example/'],['Checkout','/checkout/'],['Safe','/vpd-chart/']]);
- assert.equal(t.status.textContent,'1 tools shown');
+ assert.equal(t.status.textContent,'1 tools available');
  assert.equal(t.cards[0].classList.contains('tool-hidden'),true);
  assert.equal(t.cards[1].classList.contains('tool-hidden'),true);
  assert.equal(t.cards[2].classList.contains('tool-hidden'),false);
@@ -200,7 +200,7 @@ console.log('Rejected unsafe cards remain hidden after search and reset.');
  const unsafe=['/%63art/','/%63heckout/','/shop/../checkout/','/tools/../../cart/','/tools/./../my-account/','/%2f%2fattacker.example/'];
  for(const href of unsafe){
    const t=fixture([['Encoded or Traversal',href]]);
-   assert.equal(t.status.textContent,'0 tools shown','Unsafe card must not be counted: '+href);
+   assert.equal(t.status.textContent,'0 tools available','Unsafe card must not be counted: '+href);
    t.input.value='Encoded or Traversal';
    t.handlers.get('input:input')();
    assert.equal(t.status.textContent,'No matching tools');
@@ -224,7 +224,7 @@ console.log('Encoded-path and traversal search navigation regression checks pass
  const unsafe=['/tools/?add-to-cart=123','/?add-to-cart=123','/vpd-chart/?add-to-cart=123','/ph-meter/#checkout'];
  for(const href of unsafe){
   const t=fixture([['Unsafe query destination',href]]);
-  assert.equal(t.status.textContent,'0 tools shown','Unsafe query/fragment card must be excluded: '+href);
+  assert.equal(t.status.textContent,'0 tools available','Unsafe query/fragment card must be excluded: '+href);
   t.input.value='Unsafe query destination';
   t.handlers.get('input:input')();
   t.handlers.get('input:keydown')(t.event('Enter'));
@@ -243,3 +243,23 @@ assert.ok(page.indexOf('id="expanded-tools"')>=0 && page.indexOf('id="expanded-t
 assert.match(page, /href="#expanded-tools">Browse all tools/);
 const sharedCss=readFileSync(new URL('../site/public-route-patch/assets/thc-tool-suite-v1.css',import.meta.url),'utf8');
 for(const token of ['font-variant-numeric:tabular-nums','overscroll-behavior-inline:contain','.tabs a{display:inline-flex;align-items:center;min-height:44px']) assert.ok(sharedCss.includes(token), 'Shared workbench contract: '+token);
+
+{
+ const t=fixture([['THC GrowLens','/growlens/'],['Plant Atlas','/atlas/']]);
+ assert.equal(t.group.open,false);
+ t.input.value='grow journal';t.handlers.get('input:input')();
+ assert.match(t.status.textContent,/best: THC GrowLens$/);
+ assert.equal(t.group.open,true);
+ t.handlers.get('input:keydown')(t.event('Enter'));
+ assert.equal(t.visited.at(-1),'/growlens/');
+ t.handlers.get('reset:click')();
+ assert.equal(t.group.open,false,'Reset restores pre-search collapsed group');
+ t.group.open=true;
+ t.input.value='anatomy';t.handlers.get('input:input')();
+ assert.match(t.status.textContent,/best: Plant Atlas$/);
+ t.handlers.get('input:keydown')(t.event('Enter'));
+ assert.equal(t.visited.at(-1),'/atlas/');
+ t.handlers.get('reset:click')();
+ assert.equal(t.group.open,true,'Reset preserves user-opened group');
+}
+console.log('GrowLens and Plant Atlas discovery and disclosure state restoration passed.');
