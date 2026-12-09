@@ -1,0 +1,37 @@
+name: Light Lab offline asset inventory
+on:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/ppfd-chart/**'
+      - 'site/public-route-patch/assets/**'
+      - 'scripts/*light-lab-offline-inventory.mjs'
+      - '.github/workflows/light-lab-offline-inventory.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Test and build exact-head static asset inventory
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node scripts/test-light-lab-offline-inventory.mjs
+          node scripts/build-light-lab-offline-inventory.mjs > "$RUNNER_TEMP/light-lab-offline-inventory.json"
+          node -e 'const x=require(process.argv[1]); console.log(x.assets.length+" static files; "+x.totalBytes+" bytes")' "$RUNNER_TEMP/light-lab-offline-inventory.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: light-lab-offline-inventory-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/light-lab-offline-inventory.json
+          retention-days: 30
+          if-no-files-found: error
