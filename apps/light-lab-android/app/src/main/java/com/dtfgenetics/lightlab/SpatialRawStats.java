@@ -15,6 +15,13 @@ public final class SpatialRawStats {
     }
     private SpatialRawStats(){}
     public static Result analyze(ByteBuffer source,int w,int h,int stride,int pixelStride,int white,float[] black,int tiles){
+        return analyzeInternal(source,w,h,stride,pixelStride,white,black,tiles,false);
+    }
+    /** Covered sensor experiment: signed residual means after reported black subtraction. */
+    public static Result analyzeDark(ByteBuffer source,int w,int h,int stride,int pixelStride,int white,float[] black,int tiles){
+        return analyzeInternal(source,w,h,stride,pixelStride,white,black,tiles,true);
+    }
+    private static Result analyzeInternal(ByteBuffer source,int w,int h,int stride,int pixelStride,int white,float[] black,int tiles,boolean dark){
         long length=(long)(h-1)*stride+2L*w;
         if(source==null||!(tiles==3||tiles==5)||w<tiles*2||h<tiles*2||w>10000||h>10000||w%2!=0||h%2!=0||
           (long)w*h>30_000_000||pixelStride!=2||stride<2*w||stride>2*w+4096||stride%2!=0||length>source.remaining()||white<1||white>65535||
@@ -37,7 +44,7 @@ public final class SpatialRawStats {
         for(int t=0;t<counts.length;t++)for(int site=0;site<4;site++){
             sums[t][site]/=counts[t];
             double headroom=sums[t][site]/(white-black[site]);
-            if(!Double.isFinite(headroom)||headroom<.01||headroom>.8)throw new IllegalArgumentException("Spatial tile outside provisional signal range");
+            if(!Double.isFinite(headroom)||(dark?Math.abs(headroom)>.01:headroom<.01||headroom>.8))throw new IllegalArgumentException(dark?"Covered-sensor residual outside provisional range":"Spatial tile outside provisional signal range");
         }
         try{
             MessageDigest md=MessageDigest.getInstance("SHA-256");md.update(data.duplicate());

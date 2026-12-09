@@ -29,3 +29,4 @@ jobs:
           node light-engine/calibration/gain-sweep.test.mjs
           node light-engine/calibration/radiometric-pipeline.test.mjs
           node light-engine/calibration/combined-holdout.test.mjs
+          node light-engine/calibration/dark-current-model.test.mjs

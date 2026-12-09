@@ -51,3 +51,6 @@ The calibration lab can import original complete Android corpus JSON via the sys
 
 ## Spatial RAW diagnostic evidence
 Advanced capture settings includes explicit 3×3 or 5×5 full-array Bayer spatial capture, using fixed manual settings and reported dynamic black. Requires even full RAW16 array and pixel stride 2. The bounded background worker processes all Bayer cells for this one-shot mode, rejects clipping and headroom failures, and exports only spatial means, counts, metadata and SHA-256 of the processed RAW byte extent (including row padding, not final row padding). No image retained, no live correction or physical accuracy claim. `thc-light-native-spatial-raw@1` needs separate laboratory setup and reference irradiance before use in flat-field characterization. Actual camera lifecycle, processing latency and uniform-source tests required.
+
+## Covered-sensor dark RAW experiment
+Advanced settings includes a separate covered-sensor one-shot capture. Confirm full lens cover before capture; it exports signed residual Bayer tile means after reported dynamic black subtraction under a distinct schema. The laboratory tool screens fixed-setting residuals only; no actual sensor temperature, verified darkness, live correction, or calibration claim. See light-engine/calibration/DARK_CURRENT_PROTOCOL.md.

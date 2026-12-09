@@ -44,6 +44,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView temporalReading;
     private boolean requestedBurst, requestedLive, requestedTemporal;
     private int requestedSpatial;
+    private boolean requestedDarkSpatial;
+    private Button darkSpatialCapture;
     private Button spatialCapture;
     private Spinner spatialTiles;
     private TextView liveReading;
@@ -83,6 +85,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive, temporal;
         int spatialTiles;
+        boolean darkSpatial;
         boolean processing, readerCloseDeferred, frameStale;
         long frameRequestedElapsedMs;
         Runnable staleWatchdog, frameWatchdog;
@@ -165,6 +168,19 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then tap spatial capture again.");return;}
             pendingPair=null;pendingProfile=null;pendingStation=null;pendingCorpusHash=null;requestedTemporal=false;requestedLive=false;requestedBurst=false;requestedSpatial=spatialTiles.getSelectedItemPosition()==1?5:3;begin();
         });
+        darkSpatialCapture=new Button(this);darkSpatialCapture.setText("Capture covered-sensor dark RAW");advanced.addView(darkSpatialCapture);
+        text(advanced,"Laboratory only: fully block all light from the selected lens without heating the phone. Signed residual counts, not a light measurement.",14);
+        darkSpatialCapture.setOnClickListener(v->{
+            if(run!=null||!visible||importingCorpus)return;
+            if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then tap dark capture again.");return;}
+            new android.app.AlertDialog.Builder(this).setTitle("Covered sensor experiment")
+                .setMessage("Confirm the selected lens is fully covered and fixed ISO/exposure are set. The phone cannot verify darkness. No calibration will be activated.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Capture",(dialog,which)->{
+                    if(run!=null||!visible||importingCorpus)return;
+                    pendingPair=null;pendingProfile=null;pendingStation=null;pendingCorpusHash=null;requestedTemporal=false;requestedLive=false;requestedBurst=false;
+                    requestedSpatial=spatialTiles.getSelectedItemPosition()==1?5:3;requestedDarkSpatial=true;begin();
+                }).show();
+        });
         temporalCapture=new Button(this);temporalCapture.setText("Capture 64 temporal diagnostic frames");advanced.addView(temporalCapture);
         temporalCapture.setOnClickListener(v->{if(run!=null)return;pendingPair=null;pendingProfile=null;requestedTemporal=true;requestedLive=false;requestedBurst=false;begin();});
         text(advanced,"Temporal capture uses fixed manual ISO/exposure. Keep phone and lighting geometry stationary. Frequency may remain unresolved.",14);
@@ -239,6 +255,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile);
         MeasurementCapabilities reference=matching?capabilityByCamera.get(screenedProfile.camera):null;
         if(spatialCapture!=null){spatialCapture.setEnabled(idle&&selected.live);spatialTiles.setEnabled(idle&&selected.live);}
+        if(darkSpatialCapture!=null)darkSpatialCapture.setEnabled(idle&&selected.live);
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
         experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
         calibrationCapture.setEnabled(idle&&!importingCorpus&&selected.live&&draft.canCapture());
@@ -279,13 +296,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     @Override protected void onDestroy(){activityDestroyed=true;importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
-        int spatial=requestedSpatial;requestedSpatial=0;
+        int spatial=requestedSpatial;requestedSpatial=0;boolean dark=requestedDarkSpatial;requestedDarkSpatial=false;
         if(importingCorpus){output.setText("Finish calibration import review first.");return;}
         if(rawReleasePending||rawWorker.busy()){output.setText("Previous RAW analysis is still releasing its image. Try again shortly.");return;}
         if(externalMeter!=null&&externalMeter.active())externalMeter.stop("External meter disconnected before camera capture.");
         if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
-        Run r=new Run();r.spatialTiles=spatial;r.temporal=requestedTemporal;requestedTemporal=false;
+        Run r=new Run();r.spatialTiles=spatial;r.darkSpatial=dark;r.temporal=requestedTemporal;requestedTemporal=false;
         r.pair=pendingPair;pendingPair=null;
         r.profile=pendingProfile;pendingProfile=null;
         r.station=pendingStation;pendingStation=null;r.corpusHash=pendingCorpusHash;pendingCorpusHash=null;
@@ -402,7 +419,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 RawStats.Result stats=null;SpatialRawStats.Result spatialResult=null;String failure=null;
                 try{
                     Image.Plane plane=image.getPlanes()[0];
-                    if(r.spatialTiles>0)spatialResult=SpatialRawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles);
+                    if(r.spatialTiles>0)spatialResult=r.darkSpatial?SpatialRawStats.analyzeDark(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles):SpatialRawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles);
                     else stats=RawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
                 }catch(RuntimeException e){failure=e.getClass().getSimpleName()+": "+e.getMessage();}
                 finally{try{image.close();}catch(RuntimeException e){failure="RAW image release failed: "+e.getMessage();}}
@@ -428,10 +445,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
             JSONObject context=new JSONObject().put("manufacturer",Build.MANUFACTURER).put("deviceModel",Build.MODEL).put("firmwareFingerprint",Build.FINGERPRINT).put("cameraId",r.id)
                 .put("width",width).put("height",height).put("rowStride",s.rowStride).put("cfa",r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT)).put("whiteLevel",white).put("actualIso",gain).put("actualExposureNs",exposure).put("tiles",s.tiles);
             JSONArray values=new JSONArray();for(double[] row:s.means)values.put(new JSONArray(row));
-            JSONObject j=new JSONObject().put("schema","thc-light-native-spatial-raw@1").put("status","uncalibrated-spatial-diagnostic").put("context",context)
+            JSONObject j=new JSONObject().put("schema",r.darkSpatial?"thc-light-native-dark-raw@1":"thc-light-native-spatial-raw@1").put("status",r.darkSpatial?"uncalibrated-dark-diagnostic":"uncalibrated-spatial-diagnostic").put("context",context)
                 .put("black",new JSONArray(black)).put("counts",new JSONArray(s.counts)).put("means",values).put("rawSha256",s.rawSha256).put("timestampNs",Long.toString(ts))
                 .put("capturedAtEpochMs",receivedAt).put("requestedIso",r.sensitivity).put("requestedExposureNs",r.exposure).put("fullArrayParityAligned",true);
-            report=j.toString(2);r.completedSequence=r.sequence;finish(r,"Spatial RAW evidence captured. Share diagnostic JSON; no calibration applied.");share.setEnabled(true);
+            if(r.darkSpatial)j.put("lensCoveredOperatorConfirmed",true);
+            report=j.toString(2);r.completedSequence=r.sequence;finish(r,r.darkSpatial?"Covered-sensor RAW evidence captured. Share diagnostic JSON; no calibration applied.":"Spatial RAW evidence captured. Share diagnostic JSON; no calibration applied.");share.setEnabled(true);
         }catch(Exception e){finish(r,"Spatial evidence rejected: "+e.getMessage());}
     }
     private void consumeFrame(Run r,Long ts,long exposure,int gain,int white,int width,int height,float[] dynamicBlack,long receivedAt,RawStats.Result stats){
