@@ -10,6 +10,53 @@ for(const source of ['camera','ambient-lux','manual-lux'])assert.equal(normalize
 console.log('Reading transfer contract passed: freshness, bounds, provenance, immutable copies and spectral-basis rejection.');
 
 
+// Exercise the real guided-survey UI module against a deterministic DOM fixture.
+{
+ const nodes=new Map(),listeners=new Map();
+ function element(value=''){
+  const handlers=new Map(),attrs=new Map();
+  return {value,checked:false,disabled:false,hidden:false,open:true,textContent:'',
+   checkValidity:()=>true,addEventListener:(name,fn)=>handlers.set(name,fn),
+   fire:name=>handlers.get(name)?.(),dispatchEvent(event){handlers.get(event.type)?.();},
+   setAttribute:(name,v)=>attrs.set(name,v),removeAttribute:name=>attrs.delete(name),
+   getAttribute:name=>attrs.get(name)};
+ }
+ for(const id of ['rows','cols','width','depth','unitSystem','fixtureModel','fixtureCount','mountHeight','dimmer','sensorModel','method','guidedMapSource','guidedMapInstrument','guidedMapBegin','guidedMapStop','guidedMapReading','guidedMapConfirm','guidedMapCapture','guidedMapUndo','guidedMapPosition','guidedMapStatus','guidedMapOptions','map','ppfdGrid'])nodes.set(id,element());
+ const el=id=>nodes.get(id);
+ for(const [id,v] of Object.entries({rows:'3',cols:'3',width:'2',depth:'2',unitSystem:'ft',guidedMapSource:'quantum',guidedMapInstrument:'Reference meter'}))el(id).value=v;
+ const cells=Array.from({length:9},()=>element());
+ el('ppfdGrid').querySelectorAll=()=>cells;
+ const oldDoc=globalThis.document,oldObserver=globalThis.MutationObserver;
+ try{
+  globalThis.document={getElementById:el,addEventListener:(name,fn)=>listeners.set(name,fn)};
+  globalThis.MutationObserver=class{observe(){}};
+  await import('../site/public-route-patch/assets/thc-light-lab-guided-map-ui-v1.mjs');
+  const enter=value=>{el('guidedMapReading').value=String(value);el('guidedMapConfirm').checked=true;el('guidedMapReading').fire('input');};
+  el('guidedMapBegin').fire('click');enter(300);el('guidedMapCapture').fire('click');
+  assert.equal(cells[0].value,'300');assert.match(el('guidedMapPosition').textContent,/Point 2 of 9/);
+  enter(999);el('map').hidden=true;listeners.get('lightlab:viewchange')();
+  assert.equal(el('guidedMapReading').value,'');assert.equal(el('guidedMapConfirm').checked,false);
+  assert.equal(el('guidedMapCapture').disabled,true);assert.equal(el('guidedMapUndo').disabled,true);
+  assert.match(el('guidedMapPosition').textContent,/paused.*1 of 9/);
+  enter(999);el('guidedMapCapture').fire('click');assert.equal(cells[1].value,'');
+  el('map').hidden=false;listeners.get('lightlab:viewchange')();
+  assert.equal(el('guidedMapReading').value,'');assert.match(el('guidedMapPosition').textContent,/Point 2 of 9/);
+  enter(320);el('guidedMapCapture').fire('click');assert.equal(cells[1].value,'320');
+  el('guidedMapOptions').open=false;el('guidedMapOptions').fire('toggle');
+  assert.match(el('guidedMapPosition').textContent,/paused.*2 of 9/);
+  el('guidedMapOptions').open=true;el('guidedMapOptions').fire('toggle');
+  assert.match(el('guidedMapPosition').textContent,/Point 3 of 9/);
+  el('map').hidden=true;listeners.get('lightlab:viewchange')();
+  el('width').value='3';el('width').fire('change');
+  assert.match(el('guidedMapStatus').textContent,/Grid or setup changed/);
+  el('map').hidden=false;listeners.get('lightlab:viewchange')();
+  assert.equal(cells[0].value,'300');assert.equal(cells[1].value,'320');
+  assert.equal(el('guidedMapCapture').disabled,true);
+ }finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;if(oldObserver===undefined)delete globalThis.MutationObserver;else globalThis.MutationObserver=oldObserver;}
+}
+console.log('Guided survey pause/resume, fresh confirmation, and setup-change protection passed.');
+
+
 // Exercise the actual inline grid resize handler: no spatial reinterpretation.
 {
  const {readFileSync}=await import('node:fs');
