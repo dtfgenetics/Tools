@@ -23,6 +23,9 @@ public class ExternalMeterPacketTest {
   check(s.accept(frame(1,2,1,0,2,100,0))==null,"changed basis");
   check(s.accept(frame(1,1,1,0,4294967295L,100,0))!=null,"unsigned sequence");
   check(s.accept(frame(1,1,1,0,0,100,0))==null,"wrap requires reconnect");
-  System.out.println("14 external meter packet regression checks passed");
+  ExternalMeterPacket.Stream timed=new ExternalMeterPacket.Stream();
+  check(timed.accept(good,1400)==null&&timed.accept(good,1399)!=null,"transport time consumes freshness without advancing sequence");
+  check(p.remainingMillis(300)==1100&&p.remainingMillis(-1)==0&&p.remainingMillis(Long.MAX_VALUE)==0,"remaining freshness bounds");
+  System.out.println("External meter packet and freshness regression checks passed");
  }
 }
