@@ -3,9 +3,11 @@
 The diagnostic APK is not a certified light meter or production-signed application.
 No paid features or account are needed to run the app.
 
-1. On current main, manually run the existing **Light Lab Android diagnostics** workflow.
-2. After it completes successfully, run **Light Lab Android diagnostic distribution** on the same main commit with the successful run ID.
-3. Download the resulting Actions artifact, unzip it, and check SHA256SUMS before installing on a test device.
+1. Relevant changes merged to main automatically trigger **Light Lab Android diagnostics**. PR builds also generate explicitly experimental test artifacts; use the intended main revision for release testing.
+2. After the build, JVM tests, signature and manifest checks succeed, download `thc-light-lab-experimental-android-<full SHA>` from that run.
+3. Unzip it and check SHA256SUMS before installing on a test device.
+
+For an already successful manually dispatched main build, the separate **Light Lab Android diagnostic distribution** workflow remains available as a fallback.
 
 The packaging workflow accepts only a successful same-repository, main-branch,
 manually dispatched diagnostics run at the exact packaging commit. It verifies
