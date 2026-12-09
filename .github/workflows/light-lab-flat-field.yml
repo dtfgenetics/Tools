@@ -1,0 +1,28 @@
+name: Light Lab flat-field laboratory
+on:
+  pull_request:
+    paths:
+      - 'light-engine/calibration/**'
+      - '.github/workflows/light-lab-flat-field.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Verify upstream license and RAW spatial regressions
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git hash-object light-engine/calibration/LICENSE.ccdproc)" = 43e7424f276a51e3ab00133407641023098a5b2b
+          node light-engine/calibration/flat-field.test.mjs
