@@ -28,6 +28,13 @@ public class SpatialRawStatsTest {
   reject(()->SpatialRawStats.analyze(dark,w,h,stride,2,1023,black,3));
   reject(()->SpatialRawStats.analyzeDark(b,w,h,stride,2,1023,black,3));
   dark.putShort(0,(short)1023);reject(()->SpatialRawStats.analyzeDark(dark,w,h,stride,2,1023,black,3));
-  System.out.println("Spatial and covered-sensor RAW regression checks passed");
+  check(r.pixelSampleVarianceCounts2==null,"normal light unchanged");
+  check(d.pixelSampleVarianceCounts2[0][0]==0,"constant dark pixels variance");
+  dark.putShort(0,(short)(black[0]-4));
+  SpatialRawStats.Result varied=SpatialRawStats.analyzeDark(dark,w,h,stride,2,1023,black,3);
+  check(Math.abs(varied.pixelSampleVarianceCounts2[0][0]-1)<1e-12,"sample variance N-1");
+  SpatialRawStats.Result uneven=SpatialRawStats.analyzeDark(dark,w,h,stride,2,1023,black,5);
+  for(int i=0;i<uneven.counts.length;i++)if(uneven.counts[i]==1)check(Double.isNaN(uneven.pixelSampleVarianceCounts2[i][0]),"singleton variance unavailable");
+  System.out.println("Spatial, covered-sensor and pixel variability regression checks passed");
  }
 }

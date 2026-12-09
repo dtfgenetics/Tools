@@ -448,7 +448,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
             JSONObject j=new JSONObject().put("schema",r.darkSpatial?"thc-light-native-dark-raw@1":"thc-light-native-spatial-raw@1").put("status",r.darkSpatial?"uncalibrated-dark-diagnostic":"uncalibrated-spatial-diagnostic").put("context",context)
                 .put("black",new JSONArray(black)).put("counts",new JSONArray(s.counts)).put("means",values).put("rawSha256",s.rawSha256).put("timestampNs",Long.toString(ts))
                 .put("capturedAtEpochMs",receivedAt).put("requestedIso",r.sensitivity).put("requestedExposureNs",r.exposure).put("fullArrayParityAligned",true);
-            if(r.darkSpatial)j.put("lensCoveredOperatorConfirmed",true);
+            if(r.darkSpatial){
+                j.put("lensCoveredOperatorConfirmed",true);
+                JSONArray variance=new JSONArray();
+                for(double[] row:s.pixelSampleVarianceCounts2){
+                    JSONArray valuesRow=new JSONArray();
+                    for(double v:row)valuesRow.put(Double.isFinite(v)?(Object)v:JSONObject.NULL);
+                    variance.put(valuesRow);
+                }
+                j.put("pixelSampleVarianceCounts2",variance);
+            }
             report=j.toString(2);r.completedSequence=r.sequence;finish(r,r.darkSpatial?"Covered-sensor RAW evidence captured. Share diagnostic JSON; no calibration applied.":"Spatial RAW evidence captured. Share diagnostic JSON; no calibration applied.");share.setEnabled(true);
         }catch(Exception e){finish(r,"Spatial evidence rejected: "+e.getMessage());}
     }
