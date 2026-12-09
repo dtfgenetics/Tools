@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'apps/light-lab-android/**'
+      - 'light-engine/calibration/native-spatial*'
       - '.github/workflows/light-lab-spatial-raw.yml'
   workflow_dispatch:
 permissions:
@@ -20,6 +21,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Native evidence bridge tests
+        run: node light-engine/calibration/native-spatial-bridge.test.mjs
       - name: Native spatial extraction tests
         run: |
           cd apps/light-lab-android
