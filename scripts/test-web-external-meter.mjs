@@ -20,6 +20,13 @@ assert.equal(stream.accept(packet()),null);
 assert.equal(stream.accept(packet(2,2)),null);
 assert.equal(stream.accept(packet(2)).sequence,2);
 
+const delayedStream=createExternalMeterStream();
+assert.equal(delayedStream.accept(packet(1,2),1400),null);
+assert.equal(delayedStream.accept(packet(1),1399).basis,'ppfd');
+assert.equal(delayedStream.accept(packet(2),NaN),null);
+assert.equal(delayedStream.accept(packet(2),-1),null);
+assert.equal(delayedStream.accept(packet(2)).sequence,2);
+
 let clock=0,serial=0,reads=0,disconnects=0;
 const tasks=new Map(),readings=[],statuses=[],events=new Map();
 const schedule=(fn,ms)=>{tasks.set(++serial,{fn,at:clock+ms});return serial};
@@ -59,6 +66,20 @@ assert.equal(await connection,false);
 assert.equal(pending.connected,false);
 assert.equal(tasks.size,0);
 assert.equal(await createWebExternalMeter(config).connect(),false);
+
+// A timed-out freshness budget must not lock the sequence or basis for the connection.
+characteristic.readValue=()=>new Promise(resolve=>schedule(()=>resolve(packet(1,2)),1400));
+const retryMeter=createWebExternalMeter({...config,bluetooth:bt});
+assert.equal(await retryMeter.connect(),true);
+await advance(1400);
+assert.equal(readings.at(-1),null);
+assert.equal(statuses.at(-1),'invalid-or-stale-reading');
+characteristic.readValue=async()=>packet(1);
+await advance(1000);
+assert.equal(readings.at(-1).sequence,1);
+assert.equal(readings.at(-1).basis,'ppfd');
+retryMeter.stop();
+assert.equal(tasks.size,0);
 
 const characteristicEvents=new Map();
 characteristic.properties={notify:true};
