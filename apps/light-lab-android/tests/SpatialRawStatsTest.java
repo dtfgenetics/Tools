@@ -21,6 +21,13 @@ public class SpatialRawStatsTest {
   ByteBuffer shortBuffer=b.duplicate();shortBuffer.limit(b.capacity()-1);reject(()->SpatialRawStats.analyze(shortBuffer,w,h,stride,2,1023,black,3));
   b.putShort(0,(short)1023);reject(()->SpatialRawStats.analyze(b,w,h,stride,2,1023,black,3));
   b.putShort(0,(short)64);b.putShort(4,(short)64);b.putShort(2*stride,(short)64);b.putShort(2*stride+4,(short)64);reject(()->SpatialRawStats.analyze(b,w,h,stride,2,1023,black,3));
-  System.out.println("11 spatial RAW regression checks passed");
+  ByteBuffer dark=ByteBuffer.allocate(b.capacity()).order(ByteOrder.LITTLE_ENDIAN);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){int site=(y%2)*2+x%2;dark.putShort(y*stride+x*2,(short)(black[site]+site-2));}
+  SpatialRawStats.Result d=SpatialRawStats.analyzeDark(dark,w,h,stride,2,1023,black,3);
+  check(Arrays.equals(d.means[0],new double[]{-2,-1,0,1}),"signed dark residual");
+  reject(()->SpatialRawStats.analyze(dark,w,h,stride,2,1023,black,3));
+  reject(()->SpatialRawStats.analyzeDark(b,w,h,stride,2,1023,black,3));
+  dark.putShort(0,(short)1023);reject(()->SpatialRawStats.analyzeDark(dark,w,h,stride,2,1023,black,3));
+  System.out.println("Spatial and covered-sensor RAW regression checks passed");
  }
 }
