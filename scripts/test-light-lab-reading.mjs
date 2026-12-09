@@ -8,3 +8,29 @@ for(const patch of [{basis:'lux'},{basis:'eppfd'},{value:NaN},{value:3001},{valu
 assert.equal(normalizeLightReading({...input,value:0},200).value,0);
 for(const source of ['camera','ambient-lux','manual-lux'])assert.equal(normalizeLightReading({...input,source},200).verification,'experimental-reference-estimate');
 console.log('Reading transfer contract passed: freshness, bounds, provenance, immutable copies and spectral-basis rejection.');
+
+
+// Exercise the actual inline grid resize handler: no spatial reinterpretation.
+{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const page=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ const resize=page.match(/function resizeMap\(\)\{[\s\S]*?\n\}(?=\nrows\.addEventListener)/)?.[0];
+ assert.ok(resize,'Grid resize handler must be present');
+ const rows={value:'3'},cols={value:'4'},sessionStatus={textContent:''};
+ const readings=['100','200','300','','','','','',''];
+ const calls=[],attributes=[];
+ const context={rows,cols,sessionStatus,builtRows:3,builtCols:3,values:readings,mapView:'delta',confirm:()=>false,buildGrid:preserve=>calls.push(preserve),$:id=>({setAttribute:(name,value)=>attributes.push([id,name,value])})};
+ runInNewContext(resize+'\nresizeMap()',context);
+ assert.equal(cols.value,'3');assert.equal(rows.value,'3');assert.deepEqual(calls,[]);
+ assert.deepEqual(readings,['100','200','300','','','','','','']);
+ assert.match(sessionStatus.textContent,/readings preserved/);
+ cols.value='4';context.confirm=()=>true;
+ runInNewContext('resizeMap()',context);
+ assert.deepEqual(calls,[false]);assert.equal(context.mapView,'current');
+ assert.match(sessionStatus.textContent,/new sampling locations/);
+ assert.deepEqual(attributes,[['showCurrentMap','aria-pressed','true'],['showDeltaMap','aria-pressed','false']]);
+ cols.value='10';runInNewContext('resizeMap()',context);
+ assert.equal(cols.value,'3');assert.deepEqual(calls,[false]);
+}
+console.log('Canopy resize contract passed: cancel preserves readings, confirmed resize starts a new grid, and invalid dimensions are rejected.');
