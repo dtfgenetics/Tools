@@ -201,14 +201,22 @@ $('startPhoneLux').addEventListener('click',()=>{
  if(!window.isSecureContext||typeof window.AmbientLightSensor!=='function'){phoneError='This browser does not expose an ambient-light sensor. Switch to manual lux; no simulated reading is provided.';renderPhoneLight();return}
  try{
   const active=new window.AmbientLightSensor({frequency:2});phoneSensor=active;
-  active.addEventListener('reading',()=>{if(phoneSensor!==active)return;const v=active.illuminance;phoneReadingAt=typeof v==='number'&&Number.isFinite(v)&&v>=0?performance.now():null;phoneLux.value=phoneReadingAt===null?'':String(v);renderPhoneLight();if(typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux:v}}))});
+  active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
+   const lux=active.illuminance;
+   const valid=typeof lux==='number'&&Number.isFinite(lux)&&lux>=0;
+   phoneReadingAt=valid?performance.now():null;
+   phoneLux.value=valid?String(lux):'';
+   renderPhoneLight();
+   if(valid&&typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux}}))});
   active.addEventListener('error',()=>{if(phoneSensor!==active)return;phoneError='Sensor access failed or was denied. Switch to manual lux.';stopPhoneSensor()});
-  active.start();$('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,1000);renderPhoneLight();
+  active.start();if(phoneSensor!==active)return;
+  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,1000);renderPhoneLight();
  }catch{phoneError='Ambient sensor is unavailable. Switch to manual lux.';stopPhoneSensor()}
 });
 $('stopPhoneLux').addEventListener('click',()=>{phoneError='';stopPhoneSensor()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phoneSensor)stopPhoneSensor()});
 window.addEventListener('pagehide',()=>{if(phoneSensor)stopPhoneSensor()});
+$('phoneOptions').addEventListener('toggle',event=>{if(!event.target.open&&phoneSensor)stopPhoneSensor()});
 document.addEventListener('lightlab:viewchange',event=>{if(event.detail?.view!=='meter'&&phoneSensor)stopPhoneSensor()});
 $('applyPhoneLux').addEventListener('click',()=>{
  const estimate=estimatePhoneLight(currentPhoneLux(),phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
