@@ -1,0 +1,28 @@
+name: Light Lab native spatial RAW
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-spatial-raw.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Native spatial extraction tests
+        run: |
+          cd apps/light-lab-android
+          mkdir -p "$RUNNER_TEMP/spatial-raw"
+          javac -d "$RUNNER_TEMP/spatial-raw" app/src/main/java/com/dtfgenetics/lightlab/SpatialRawStats.java tests/SpatialRawStatsTest.java
+          java -cp "$RUNNER_TEMP/spatial-raw" SpatialRawStatsTest

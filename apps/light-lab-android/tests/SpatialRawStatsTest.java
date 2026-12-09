@@ -1,0 +1,26 @@
+import com.dtfgenetics.lightlab.SpatialRawStats;
+import java.nio.*;
+import java.security.MessageDigest;
+import java.util.*;
+public class SpatialRawStatsTest {
+ static void check(boolean b,String message){if(!b)throw new AssertionError(message);}
+ static void reject(Runnable r){try{r.run();throw new AssertionError("accepted invalid frame");}catch(IllegalArgumentException expected){}}
+ public static void main(String[] args)throws Exception{
+  int w=12,h=12,stride=28;float[] black={64,65,66,67};
+  ByteBuffer b=ByteBuffer.allocate((h-1)*stride+w*2).order(ByteOrder.LITTLE_ENDIAN);
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){int site=(y%2)*2+x%2,tile=y/4*3+x/4;b.putShort(y*stride+x*2,(short)(black[site]+100+10*tile+site));}
+  SpatialRawStats.Result r=SpatialRawStats.analyze(b,w,h,stride,2,1023,black,3);
+  check(r.counts.length==9&&Arrays.stream(r.counts).allMatch(x->x==4),"tile count");
+  check(r.means[0][0]==100&&r.means[8][3]==183,"per-site mean");
+  check(r.rawSha256.equals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(b.array()))),"raw digest");
+  check(b.position()==0&&b.remaining()==b.capacity(),"buffer unchanged");
+  SpatialRawStats.Result five=SpatialRawStats.analyze(b,w,h,stride,2,1023,black,5);check(Arrays.stream(five.counts).sum()==36,"unequal partitions");
+  reject(()->SpatialRawStats.analyze(b,11,h,stride,2,1023,black,3));
+  reject(()->SpatialRawStats.analyze(b,w,h,stride,4,1023,black,3));
+  reject(()->SpatialRawStats.analyze(b,w,h,stride,2,1023,null,3));
+  ByteBuffer shortBuffer=b.duplicate();shortBuffer.limit(b.capacity()-1);reject(()->SpatialRawStats.analyze(shortBuffer,w,h,stride,2,1023,black,3));
+  b.putShort(0,(short)1023);reject(()->SpatialRawStats.analyze(b,w,h,stride,2,1023,black,3));
+  b.putShort(0,(short)64);b.putShort(4,(short)64);b.putShort(2*stride,(short)64);b.putShort(2*stride+4,(short)64);reject(()->SpatialRawStats.analyze(b,w,h,stride,2,1023,black,3));
+  System.out.println("11 spatial RAW regression checks passed");
+ }
+}
