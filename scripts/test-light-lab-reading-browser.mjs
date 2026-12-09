@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+try{
+ const p=await browser.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.evaluateOnNewDocument(()=>{
+  let sequence=0;
+  const device=new EventTarget();device.name='Fixture reference meter';
+  device.gatt={connected:false,async connect(){this.connected=true;return this},disconnect(){this.connected=false},async getPrimaryService(){return {async getCharacteristic(){return {properties:{read:true},async readValue(){
+   const d=new DataView(new ArrayBuffer(16));d.setUint8(0,1);d.setUint8(1,1);d.setUint8(2,1);d.setUint32(4,++sequence,true);d.setUint32(8,500000,true);d.setUint32(12,100,true);return d;
+  }}}}}};
+  Object.defineProperty(navigator,'bluetooth',{configurable:true,value:{requestDevice:async()=>device}});
+ });
+ await p.setViewport({width:390,height:844});
+ await p.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
+ await p.click('[data-light-nav="more"]');await p.click('#instrumentsOptions > summary');await p.click('[data-ble-connect]');
+ await p.waitForFunction(()=>document.querySelector('[data-ble-use]').disabled===false);
+ await p.click('[data-ble-use]');await p.waitForFunction(()=>location.hash==='#meter');
+ assert.equal(await p.$eval('#ppfd',e=>e.value),'500');assert.equal(await p.$eval('#dliValue',e=>e.textContent),'21.6');
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Fixture reference meter.*snapshot/);
+ assert.match(await p.$eval('#methodNote',e=>e.textContent),/not independently verified/);
+ await p.click('#meterSaveReading');assert.match(await p.$eval('#meterSaveStatus',e=>e.textContent),/saved/);
+ let rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
+ assert.equal(rows.length,1);assert.equal(rows[0].source,'bluetooth');assert.equal(rows[0].sourceLabel,'Fixture reference meter');
+ assert.equal(rows[0].verification,'instrument-reported-unverified');assert.ok(rows[0].readingId);assert.equal(rows[0].basis,'ppfd');
+ await p.click('#meterSaveReading');assert.match(await p.$eval('#meterSaveStatus',e=>e.textContent),/already saved/);
+ await p.click('[data-light-nav="history"]');await p.click('#startLightAutoLog');
+ assert.match(await p.$eval('#lightLogStatus',e=>e.textContent),/copied snapshot/);assert.equal(await p.$eval('#lightLogCount',e=>e.textContent),'1');
+ assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true);
+ await p.click('[data-light-nav="meter"]');await p.$eval('#ppfd',e=>{e.value='750';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual entry/);await p.click('#meterSaveReading');
+ rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);
+ await p.click('#phoneOptions > summary');
+ for(const [id,value] of Object.entries({phoneLux:'15000',phoneReferenceLux:'10000',phoneReferencePpfd:'200',phoneReferenceContext:'Same fixture and reference meter'}))await p.type('#'+id,value);
+ await p.click('#applyPhoneLux');assert.equal(await p.$eval('#ppfd',e=>e.value),'300');
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Lux reference.*snapshot/);
+ await p.click('#meterSaveReading');rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
+ assert.equal(rows.length,3);assert.equal(rows[2].source,'manual-lux');assert.equal(rows[2].verification,'experimental-reference-estimate');
+ await p.click('[data-light-nav="history"]');await p.reload({waitUntil:'networkidle2'});
+ assert.equal(await p.$eval('#lightLogCount',e=>e.textContent),'3');assert.match(await p.$eval('#lightLogStatus',e=>e.textContent),/3 saved/);
+ await p.$eval('#ppfd',e=>{e.value='100';e.dispatchEvent(new Event('input',{bubbles:true}))});await p.click('#startLightAutoLog');
+ assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),false);
+ await p.click('[data-light-nav="more"]');await p.click('#instrumentsOptions > summary');await p.click('[data-ble-connect]');
+ await p.waitForFunction(()=>document.querySelector('[data-ble-use]').disabled===false);await p.click('[data-ble-use]');
+ await p.waitForFunction(()=>location.hash==='#meter');
+ assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true,'transfer must stop an existing auto-log timer immediately');
+ assert.equal((await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]))).length,4);
+ assert.deepEqual(errors,[]);
+ console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
+}finally{await browser.close()}

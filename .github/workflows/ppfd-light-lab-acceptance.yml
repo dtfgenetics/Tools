@@ -7,6 +7,8 @@ on:
       - 'site/public-route-patch/assets/thc-cultivation-math-v1.mjs'
       - 'scripts/test-light-lab-math-adapter.mjs'
       - 'scripts/test-ppfd-browser.mjs'
+      - 'scripts/test-light-lab-reading*.mjs'
+      - 'site/public-route-patch/assets/thc-light-lab-reading-v1.mjs'
       - 'scripts/validate-light-lab-shared-math-integration.mjs'
       - '.github/workflows/ppfd-light-lab-acceptance.yml'
   push:
@@ -17,6 +19,8 @@ on:
       - 'site/public-route-patch/assets/thc-cultivation-math-v1.mjs'
       - 'scripts/test-light-lab-math-adapter.mjs'
       - 'scripts/test-ppfd-browser.mjs'
+      - 'scripts/test-light-lab-reading*.mjs'
+      - 'site/public-route-patch/assets/thc-light-lab-reading-v1.mjs'
       - 'scripts/validate-light-lab-shared-math-integration.mjs'
       - '.github/workflows/ppfd-light-lab-acceptance.yml'
   workflow_dispatch:
@@ -65,7 +69,9 @@ jobs:
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
           PPFD_BROWSER_ORIGIN: http://127.0.0.1:8765
-        run: node scripts/test-ppfd-browser.mjs
+        run: |
+          node scripts/test-ppfd-browser.mjs
+          node scripts/test-light-lab-reading-browser.mjs
       - name: Show local server errors
         if: failure()
         run: cat /tmp/ppfd-http.log || true
