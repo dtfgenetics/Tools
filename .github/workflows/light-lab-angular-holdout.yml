@@ -1,0 +1,25 @@
+name: Light Lab optical holdout
+on:
+  pull_request:
+    paths:
+      - 'light-engine/calibration/angular-holdout*'
+      - 'light-engine/calibration/optical-uncertainty*'
+      - 'light-engine/calibration/validate-angular-holdout.mjs'
+      - '.github/workflows/light-lab-angular-holdout.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  angular-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/calibration/optical-uncertainty.test.mjs
+      - run: node light-engine/calibration/angular-holdout.test.mjs
