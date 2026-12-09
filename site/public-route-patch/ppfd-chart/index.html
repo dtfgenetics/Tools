@@ -66,7 +66,7 @@
 </div>
 <div class="toolbar"><button class="toolbtn" type="button" id="startPhoneLux" disabled>Start phone sensor</button><button class="toolbtn" type="button" id="stopPhoneLux" disabled>Stop sensor</button><button class="toolbtn primary" type="button" id="applyPhoneLux" disabled>Use current PPFD estimate</button></div>
 <div class="metrics"><div class="metric"><b id="phoneLuxOut">—</b><span>lux</span></div><div class="metric"><b id="phoneFcOut">—</b><span>foot-candles</span></div><div class="metric"><b id="phonePpfdOut">—</b><span>estimated PPFD</span></div><div class="metric"><b id="phoneDliOut">—</b><span>estimated DLI (constant light)</span></div></div>
-<p class="session-status" id="phoneLightStatus" role="status" aria-live="polite">Enter lux and a paired reference to estimate PPFD.</p>
+<p class="session-status" id="phoneLightStatus" role="status" aria-live="polite">Enter lux and a paired reference to estimate PPFD.</p><p class="muted" id="phoneStabilityStatus">Phone sensor estimates require five fresh, stable readings. Manual lux remains available.</p>
 <details id="luxCalibrationWizard" class="lightlab-disclosure"><summary>Multipoint sensor calibration (optional)</summary><div class="lightlab-disclosure-body">
 <p class="muted">Requires a supported phone ambient sensor and a calibrated quantum reference meter. Keep the same phone, diffuser, spectrum and measurement plane. Camera-only phones cannot use this wizard.</p>
 <div class="fields" id="luxCalSetup">
@@ -172,24 +172,42 @@ function estimatePhoneLight(lux,referenceLux,referencePpfd,hours){
   return {ppfd:value,withinRange:ratio>=0.5&&ratio<=2,dli:h!==null&&h>=1&&h<=24?calculateStableLight({ppfd:value,hours:h}).dli:null};
 }
 const phoneSource=$('phoneLightSource'),phoneLux=$('phoneLux'),phoneReferenceLux=$('phoneReferenceLux'),phoneReferencePpfd=$('phoneReferencePpfd'),phoneContext=$('phoneReferenceContext'),phoneStatus=$('phoneLightStatus');
-let phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneError='';
+let phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneError='',phoneSamples=[];
+const PHONE_WINDOW_COUNT=5,PHONE_MAX_GAP=1500,PHONE_MIN_SPAN=1000;
+function phoneSampleWindow(lux,at){
+ if(!Number.isFinite(lux)||lux<=0||lux>200000||!Number.isFinite(at)){phoneSamples=[];return;}
+ const last=phoneSamples.at(-1);
+ if(last&&at<=last.at){phoneSamples=[];return;}
+ if(last&&at-last.at>PHONE_MAX_GAP)phoneSamples=[];
+ phoneSamples.push({lux,at});if(phoneSamples.length>PHONE_WINDOW_COUNT)phoneSamples.shift();
+}
+function phoneStableWindow(now){
+ const samples=phoneSamples;
+ if(samples.length!==PHONE_WINDOW_COUNT||now<samples.at(-1).at||now-samples.at(-1).at>PHONE_MAX_GAP||samples.at(-1).at-samples[0].at<PHONE_MIN_SPAN)return null;
+ const mean=samples.reduce((s,x)=>s+x.lux/PHONE_WINDOW_COUNT,0);
+ const cv=Math.sqrt(samples.reduce((s,x)=>s+(x.lux-mean)**2,0)/(PHONE_WINDOW_COUNT-1))/mean;
+ return Number.isFinite(cv)&&cv<=.03?{lux:mean,cv}:null;
+}
+function transferablePhoneLux(){return phoneSource.value==='sensor'?(currentPhoneLux()===null?null:phoneStableWindow(performance.now())?.lux??null):currentPhoneLux();}
 function phoneNumber(el){const raw=el.value.trim();return raw===''?null:Number.isFinite(Number(raw))?Number(raw):null}
 function currentPhoneLux(){if(phoneSource.value==='sensor'&&(!phoneSensor||phoneReadingAt===null||performance.now()-phoneReadingAt>5000))return null;const l=phoneNumber(phoneLux);return l!==null&&l>=0?l:null}
 function renderPhoneLight(){
- const l=currentPhoneLux(),estimate=estimatePhoneLight(l,phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
+ const l=currentPhoneLux(),stable=phoneSource.value==='sensor'?phoneStableWindow(performance.now()):null,transferLux=transferablePhoneLux(),estimate=estimatePhoneLight(transferLux,phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
+ const stability=phoneSource.value!=='sensor'?'Manual lux: no phone-sensor stability check.':stable&&l!==null?'Stable window · mean '+stable.lux.toLocaleString(undefined,{maximumFractionDigits:1})+' lux · '+(stable.cv*100).toFixed(1)+'% CV.':l===null?'Waiting for fresh sensor readings.':phoneSamples.length<PHONE_WINDOW_COUNT?'Collecting fresh readings: '+phoneSamples.length+' / '+PHONE_WINDOW_COUNT+'. Hold still.':'Waiting for a fresh, stable five-reading window. Hold the phone still or use manual lux.';
+ if($('phoneStabilityStatus').textContent!==stability)$('phoneStabilityStatus').textContent=stability;
  $('phoneLuxOut').textContent=l===null?'—':l.toLocaleString(undefined,{maximumFractionDigits:1});
  $('phoneFcOut').textContent=l===null?'—':(l/10.76391041671).toLocaleString(undefined,{maximumFractionDigits:1});
  $('phonePpfdOut').textContent=estimate&&estimate.withinRange?Math.round(estimate.ppfd)+' est.':'—';
  $('phoneDliOut').textContent=estimate&&estimate.withinRange&&estimate.dli!==null?estimate.dli.toFixed(1):'—';
  const usable=!!estimate&&estimate.withinRange&&!!phoneContext.value.trim();
  $('applyPhoneLux').disabled=!usable;
- const message=phoneError||(phoneSource.value==='sensor'&&l===null?'No fresh sensor reading. Start the sensor or switch to manual lux.':l===null?'Enter a valid measured lux value.':!estimate?'Enter a valid paired lux/PPFD reference. Estimates above the supported PPFD range are rejected.':!estimate.withinRange?'Reading is outside the transfer range. Measure another reference at this intensity.':!phoneContext.value.trim()?'Record the sensor and fixture setup before transferring.':'Experimental estimate only; verify against a quantum meter. Transfer explicitly to use this reading.');
+ const message=phoneError||(phoneSource.value==='sensor'&&l===null?'No fresh sensor reading. Start the sensor or switch to manual lux.':l===null?'Enter a valid measured lux value.':transferLux===null?'PPFD transfer unavailable until sensor readings stabilize.':!estimate?'Enter a valid paired lux/PPFD reference. Estimates above the supported PPFD range are rejected.':!estimate.withinRange?'Reading is outside the transfer range. Measure another reference at this intensity.':!phoneContext.value.trim()?'Record the sensor and fixture setup before transferring.':'Experimental estimate only; verify against a quantum meter. Transfer explicitly to use this reading.');
  if(phoneStatus.textContent!==message)phoneStatus.textContent=message;
 }
 function stopPhoneSensor(){
  const active=phoneSensor;phoneSensor=null;if(active){try{active.stop()}catch{}}
  if(typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-stop'));
- if(phoneTimer!==null){clearInterval(phoneTimer);phoneTimer=null}phoneReadingAt=null;
+ if(phoneTimer!==null){clearInterval(phoneTimer);phoneTimer=null}phoneReadingAt=null;phoneSamples=[];
  if(phoneSource.value==='sensor')phoneLux.value='';
  $('startPhoneLux').disabled=phoneSource.value!=='sensor';$('stopPhoneLux').disabled=true;renderPhoneLight();
 }
@@ -204,13 +222,14 @@ $('startPhoneLux').addEventListener('click',()=>{
   active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
    const lux=active.illuminance;
    const valid=typeof lux==='number'&&Number.isFinite(lux)&&lux>=0;
-   phoneReadingAt=valid?performance.now():null;
+   const at=performance.now();phoneReadingAt=valid?at:null;
+   phoneSampleWindow(valid?lux:null,at);
    phoneLux.value=valid?String(lux):'';
    renderPhoneLight();
    if(valid&&typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux}}))});
   active.addEventListener('error',()=>{if(phoneSensor!==active)return;phoneError='Sensor access failed or was denied. Switch to manual lux.';stopPhoneSensor()});
   active.start();if(phoneSensor!==active)return;
-  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,1000);renderPhoneLight();
+  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,250);renderPhoneLight();
  }catch{phoneError='Ambient sensor is unavailable. Switch to manual lux.';stopPhoneSensor()}
 });
 $('stopPhoneLux').addEventListener('click',()=>{phoneError='';stopPhoneSensor()});
@@ -219,10 +238,10 @@ window.addEventListener('pagehide',()=>{if(phoneSensor)stopPhoneSensor()});
 $('phoneOptions').addEventListener('toggle',event=>{if(!event.target.open&&phoneSensor)stopPhoneSensor()});
 document.addEventListener('lightlab:viewchange',event=>{if(event.detail?.view!=='meter'&&phoneSensor)stopPhoneSensor()});
 $('applyPhoneLux').addEventListener('click',()=>{
- const estimate=estimatePhoneLight(currentPhoneLux(),phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
+ const estimate=estimatePhoneLight(transferablePhoneLux(),phoneNumber(phoneReferenceLux),phoneNumber(phoneReferencePpfd),phoneNumber(hours));
  if(!estimate||!estimate.withinRange||!phoneContext.value.trim()){renderPhoneLight();return}
  ppfd.value=String(Math.round(estimate.ppfd));method.value=phoneSource.value==='sensor'?'phone':'estimate';
- logMeasurementType.value='ppfd';logMeasurementType.dispatchEvent(new Event('change'));sensorModel.value=('Lux estimate: '+phoneContext.value.trim()).slice(0,100);
+ logMeasurementType.value='ppfd';logMeasurementType.dispatchEvent(new Event('change'));sensorModel.value=((phoneSource.value==='sensor'?'Stable-window lux estimate: ':'Manual lux estimate: ')+phoneContext.value.trim()).slice(0,100);
  ppfd.dispatchEvent(new Event('input'));phoneStatus.textContent='Estimated PPFD transferred. This is not an ePAR or direct quantum measurement.';
 });
 renderPhoneLight();
