@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import {computeSpectralCct} from './planckian-cct.mjs';
+if(process.argv.length!==3)throw Error('Usage: node validate-cct.mjs CIE_xyz_1931_2deg.csv');
+const data=fs.readFileSync(process.argv[2]);
+const report=(x,y)=>({schema:'thc-light-spectral-result@1',status:'computed-from-supplied-calibrated-spectrum-not-certified',XYZ:{X:x/y,Y:1,Z:(1-x-y)/y}});
+const a=computeSpectralCct(report(.44757,.40745),data);
+const d65=computeSpectralCct(report(.3127,.3290),data);
+assert.ok(a&&Math.abs(a.kelvin-2856)<10&&Math.abs(a.duv)<.0002,'Illuminant A benchmark');
+assert.ok(d65&&Math.abs(d65.kelvin-6504)<20&&Math.abs(d65.duv-.0032)<.0003,'D65 benchmark');
+assert.equal(computeSpectralCct(report(.65,.30),data)?.kelvin,null);
+console.log(JSON.stringify({illuminantA:a,D65:d65},null,2));

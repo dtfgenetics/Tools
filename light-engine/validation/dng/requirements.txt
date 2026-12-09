@@ -1,0 +1,2 @@
+numpy==2.2.6
+dngparser @ git+https://github.com/JonahZeng/dngparser.git@ee07611c0940f6b88bf3c9c2fd5c253db3193930

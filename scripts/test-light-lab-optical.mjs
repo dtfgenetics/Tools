@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {readExposureMetadata,analyzeOpticalFrame,summarizeOpticalWindow} from '../site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
+function fixture(le=true){
+ const bytes=new ArrayBuffer(84),v=new DataView(bytes);
+ v.setUint16(0,0xffd8);v.setUint16(2,0xffe1);v.setUint16(4,80);v.setUint32(6,0x45786966);v.setUint16(10,0);
+ const t=12,u16=(o,x)=>v.setUint16(t+o,x,le),u32=(o,x)=>v.setUint32(t+o,x,le);
+ u16(0,le?0x4949:0x4d4d);u16(2,42);u32(4,8);u16(8,1);
+ u16(10,0x8769);u16(12,4);u32(14,1);u32(18,26);u32(22,0);
+ u16(26,3);
+ const tag=(o,id,type,val)=>{u16(o,id);u16(o+2,type);u32(o+4,1);if(type===3)u16(o+8,val);else u32(o+8,val)};
+ tag(28,0x829a,5,70);tag(40,0x829d,5,78);tag(52,0x8827,3,100);u32(64,0);
+ // expand to include both rationals and JPEG EOI
+ const out=new ArrayBuffer(100);new Uint8Array(out).set(new Uint8Array(bytes));const w=new DataView(out);w.setUint16(4,94);
+ w.setUint32(t+70,1,le);w.setUint32(t+74,100,le);w.setUint32(t+78,28,le);w.setUint32(t+82,10,le);w.setUint16(98,0xffd9);
+ return out;
+}
+function run(assert){
+ for(const endian of [true,false]){const m=readExposureMetadata(fixture(endian));assert(m?.iso===100&&m.exposureSeconds===.01&&m.fNumber===2.8)}
+ assert(readExposureMetadata(new ArrayBuffer(0))===null);
+ assert(readExposureMetadata(fixture().slice(0,50))===null);
+ const zero=fixture();new DataView(zero).setUint32(86,0,true);assert(readExposureMetadata(zero)===null);
+ const bad=fixture();new DataView(bad).setUint32(30,0xffffffff,true);assert(readExposureMetadata(bad)===null);
+ const pixels=new Uint8ClampedArray([100,100,100,255,100,100,100,255]);
+ const good=analyzeOpticalFrame(pixels,2,1);assert(Math.abs(good.mean-100)<1e-9&&good.channelNearLimitFraction===0);
+ const red=analyzeOpticalFrame(new Uint8ClampedArray([255,0,0,255]),1,1);assert(red.channelNearLimitFraction===1&&red.nearWhiteFraction===0);
+ assert(analyzeOpticalFrame(new Uint8ClampedArray([0,0,0,0]),1,1)===null);
+ assert(analyzeOpticalFrame(pixels,1,1)===null);
+ const frames=Array.from({length:5},(_,i)=>({...good,timeMs:i*300}));
+ assert(summarizeOpticalWindow(frames).passesProvisionalQuality);
+ assert(!summarizeOpticalWindow(frames.map((f,i)=>i===2?{...f,mean:150}:f)).passesProvisionalQuality);
+ assert(!summarizeOpticalWindow(frames.map((f,i)=>i===2?{...f,channelNearLimitFraction:.2}:f)).passesProvisionalQuality);
+ assert(summarizeOpticalWindow(frames.slice(0,4))===null);
+ assert(summarizeOpticalWindow(frames.map(f=>({...f,timeMs:0})))===null);
+ assert(summarizeOpticalWindow(frames.map((f,i)=>({...f,timeMs:i*100})))===null);
+}
+let count=0;run(value=>{assert.ok(value,'optical assertion '+(count+1));count++});console.log(count+' optical assertions passed');

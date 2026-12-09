@@ -23,6 +23,8 @@ struct IOSCalibrationLab: View {
     @State private var notice=""
     @State private var freezeConfirmation=false
     @State private var resetConfirmation=false
+    @State private var archives: [IOSCalibrationArchive] = []
+    @State private var rejectedArchives = 0
 
     var body: some View {
         NavigationStack {
@@ -56,6 +58,7 @@ struct IOSCalibrationLab: View {
                             Text("Holdout P95: \(model.fit.p95.formatted(.number.precision(.fractionLength(2))))%")
                             Text(model.fit.screened ? "Experimental screen passed. Not certified." : "Validation failed. No physical-unit estimate.")
                             Button("Use experimental profile") {activate(d);dismiss()}.disabled(camera.running || !model.fit.screened)
+                            Button("Save calibration evidence on device") {archive(d)}.disabled(camera.running)
                         } else { Text("A valid fit and five independent holdout captures are required.") }
                         if let data=try? JSONEncoder().encode(d.corpus),let json=String(data:data,encoding:.utf8) {
                             ShareLink(item:json){Label("Export reference evidence",systemImage:"square.and.arrow.up")}.disabled(camera.running)
@@ -78,9 +81,36 @@ struct IOSCalibrationLab: View {
                         }
                     }
                 }
+                Section("Saved calibration evidence") {
+                    if archives.isEmpty { Text("No completed evidence saved.").foregroundStyle(.secondary) }
+                    if rejectedArchives > 0 {
+                        Text("\(rejectedArchives) invalid archive file(s) withheld.").font(.footnote)
+                    }
+                    ForEach(archives) { record in
+                        VStack(alignment:.leading,spacing:6) {
+                            Text(record.corpus.physicalUnit + " · " + record.corpus.basis.rawValue.uppercased())
+                            Text(record.savedAt.formatted(date:.abbreviated,time:.shortened)).font(.caption)
+                            if let model=record.corpus.rebuild() {
+                                Text(model.fit.screened ? "Experimental screen passed" : "Validation failed").font(.footnote)
+                                Text("Holdout MAPE: \(model.fit.mape.formatted(.number.precision(.fractionLength(2))))%").font(.footnote)
+                            }
+                            if let data=record.encoded(),let json=String(data:data,encoding:.utf8) {
+                                ShareLink(item:json){Label("Export archived evidence",systemImage:"square.and.arrow.up")}
+                            }
+                        }
+                    }.onDelete { offsets in
+                        for record in offsets.map({archives[$0]}) {
+                            do { try LocalCalibrationArchive.remove(record) }
+                            catch { notice="Could not delete evidence: " + error.localizedDescription }
+                        }
+                        refreshArchives()
+                    }
+                    Text("Archived evidence is for review and export only. It cannot activate a live profile.").font(.footnote)
+                }.disabled(camera.running)
                 if !notice.isEmpty {Text(notice).font(.footnote)}
-                Text("Experimental processed-camera calibration, not a certified meter. Keep this app open for the same-clock experiment; export before quitting. No photos are stored.").font(.footnote)
+                Text("Experimental processed-camera calibration, not a certified meter. Keep this app open for the same-clock experiment. Save completed evidence for later review. No photos are stored.").font(.footnote)
             }.navigationTitle("Reference calibration")
+                .task { refreshArchives() }
                 .toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){pending=nil;camera.stop();dismiss()}}}
                 .confirmationDialog("Freeze fit points?",isPresented:$freezeConfirmation,titleVisibility:.visible){
                     Button("Begin independent holdout"){if draft?.beginHoldout() == true {confirmed=false;notice="Fit frozen. Begin a separate reference validation session."}}
@@ -102,4 +132,22 @@ struct IOSCalibrationLab: View {
                 .onDisappear{pending=nil;camera.stop()}
         }
     }
+    private func refreshArchives() {
+        do {
+            let listing=try LocalCalibrationArchive.list()
+            archives=listing.records;rejectedArchives=listing.rejected
+        } catch {notice="Could not read saved evidence: " + error.localizedDescription}
+    }
+
+    private func archive(_ draft: IOSCalibrationDraft) {
+        guard let record=IOSCalibrationArchive(corpus:draft.corpus) else {
+            notice="Complete the reference evidence before saving.";return
+        }
+        do {
+            try LocalCalibrationArchive.save(record)
+            notice="Calibration evidence saved on this device."
+            refreshArchives()
+        } catch {notice="Could not save evidence: " + error.localizedDescription}
+    }
+
 }

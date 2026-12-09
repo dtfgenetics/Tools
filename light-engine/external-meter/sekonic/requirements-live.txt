@@ -1,0 +1,2 @@
+# Optional desktop-only dependency, installed into an isolated environment.
+skreader @ git+https://github.com/akares/skreader-py.git@ef7c62e342c978be2c07c3a9114f671a76c6c3f3
