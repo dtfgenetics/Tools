@@ -743,7 +743,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       cameraEstimate=cameraCalibration?.measure(frames,cameraSettingsKey(exposureInfo(track()).settings),now)||null;renderCameraCalibration();
       const summary=summarizeOpticalWindow(frames);
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
-      say('Camera active. Image diagnostics are not light units; use the reference calibration section for an experimental PPFD estimate.');
+      say('Camera active. Image diagnostics are not lux or PPFD; use the reference calibration section for an experimental PPFD estimate.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
   async function begin(deviceId=''){
