@@ -28,7 +28,7 @@ assert.equal(delayedStream.accept(packet(2),-1),null);
 assert.equal(delayedStream.accept(packet(2)).sequence,2);
 
 let clock=0,serial=0,reads=0,disconnects=0;
-const tasks=new Map(),readings=[],statuses=[],events=new Map();
+const tasks=new Map(),readings=[],timings=[],statuses=[],events=new Map();
 const schedule=(fn,ms)=>{tasks.set(++serial,{fn,at:clock+ms});return serial};
 const cancel=id=>tasks.delete(id);
 async function advance(ms){const end=clock+ms;while(true){
@@ -40,11 +40,14 @@ const characteristic={properties:{read:true},readValue:async()=>packet(++reads)}
 const gatt={connected:false,async connect(){this.connected=true;return this},async getPrimaryService(id){assert.equal(id,SERVICE);return {async getCharacteristic(id){assert.equal(id,READING);return characteristic}}},disconnect(){this.connected=false;disconnects++}};
 const device={gatt,addEventListener:(k,v)=>events.set(k,v),removeEventListener:(k)=>events.delete(k)};
 const bt={async requestDevice(options){assert.equal(options.filters[0].services[0],SERVICE);return device}};
-const config={schedule,cancel,now:()=>clock,onReading:r=>readings.push(r),onStatus:s=>statuses.push(s)};
+const config={schedule,cancel,now:()=>clock,onReading:(r,t)=>{readings.push(r);if(r)timings.push(t)},onStatus:s=>statuses.push(s)};
 const meter=createWebExternalMeter({...config,bluetooth:bt});
 assert.equal(await meter.connect(),true);
 await Promise.resolve();
 assert.equal(readings.at(-1).value,800);
+assert.equal(timings.at(-1).receivedAt,0);
+assert.equal(timings.at(-1).sampledAt,-100);
+assert.equal(timings.at(-1).expiresAt,1400);
 assert.equal(meter.connected,true);
 assert.equal(await meter.connect(),false);
 await advance(1000);
