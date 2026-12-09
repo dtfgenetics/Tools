@@ -30,5 +30,6 @@ jobs:
         run: |
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/spatial-raw"
-          javac -d "$RUNNER_TEMP/spatial-raw" app/src/main/java/com/dtfgenetics/lightlab/SpatialRawStats.java tests/SpatialRawStatsTest.java
+          javac -d "$RUNNER_TEMP/spatial-raw" app/src/main/java/com/dtfgenetics/lightlab/SpatialRawStats.java tests/SpatialRawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/DarkPairStats.java tests/DarkPairStatsTest.java
           java -cp "$RUNNER_TEMP/spatial-raw" SpatialRawStatsTest
+          java -cp "$RUNNER_TEMP/spatial-raw" DarkPairStatsTest
