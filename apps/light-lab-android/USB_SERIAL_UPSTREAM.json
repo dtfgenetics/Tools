@@ -1,0 +1,47 @@
+{
+  "upstream": "https://github.com/mik3y/usb-serial-for-android",
+  "commit": "18be5076eac9609e05fc6f8eb8364c4c97a34695",
+  "files": [
+    {
+      "path": "driver/CdcAcmSerialDriver.java",
+      "originalSha": "767e28e64da70586e3ea85b96ce43d35d76ef635",
+      "modified": false
+    },
+    {
+      "path": "driver/CommonUsbSerialPort.java",
+      "originalSha": "610a151e77e1d143b002052926d3c6b0a616c1a3",
+      "modified": false
+    },
+    {
+      "path": "driver/UsbSerialPort.java",
+      "originalSha": "2eccdf7fb4c40539b40786aaceb7f01fa0f8ee13",
+      "modified": true
+    },
+    {
+      "path": "driver/UsbSerialDriver.java",
+      "originalSha": "78c166555d29b2878f0fabbc9e738b9679bc5c91",
+      "modified": false
+    },
+    {
+      "path": "driver/SerialTimeoutException.java",
+      "originalSha": "53304bcbb6bf837750b2cef4c76f1af3cc2338a1",
+      "modified": false
+    },
+    {
+      "path": "util/UsbUtils.java",
+      "originalSha": "e019ef1505015e9acc52de917d7bf7644189f376",
+      "modified": false
+    },
+    {
+      "path": "util/HexDump.java",
+      "originalSha": "ddf8f0f5302e3358121308193e0443f312de0b59",
+      "modified": false
+    },
+    {
+      "path": "util/MonotonicClock.java",
+      "originalSha": "befc3dcb8aa5f14615dc242aee5666e72da87751",
+      "modified": false
+    }
+  ],
+  "notes": "Minimal CDC/ACM subset. UsbSerialPort.java removes only the AndroidX IntDef import and compile-time annotation to avoid a new dependency. HexDump carries original Apache-2.0 AOSP header. Both licenses packaged."
+}
