@@ -50,6 +50,7 @@ struct IOSMapHistory: View {
                 if let data=try? JSONEncoder().encode(item),let json=String(data:data,encoding:.utf8){
                     ShareLink(item:json){Label("Export map evidence",systemImage:"square.and.arrow.up")}
                 }
+                DisclosureGroup("3D intensity chart"){IOSGridColumnChart(grid:grid)}
                 Text("Read-only. A saved map cannot be resumed as a new measurement session.").font(.footnote)
             }.padding()
         }.navigationTitle("Saved map")

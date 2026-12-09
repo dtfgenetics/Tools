@@ -47,6 +47,7 @@ struct IOSCanopyMap: View {
                         Text("Min \(low.formatted(.number.precision(.fractionLength(1)))) · Mean \(mean.formatted(.number.precision(.fractionLength(1)))) · Max \(high.formatted(.number.precision(.fractionLength(1))))").font(.footnote)
                     }
                     if let u=g.uniformity {Text("Complete-grid min/mean uniformity: \(u.formatted(.percent.precision(.fractionLength(1))))")}
+                    if g.count>0 {DisclosureGroup("3D intensity chart"){IOSGridColumnChart(grid:g)}}
                     if camera.running {Button("Cancel point",role:.cancel){grid?.cancel();camera.stop();notice="Point cancelled."}}
                     if let json=export(g),g.count>0 {
                         ShareLink(item:json){Label("Export measured map JSON",systemImage:"square.and.arrow.up")}.disabled(camera.running)
