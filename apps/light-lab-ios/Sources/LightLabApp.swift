@@ -237,8 +237,12 @@ struct MeterHome: View {
                 }
             }
             Section("Calibration") {
+                NavigationLink("Experimental Bayer RAW diagnostics"){IOSBayerDiagnosticView()}
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
                 Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
+            }
+            Section("Advanced analysis") {
+                NavigationLink("Light variation") { IOSTemporalLab() }
             }
             Section("Privacy and access") {
                 Text("Free, offline diagnostics. No account required. Saved readings stay on this device unless shared.")
