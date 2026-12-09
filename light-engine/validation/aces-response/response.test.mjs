@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {readRelative,relativeResponse,compareSpectra,gaussian} from './response.mjs';
+const c=Array.from({length:81},()=>[1,2,3]),s=Array(81).fill(1);
+const r=relativeResponse(c,s);
+assert.ok(Math.abs(r.channelShares[0]-1/6)<1e-12);
+assert.deepEqual(relativeResponse(c,s.map(v=>v*2)),r);
+assert.equal(compareSpectra(c,{flat:s})[0].responseRatioToFlat,1);
+assert.throws(()=>relativeResponse(c,Array(81).fill(0)),/PAR/);
+assert.throws(()=>relativeResponse(c,s.slice(1)),/input/);
+assert.throws(()=>relativeResponse(c,new Array(81)),/input/);
+assert.throws(()=>relativeResponse(c,s.map(()=>-1)),/input/);
+assert.throws(()=>gaussian(399),/spectrum/);
+const src={header:{license:"Apache-2.0"},spectral_data:{units:"relative",index:{main:["R","G","B"]},data:{main:Object.fromEntries(c.map((v,i)=>[380+5*i,v]))}}};
+assert.deepEqual(readRelative(src,["R","G","B"]),c);
+assert.throws(()=>readRelative(src,["power"]),/source/);
+delete src.spectral_data.data.main["400"];assert.throws(()=>readRelative(src,["R","G","B"]),/grid/);
+console.log("11 spectral response assertions passed");

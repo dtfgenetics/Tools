@@ -91,14 +91,14 @@ if (diagnosticIntakeSchema) {
 }
 
 const index = read('index.html');
-const anatomyIndexPath = '/atlas/atlas-anatomy-index-v1.js';
-const anatomyIndexDigest = createHash('sha256')
-  .update(read('atlas-anatomy-index-v1.js')).digest('hex').slice(0, 16);
-const anatomyIndexSources = [...index.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)]
-  .map(match => match[1])
-  .filter(src => src === anatomyIndexPath || src.startsWith(anatomyIndexPath + '?'));
-ok(anatomyIndexSources.length === 1 && anatomyIndexSources[0] === anatomyIndexPath + '?v=' + anatomyIndexDigest,
-  `The Atlas anatomy script must load exactly once with its current content version (?v=${anatomyIndexDigest}).`);
+const scriptSources = [...index.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/gi)].map(match => match[1]);
+for (const file of ['atlas-anatomy-index-v1.js', 'atlas-v3.js']) {
+  const url = '/atlas/' + file;
+  const digest = createHash('sha256').update(read(file)).digest('hex').slice(0, 16);
+  const sources = scriptSources.filter(src => src === url || src.startsWith(url + '?'));
+  ok(sources.length === 1 && sources[0] === url + '?v=' + digest,
+    `The Atlas script ${file} must load exactly once with its current content version (?v=${digest}).`);
+}
 for (const token of [
   '/atlas/atlas-v5.css',
   '/atlas/atlas-3d-bootstrap.js',

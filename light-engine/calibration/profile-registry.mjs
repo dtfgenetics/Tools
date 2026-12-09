@@ -4,7 +4,7 @@ import {validateProfile,estimate,scoreHoldout} from './core.mjs';
 
 const text=v=>typeof v==='string'&&v.trim().length>0&&v.length<=200;
 const bases=new Set(['ppfd','eppfd','lux']);
-const physicalKeys=['physicalUnitId','manufacturer','deviceModel','firmware','cameraId','method','diffuserId','spectrumId','signalVersion','basis','actualIso','actualExposureNs','whiteLevel','width','height','cfa'];
+const physicalKeys=['physicalUnitId','manufacturer','deviceModel','firmware','firmwareFingerprint','cameraId','method','diffuserId','spectrumId','signalVersion','basis','requestedIso','requestedExposureNs','actualIso','actualExposureNs','whiteLevel','width','height','cfa'];
 const same=(a,b)=>!!a&&!!b&&physicalKeys.every(k=>a[k]===b[k])&&Array.isArray(a.paritySampleCount)&&Array.isArray(b.paritySampleCount)&&a.paritySampleCount.length===4&&a.paritySampleCount.every((v,i)=>v===b.paritySampleCount[i]);
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
@@ -17,10 +17,25 @@ function deriveCapture(setup,capture){
  if(series.frames.length!==10)return {reason:'incomplete-capture'};
  if(!summary.stableWithinProvisional2Percent)return {reason:'unstable-signal'};
  const f=series.frames[0],last=series.frames.at(-1);
+ // Match the native Android import guard rather than trusting claimed frame settings.
+ const firmwareValid=v=>typeof v==='string'&&v.trim().length>0&&v.length<=512;
+ if(!firmwareValid(f.firmwareFingerprint)||!Number.isSafeInteger(f.requestedIso)||f.requestedIso!==f.actualIso||
+    !Number.isSafeInteger(f.requestedExposureNs)||f.requestedExposureNs<=0||f.requestedExposureNs>500000000||
+    f.requestedExposureNs%1000!==0||Math.abs(f.actualExposureNs-f.requestedExposureNs)>.02*f.requestedExposureNs||
+    series.frames.some(x=>x.firmwareFingerprint!==f.firmwareFingerprint||x.requestedIso!==f.requestedIso||x.requestedExposureNs!==f.requestedExposureNs))
+  return {reason:'native-setting-mismatch'};
+ if(f.width<2||f.height<2||f.width*f.height>30000000)return {reason:'native-layout-mismatch'};
+ const step=Math.max(2,(Math.floor(Math.max(f.width,f.height)/100)+1)&~1);
+ const x0=Math.floor(f.width/10)&~1,y0=Math.floor(f.height/10)&~1;
+ const nx=f.width-2*x0<2?0:1+Math.floor((f.width-2*x0-2)/step);
+ const ny=f.height-2*y0<2?0:1+Math.floor((f.height-2*y0-2)/step);
+ if(nx*ny<=0||f.paritySampleCount.some(v=>v!==nx*ny))return {reason:'native-layout-mismatch'};
+ if(series.frames.some(x=>!/^0$|^[1-9][0-9]{0,18}$/.test(x.timestampNs)||BigInt(x.timestampNs)>9223372036854775807n))
+  return {reason:'native-timestamp-mismatch'};
  if(series.frames.some(x=>x.fullArrayParityAligned!==true))return {reason:'unaligned-sensor-layout'};
- const context={physicalUnitId:setup.physicalUnitId,manufacturer:f.manufacturer,deviceModel:f.deviceModel,firmware:f.buildId,cameraId:f.cameraId,
+ const context={physicalUnitId:setup.physicalUnitId,manufacturer:f.manufacturer,deviceModel:f.deviceModel,firmware:f.buildId,firmwareFingerprint:f.firmwareFingerprint,cameraId:f.cameraId,
  method:'android-raw-fixed-iso',diffuserId:setup.diffuserId,spectrumId:setup.spectrumId,signalVersion:'parity-mean-counts-per-second@1',basis:setup.referenceBasis,
- actualIso:f.actualIso,actualExposureNs:f.actualExposureNs,whiteLevel:f.whiteLevel,width:f.width,height:f.height,cfa:f.cfa,paritySampleCount:[...f.paritySampleCount]};
+ requestedIso:f.requestedIso,requestedExposureNs:f.requestedExposureNs,actualIso:f.actualIso,actualExposureNs:f.actualExposureNs,whiteLevel:f.whiteLevel,width:f.width,height:f.height,cfa:f.cfa,paritySampleCount:[...f.paritySampleCount]};
  const signal=summary.perSite.reduce((a,r)=>a+r.countsPerSecond/4,0);
  if(!Number.isFinite(signal)||signal<=0)return {reason:'invalid-signal'};
  return {context,signal,quality:'accepted',start:BigInt(f.timestampNs),end:BigInt(last.timestampNs)};

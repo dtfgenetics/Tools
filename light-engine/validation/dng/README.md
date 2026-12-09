@@ -1,0 +1,5 @@
+# Trusted local DNG diagnostics
+
+Optional desktop integration of MIT dngparser pinned to ee07611c0940f6b88bf3c9c2fd5c253db3193930; original license retained. Install requirements in a separate virtual environment. Transitive and build dependencies are not locked. This is not a native iOS RAW camera implementation. The C++ decoder is not audited for hostile input; only inspect trusted local camera files, preferably in an isolated process. The file-size gate is not a pre-decode memory bound.
+
+Run python inspect_dng.py FILE.dng --trusted-local-file. Metadata and parity diagnostics only. Bayer coordinates refer to the decoded array; no black subtraction, linearization, opcode application, gain normalization, phone calibration or physical-unit inference. LinearRaw (including possible ProRAW) is separately labeled, and never treated as Bayer. No pixel arrays, serial numbers or file paths are exported. Synthetic array tests do not verify real DNG decoding. CI tests the adapter and imports the pinned dependency; real device DNG fixtures are still required.

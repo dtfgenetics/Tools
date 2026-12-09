@@ -1,0 +1,22 @@
+name: Light Lab SeaBreeze reference acquisition
+on:
+  pull_request:
+    paths:
+      - 'light-engine/external-meter/seabreeze/**'
+      - '.github/workflows/light-lab-seabreeze.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquisition-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python light-engine/external-meter/seabreeze/test_capture.py

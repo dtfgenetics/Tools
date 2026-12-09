@@ -1,0 +1,25 @@
+name: Light Lab spectral diffuser and uncertainty
+on:
+  pull_request:
+    paths:
+      - 'light-engine/calibration/diffuser-transmission*'
+      - 'light-engine/calibration/correlated-uncertainty.mjs'
+      - '.github/workflows/light-lab-diffuser-transmission.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  optical-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/calibration/optical-uncertainty.test.mjs
+      - run: node light-engine/calibration/angular-holdout.test.mjs
+      - run: node light-engine/calibration/diffuser-transmission.test.mjs
