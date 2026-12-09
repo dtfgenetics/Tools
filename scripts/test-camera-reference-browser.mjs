@@ -23,7 +23,40 @@ try{
  await page.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
  console.log('Light Lab loaded.');
  assert.match(await page.title(),/Light Lab/);
- await page.click('#phoneOptions > summary');await page.click('#phoneCameraDiagnostics > summary');await page.click('#startPhoneCamera');
+ await page.click('#phoneOptions > summary');await page.click('#phoneCameraDiagnostics > summary');
+ // Accelerate only the new startup watchdogs; retain the real camera lifecycle.
+ await page.evaluate(()=>{
+  const originalTimeout=window.setTimeout.bind(window);window.__lightLabOriginalTimeout=originalTimeout;
+  window.setTimeout=(fn,ms,...args)=>originalTimeout(fn,ms===30000||ms===15000?300:ms,...args);
+  window.__originalGetUserMedia=navigator.mediaDevices.getUserMedia;
+  navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{window.__latePermission=resolve});
+ });
+ await page.click('#startPhoneCamera');
+ await page.waitForFunction(()=>document.querySelector('#phoneCameraStatus').textContent.includes('permission request timed out'));
+ assert.equal(await page.$eval('#startPhoneCamera',e=>e.disabled),false);
+ assert.equal(await page.$eval('#stopPhoneCamera',e=>e.disabled),true);
+ await page.evaluate(async()=>{
+  const late=await window.__originalGetUserMedia({});
+  window.__lateTrack=late.getVideoTracks()[0];window.__latePermission(late);
+  navigator.mediaDevices.getUserMedia=window.__originalGetUserMedia;
+ });
+ await page.waitForFunction(()=>window.__lateTrack.readyState==='ended');
+ assert.equal(await page.$eval('#phoneCameraPreview',e=>e.srcObject),null);
+ // A permission grant followed by stalled playback must release the stream too.
+ await page.evaluate(()=>{
+  const video=document.querySelector('#phoneCameraPreview');
+  window.__originalPlay=video.play;
+  video.play=()=>{window.__previewTrack=video.srcObject.getVideoTracks()[0];return new Promise(()=>{})};
+ });
+ await page.click('#startPhoneCamera');
+ await page.waitForFunction(()=>document.querySelector('#phoneCameraStatus').textContent.includes('preview did not start'));
+ assert.equal(await page.$eval('#startPhoneCamera',e=>e.disabled),false);
+ assert.equal(await page.$eval('#phoneCameraPreview',e=>e.srcObject),null);
+ assert.equal(await page.evaluate(()=>window.__previewTrack.readyState),'ended');
+ await page.evaluate(()=>{document.querySelector('#phoneCameraPreview').play=window.__originalPlay});
+ // Keep the normal startup time budget for the full calibration regression.
+ await page.evaluate(()=>{window.setTimeout=window.__lightLabOriginalTimeout||window.setTimeout});
+ await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#phoneCameraPreview').srcObject!==null,{timeout:15000});
  console.log('Camera stream active.');
  for(const id of ['cameraCalDiffuser','cameraCalSpectrum','cameraCalGeometry','cameraCalInstrument'])await page.type('#'+id,'test setup');
