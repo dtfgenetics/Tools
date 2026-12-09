@@ -81,7 +81,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button calibrationCapture, calibrationSetup, calibrationExport, calibrationHoldout;
     private final class Run {
         String id; CameraCharacteristics chars; CameraDevice device; CameraCaptureSession session;
-        ImageReader reader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
+        ImageReader reader, auxiliaryReader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
         Size size;
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive, temporal;
@@ -382,20 +382,56 @@ public final class MainActivity extends Activity implements SensorEventListener 
             },handler);
             handler.postDelayed(()->{if(run==r&&r.sequence==0)finish(r,"Camera setup timed out");},12000);
             cameras.openCamera(r.id,new CameraDevice.StateCallback(){
-                public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r);}
+                public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r,false);}
                 public void onDisconnected(CameraDevice d){d.close();finish(r,"Camera disconnected");}
                 public void onError(CameraDevice d,int error){d.close();finish(r,"Camera error "+error);}
             },handler);
         } catch(Exception e){if(run==r)finish(r,e.getMessage());else {output.setText("Cannot capture: "+e.getMessage());if(r.daily!=null)dailyStatus.setText("Stationary run unavailable: "+e.getMessage());}}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==42){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&visible)begin();else {pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=false;output.setText("Camera permission not granted");}}}
-    private void configure(Run r){
-        try{r.device.createCaptureSession(Collections.singletonList(r.reader.getSurface()),new CameraCaptureSession.StateCallback(){
-            public void onConfigured(CameraCaptureSession s){if(run!=r){s.close();return;}r.session=s;
-                requestFrame(r);
+    private void configure(Run r,boolean auxiliary){
+        if(run!=r)return;
+        try{
+            if(auxiliary){
+                StreamConfigurationMap map=r.chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size[] supported=map==null?null:map.getOutputSizes(ImageFormat.YUV_420_888);
+                Size size=supported==null?null:Arrays.stream(supported)
+                    .filter(candidate->Math.max(candidate.getWidth(),candidate.getHeight())<=640
+                        &&Math.min(candidate.getWidth(),candidate.getHeight())<=480)
+                    .max(Comparator.comparingLong(candidate->(long)candidate.getWidth()*candidate.getHeight()))
+                    .orElse(null);
+                if(size==null){
+                    finish(r,"RAW-only session rejected and no small YUV stream is available");
+                    return;
+                }
+                output.setText("Retrying RAW setup with an auxiliary camera stream…");
+                r.auxiliaryReader=ImageReader.newInstance(size.getWidth(),size.getHeight(),ImageFormat.YUV_420_888,2);
+                r.auxiliaryReader.setOnImageAvailableListener(reader->{
+                    if(run!=r)return;
+                    try(Image ignored=reader.acquireLatestImage()){
+                        // Drain the auxiliary stream without reading or retaining any pixels.
+                    }catch(RuntimeException e){finish(r,"Auxiliary camera stream failed: "+e.getClass().getSimpleName());}
+                },handler);
             }
-            public void onConfigureFailed(CameraCaptureSession s){s.close();finish(r,"RAW-only session unsupported");}
-        },handler);}catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
+            List<android.view.Surface> surfaces=auxiliary
+                ?Arrays.asList(r.reader.getSurface(),r.auxiliaryReader.getSurface())
+                :Collections.singletonList(r.reader.getSurface());
+            r.device.createCaptureSession(surfaces,new CameraCaptureSession.StateCallback(){
+                @Override public void onConfigured(CameraCaptureSession s){
+                    if(run!=r){s.close();return;}
+                    r.session=s;
+                    requestFrame(r);
+                }
+                @Override public void onConfigureFailed(CameraCaptureSession s){
+                    s.close();
+                    if(auxiliary)finish(r,"Camera rejected both RAW stream configurations");
+                    else configure(r,true);
+                }
+            },handler);
+        }catch(IllegalArgumentException e){
+            if(auxiliary)finish(r,"Camera rejected both RAW stream configurations");
+            else configure(r,true);
+        }catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
     }
     private void requestFrame(Run r){
         if(run!=r||!visible)return;
@@ -405,6 +441,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         r.frameWatchdog=()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq)finish(r,"Frame "+seq+" timed out");};
         handler.postDelayed(r.staleWatchdog,2000);handler.postDelayed(r.frameWatchdog,12000);
                 try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
+                    if(r.auxiliaryReader!=null)b.addTarget(r.auxiliaryReader.getSurface());
                     b.set(CaptureRequest.CONTROL_MODE,CameraMetadata.CONTROL_MODE_OFF);
                     b.set(CaptureRequest.CONTROL_AE_MODE,CameraMetadata.CONTROL_AE_MODE_OFF);
                     b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_OFF);
@@ -1013,5 +1050,5 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 JSONObject j=new JSONObject().put("schema","thc-light-session-summary@1").put("status","experimental-not-certified").put("basis",s.basis()).put("unit",r.profile.unit()).put("setup",r.profile.setup).put("cameraId",r.id).put("firmwareFingerprint",Build.FINGERPRINT).put("iso",r.profile.iso).put("actualExposureNs",r.profile.exposure).put("holdoutMapePercent",r.profile.fit.mape).put("startedEpochMs",r.startedEpochMs).put("endedEpochMs",System.currentTimeMillis()).put("samples",s.count()).put("minimum",s.min()).put("maximum",s.max()).put("sampleMean",s.mean()).put("coveredSeconds",s.coveredSeconds()).put("measuredDoseMolPerM2",s.dose()==null?JSONObject.NULL:s.dose());
                 history.save(j);message=(message==null?"Session ended":message)+" • experimental session saved";
             }catch(Exception e){message=(message==null?"Session ended":message)+" • history save failed: "+e.getMessage();}
-        }if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null){r.image.close();r.image=null;}r.result=null;if(r.reader!=null){if(r.processing)r.readerCloseDeferred=true;else{r.reader.close();r.reader=null;}}capture.setEnabled(ids.length>0);temporalCapture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
+        }if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.auxiliaryReader!=null){r.auxiliaryReader.close();r.auxiliaryReader=null;}if(r.image!=null){r.image.close();r.image=null;}r.result=null;if(r.reader!=null){if(r.processing)r.readerCloseDeferred=true;else{r.reader.close();r.reader=null;}}capture.setEnabled(ids.length>0);temporalCapture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
 }
