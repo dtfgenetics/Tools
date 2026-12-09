@@ -47,14 +47,22 @@
 <section class="panel"><h2>Daily light exposure</h2><div class="clock" aria-label="Photoperiod visualization"><div class="clockfill" id="clockfill"></div></div><p class="muted"><span id="hoursLabel">12</span> hours light in a 24-hour day</p><div class="metrics lightlab-dli-primary"><div class="metric"><b id="dliValue">—</b><span>Calculated DLI · mol/m²/day</span></div></div><details class="lightlab-disclosure"><summary>DLI targets and light pattern</summary><div class="lightlab-disclosure-body"><div class="fields"><div class="field"><label for="targetDli">Target DLI (optional)</label><input id="targetDli" type="number" min="0" max="150" step=".1" placeholder="e.g. 30" inputmode="decimal"></div><div class="field"><label for="lightPattern">Light pattern</label><select id="lightPattern"><option value="constant">Stable electric-light output</option><option value="variable">Sunlight / variable output</option></select></div></div><div class="metrics"><div class="metric"><b id="requiredPpfd">—</b><span>PPFD for your target DLI</span></div><div class="metric"><b id="stageContext">—</b><span>Stage context</span></div><div class="metric"><b id="confidence">—</b><span>Measurement context</span></div></div></div></details><div class="learnline"><strong>Why it changes</strong><span id="dliCaution">At the same PPFD, a longer photoperiod increases DLI. This shortcut assumes PPFD is stable while the lights are on; variable sunlight or dimming schedules require integrated measurements over time.</span></div></section></div><details class="lightlab-disclosure" id="phoneOptions"><summary>Use your phone · experimental</summary><div class="lightlab-disclosure-body"><section class="panel" id="phone-light-meter" aria-labelledby="phoneLightTitle">
 <h2 id="phoneLightTitle">Use your phone (experimental)</h2>
 <div class="learnline" style="margin-top:0"><strong>Camera mode · no app installation</strong> Check image brightness and near-white clipping. Automatic exposure and processing can change the result independently of light intensity. This mode does not measure lux or PPFD.</div>
+<div class="field"><label for="phoneCameraFacing">Camera</label><select id="phoneCameraFacing"><option value="environment">Rear camera (preferred)</option><option value="user">Front camera (preferred)</option></select></div>
 <div class="toolbar"><button class="toolbtn primary" type="button" id="startPhoneCamera">Start phone camera</button><button class="toolbtn" type="button" id="stopPhoneCamera" disabled>Stop camera</button></div>
 <video id="phoneCameraPreview" aria-label="Local camera preview" muted playsinline hidden style="width:100%;max-height:220px;object-fit:contain;margin-top:12px;border-radius:12px;background:#07170f"></video>
 <div class="metrics"><div class="metric"><b id="cameraBrightness">—</b><span>Image brightness (0–255)</span></div><div class="metric"><b id="cameraClipping">—</b><span>Near-white pixels</span></div></div>
+<p class="session-status" id="cameraQuality" role="status">Start camera to check frame quality.</p>
 <details id="cameraControls" style="margin-top:12px"><summary>Camera exposure controls (advanced)</summary>
 <p class="muted" id="cameraExposureStatus" role="status">Start the camera to check available controls.</p>
 <div class="toolbar"><button class="toolbtn" type="button" id="lockCameraExposure" disabled>Hold current exposure and ISO</button><button class="toolbtn" type="button" id="unlockCameraExposure" disabled>Return to automatic exposure</button></div>
 <p class="muted">A reported exposure lock is not a calibrated reading. White balance, tone mapping and sensor response may still vary.</p></details>
 <p class="session-status" id="phoneCameraStatus" role="status" aria-live="polite">Camera off. No images are saved or uploaded.</p>
+<details id="cameraPhotoDiagnostics" class="lightlab-disclosure"><summary>Inspect photo exposure metadata (optional)</summary><div class="lightlab-disclosure-body">
+<p class="muted">Choose an original JPEG photograph. ISO, shutter and aperture are read locally, not uploaded. These values are not a light measurement. HEIC and missing metadata are not supported here.</p>
+<div class="field"><label for="cameraPhotoFile">Original JPEG</label><input type="file" id="cameraPhotoFile" accept="image/jpeg,.jpg,.jpeg"></div>
+<p id="cameraPhotoMetadata" class="muted" role="status">No photo selected.</p>
+<button id="cameraPhotoClear" type="button" class="toolbtn">Clear photo metadata</button>
+</div></details>
 <h3 style="margin-top:20px">Lux / PPFD reference mode</h3>
 <p class="muted">Use a supported ambient-light sensor or enter lux from a separate meter. A phone camera image is not a calibrated light reading. Lux measures visible brightness; PPFD requires a reference measurement under the same spectrum and sensor setup.</p>
 <div class="fields">
@@ -427,12 +435,32 @@ diary.addEventListener('click',()=>{
  }catch(error){preview.textContent=error.message||'GrowLens save failed.';}
 });
 </script>
-<script>
+<script type="module">
+import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/assets/thc-light-lab-optical-v1.mjs';
 (() => {
   const el=id=>document.getElementById(id);
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
     brightness=el('cameraBrightness'),clipping=el('cameraClipping'),status=el('phoneCameraStatus');
   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+  const facing=el('phoneCameraFacing'),quality=el('cameraQuality'),photo=el('cameraPhotoFile'),metadata=el('cameraPhotoMetadata');
+  let frames=[],photoGeneration=0;
+  const qualityText=message=>{if(quality.textContent!==message)quality.textContent=message};
+  const resetQuality=()=>{frames=[];qualityText('Collecting fresh frames for image diagnostics.')};
+  function clearPhoto(){photoGeneration++;photo.value='';metadata.textContent='No photo selected.'}
+  photo.addEventListener('change',async()=>{
+    const file=photo.files?.[0],request=++photoGeneration;
+    if(!file){clearPhoto();return}
+    if(file.size<4||file.size>32*1024*1024){metadata.textContent='Choose a JPEG under 32 MiB.';photo.value='';return}
+    metadata.textContent='Reading exposure metadata locally…';
+    try{
+      const m=readExposureMetadata(await file.arrayBuffer());
+      if(request!==photoGeneration)return;
+      metadata.textContent=m?'ISO '+m.iso+' · f/'+m.fNumber+' · '+m.exposureSeconds+' s · unverified metadata, not lux or PPFD.':'JPEG exposure metadata unavailable or unsupported. No light reading produced.';
+    }catch{if(request===photoGeneration)metadata.textContent='Photo could not be read.'}
+    finally{if(request===photoGeneration)photo.value=''}
+  });
+  el('cameraPhotoClear').addEventListener('click',clearPhoto);
+  el('cameraPhotoDiagnostics').addEventListener('toggle',event=>{if(!event.target.open)clearPhoto()});
   function exposurePlan(capabilities,settings){
  const c=capabilities||{},s=settings||{};
  if(!Array.isArray(c.exposureMode)||!c.exposureMode.includes('manual'))return null;
@@ -453,7 +481,7 @@ diary.addEventListener('click',()=>{
   }
   function refreshExposure(){
     const t=track(),{capabilities,settings}=exposureInfo(t);
-    if(heldExposure&&!exposureMatches(heldExposure,settings)){heldExposure=null;exposureFault='Exposure changed or could not be verified; no lock is claimed.'}
+    if(heldExposure&&!exposureMatches(heldExposure,settings)){heldExposure=null;resetQuality();exposureFault='Exposure changed or could not be verified; no lock is claimed.'}
     const plan=exposurePlan(capabilities,settings);
     lock.disabled=!t||exposureBusy||!plan||!!heldExposure||typeof t.applyConstraints!=='function';
     unlock.disabled=!t||exposureBusy||!Array.isArray(capabilities.exposureMode)||!capabilities.exposureMode.includes('continuous')||typeof t.applyConstraints!=='function';
@@ -478,7 +506,7 @@ diary.addEventListener('click',()=>{
   lock.addEventListener('click',()=>changeExposure(true));
   unlock.addEventListener('click',()=>changeExposure(false));
   const say=message=>{if(status.textContent!==message)status.textContent=message};
-  const clear=()=>{brightness.textContent='—';clipping.textContent='—'};
+  const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality()};
   const release=s=>{if(s)for(const track of s.getTracks())track.stop()};
   function end(message='Camera off. No images are saved or uploaded.'){
     generation++;
@@ -487,7 +515,7 @@ diary.addEventListener('click',()=>{
     video.pause();video.srcObject=null;video.hidden=true;
     lastFrame=null;lastFrameAt=0;clear();
     heldExposure=null;exposureBusy=false;exposureFault='';refreshExposure();
-    start.disabled=false;stop.disabled=true;say(message);
+    start.disabled=false;stop.disabled=true;qualityText('Start camera to check frame quality.');say(message);
   }
   function sample(){
     if(!stream)return;
@@ -504,17 +532,18 @@ diary.addEventListener('click',()=>{
       const side=Math.min(video.videoWidth,video.videoHeight);
       ctx.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,64,64);
       const data=ctx.getImageData(0,0,64,64).data;
-      let sum=0,white=0;
-      for(let i=0;i<data.length;i+=4){
-        const y=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
-        sum+=y;if(y>=250)white++;
-      }
-      brightness.textContent=(sum/4096).toFixed(1);
-      clipping.textContent=(100*white/4096).toFixed(1)+'%';
+      const diagnostic=analyzeOpticalFrame(data,64,64);
+      if(!diagnostic){clear();qualityText('Frame rejected.');return}
+      if(frames.length&&now-frames.at(-1).timeMs>1500)resetQuality();
+      frames.push({...diagnostic,timeMs:now});if(frames.length>8)frames.shift();
+      brightness.textContent=diagnostic.mean.toFixed(1);
+      clipping.textContent=(100*diagnostic.nearWhiteFraction).toFixed(1)+'%';
+      const summary=summarizeOpticalWindow(frames);
+      qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
       say('Camera active. Processed image diagnostic only; not lux or PPFD.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
-  start.addEventListener('click',async()=>{
+  async function begin(){
     if(start.disabled)return;
     if(!window.isSecureContext||!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
       say('Camera access is unavailable here. Open the HTTPS site in your phone browser or use manual lux.');return;
@@ -522,7 +551,7 @@ diary.addEventListener('click',()=>{
     const request=++generation;start.disabled=true;stop.disabled=false;clear();
     say('Allow camera access when prompted.');
     try{
-      const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:640},height:{ideal:480}}});
+      const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing.value},width:{ideal:640},height:{ideal:480}}});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
       stream=acquired;refreshExposure();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
@@ -534,12 +563,17 @@ diary.addEventListener('click',()=>{
       if(request!==generation)return;
       end(error?.name==='NotAllowedError'?'Camera permission denied. You can retry or use manual lux.':'Camera unavailable. Try your phone browser or use manual lux.');
     }
+  }
+  start.addEventListener('click',begin);
+  facing.addEventListener('change',()=>{
+    if(start.disabled){end('Switching camera…');void begin()}
   });
   stop.addEventListener('click',()=>end());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)end()});
-  window.addEventListener('pagehide',()=>end());
-  document.addEventListener('lightlab:viewchange',event=>{if(event.detail.view!=='meter')end()});
-  el('phoneOptions').addEventListener('toggle',event=>{if(!event.target.open)end()});
+  const endAll=()=>{end();clearPhoto()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)endAll()});
+  window.addEventListener('pagehide',endAll);
+  document.addEventListener('lightlab:viewchange',event=>{if(event.detail.view!=='meter')endAll()});
+  el('phoneOptions').addEventListener('toggle',event=>{if(!event.target.open)endAll()});
 })();
 </script>
 <script type="module" src="/assets/thc-light-lab-calibration-ui-v1.mjs"></script>
