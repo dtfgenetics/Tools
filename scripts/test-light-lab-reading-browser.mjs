@@ -38,6 +38,13 @@ try{
  assert.equal(rows.length,3);assert.equal(rows[2].source,'manual-lux');assert.equal(rows[2].verification,'experimental-reference-estimate');
  await p.click('[data-light-nav="history"]');await p.reload({waitUntil:'networkidle2'});
  assert.equal(await p.$eval('#lightLogCount',e=>e.textContent),'3');assert.match(await p.$eval('#lightLogStatus',e=>e.textContent),/3 saved/);
+ await p.$eval('#ppfd',e=>{e.value='100';e.dispatchEvent(new Event('input',{bubbles:true}))});await p.click('#startLightAutoLog');
+ assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),false);
+ await p.click('[data-light-nav="more"]');await p.click('#instrumentsOptions > summary');await p.click('[data-ble-connect]');
+ await p.waitForFunction(()=>document.querySelector('[data-ble-use]').disabled===false);await p.click('[data-ble-use]');
+ await p.waitForFunction(()=>location.hash==='#meter');
+ assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true,'transfer must stop an existing auto-log timer immediately');
+ assert.equal((await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]))).length,4);
  assert.deepEqual(errors,[]);
  console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
 }finally{await browser.close()}

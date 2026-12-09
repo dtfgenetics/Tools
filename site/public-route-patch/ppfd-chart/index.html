@@ -435,6 +435,7 @@ const photoperiodHandoff=THC.load('thc-photoperiod-light-handoff-v1',null);if(ph
 document.addEventListener('lightlab:measurement-transfer',event=>{
  const reading=normalizeLightReading(event.detail,performance.now());
  if(!reading){$('readingSourceStatus').textContent='Transfer rejected. Collect a fresh PPFD (400–700 nm) reading within 0–3000.';return}
+ if(lightAutoTimer){clearInterval(lightAutoTimer);lightAutoTimer=null;$('startLightAutoLog').disabled=false;$('stopLightAutoLog').disabled=true;}
  activeSnapshot=reading;applyingSnapshot=true;
  try{ppfd.value=String(Number(reading.value.toFixed(3)));method.value='estimate';logMeasurementType.value=loggerBasis(reading);sensorModel.value=reading.label.slice(0,100);ppfd.dispatchEvent(new Event('input',{bubbles:true}));}
  finally{applyingSnapshot=false}

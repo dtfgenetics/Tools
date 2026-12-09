@@ -47,7 +47,7 @@ export function mountExternalMeterUI(root,{doc=root?.ownerDocument,win=doc?.defa
  const toggle=()=>{if(disclosure&&!disclosure.open)disconnect()};
  const transfer=()=>{
   const reading=normalizeLightReading(pending,now());
-  if(!reading){clear();status.textContent='Reading expired or is not supported for PPFD transfer. Collect a fresh PPFD/ePAR sample.';return}
+  if(!reading){clear();status.textContent='Reading expired or is not supported for PPFD transfer. Collect a fresh PPFD (400–700 nm) sample.';return}
   doc.dispatchEvent(new win.CustomEvent('lightlab:measurement-transfer',{detail:reading}));
   pending=null;if(use)use.disabled=true;
   win.location.hash='#meter';
