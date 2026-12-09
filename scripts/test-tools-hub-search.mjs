@@ -263,3 +263,13 @@ for(const token of ['font-variant-numeric:tabular-nums','overscroll-behavior-inl
  assert.equal(t.group.open,true,'Reset preserves user-opened group');
 }
 console.log('GrowLens and Plant Atlas discovery and disclosure state restoration passed.');
+
+// Search must be reached before featured-app descriptions or repeated reference shortcuts.
+const directoryStart=page.indexOf('id="expanded-tools"');
+const directoryEnd=page.indexOf('</section>',directoryStart);
+assert.ok(directoryStart>=0&&directoryEnd>directoryStart);
+for(const marker of ['id="choose-tool"','id="reference-tools-title"','Shared cultivation context']){
+  assert.ok(page.indexOf(marker)>directoryEnd,'Move supporting content below tool search results: '+marker);
+}
+assert.ok(page.indexOf('id="toolSearch"')<page.indexOf('id="choose-tool"'));
+console.log('Search-first directory and supporting content order passed.');
