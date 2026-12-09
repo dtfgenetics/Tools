@@ -23,13 +23,17 @@ public final class ExternalMeterPacket {
         return new ExternalMeterPacket(basis,seq,age,milli/1000.0);
     }
     public String unit(){return "lux".equals(basis)?"lx":"µmol/m²/s";}
+    public long remainingMillis(long elapsed){
+        return elapsed<0||elapsed>=1500?0:Math.max(0,1500-ageMillis-elapsed);
+    }
     /** Enforce a stable basis and strictly advancing sequence within one connection. */
     public static final class Stream {
         private long last=-1;
         private String basis;
-        public ExternalMeterPacket accept(byte[] data){
+        public ExternalMeterPacket accept(byte[] data){return accept(data,0);}
+        public ExternalMeterPacket accept(byte[] data,long elapsed){
             ExternalMeterPacket p=decode(data);
-            if(p==null||p.sequence<=last||(basis!=null&&!basis.equals(p.basis)))return null;
+            if(p==null||p.remainingMillis(elapsed)==0||p.sequence<=last||(basis!=null&&!basis.equals(p.basis)))return null;
             last=p.sequence;basis=p.basis;return p;
         }
     }
