@@ -19,7 +19,7 @@ public struct CaptureSeries: Sendable {
     public let requested: Exposure
     public private(set) var samples: [CaptureSample] = []
     public init?(target: Int = 10, requested: Exposure) {
-        guard (2...30).contains(target), requested.seconds.isFinite, requested.seconds > 0,
+        guard ((2...30).contains(target) || target == 64), requested.seconds.isFinite, requested.seconds > 0,
               requested.iso.isFinite, requested.iso > 0 else { return nil }
         self.target = target
         self.requested = requested
