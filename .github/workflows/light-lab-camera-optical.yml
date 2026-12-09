@@ -5,6 +5,7 @@ on:
       - 'site/public-route-patch/ppfd-chart/**'
       - 'site/public-route-patch/assets/thc-light-lab-optical-v1.mjs'
       - 'scripts/test-light-lab-camera-optical-browser.mjs'
+      - 'scripts/test-camera-reference*.mjs'
       - '.github/workflows/light-lab-camera-optical.yml'
   workflow_dispatch:
 permissions:
@@ -41,4 +42,6 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           node scripts/test-light-lab-optical.mjs
+          node scripts/test-camera-reference.mjs
           node scripts/test-light-lab-camera-optical-browser.mjs
+          node scripts/test-camera-reference-browser.mjs

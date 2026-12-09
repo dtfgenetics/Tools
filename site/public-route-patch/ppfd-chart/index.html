@@ -81,7 +81,7 @@
 </div></details>
 <div class="learnline"><strong>Calibration is specific to your setup.</strong> Keep the same sensor orientation, diffuser (if used), fixture spectrum and geometry. One-point conversion assumes linear response and is not a verified accuracy range. Estimates beyond half to twice the reference lux cannot be transferred. Check against a quantum meter at multiple intensities; phone sensors may saturate. Ambient sensor support varies.</div>
 <details id="phoneCameraDiagnostics" class="lightlab-disclosure"><summary>Camera diagnostics</summary><div class="lightlab-disclosure-body">
-<div class="learnline" style="margin-top:0"><strong>Image brightness and clipping</strong> Check image brightness and near-white clipping. Automatic exposure and processing can change the result independently of light intensity. This mode does not measure lux or PPFD.</div>
+<div class="learnline" style="margin-top:0"><strong>Image brightness and clipping</strong> Check image brightness and near-white clipping. Automatic exposure and processing can change the result independently of light intensity. A PPFD estimate requires the reference calibration below and verified manual camera controls.</div>
 <div class="field"><label for="phoneCameraFacing">Camera</label><select id="phoneCameraFacing"><option value="environment">Rear camera (preferred)</option><option value="user">Front camera (preferred)</option></select></div>
 <div class="toolbar"><button class="toolbtn primary" type="button" id="startPhoneCamera">Start phone camera</button><button class="toolbtn" type="button" id="stopPhoneCamera" disabled>Stop camera</button></div>
 <div id="phoneCameraDeviceOptions" hidden><div class="field"><label for="phoneCameraDevice">Specific camera (optional)</label><select id="phoneCameraDevice"><option value="">Automatic camera preference</option></select></div><p class="muted">Camera names are provided by the browser after permission. A named camera is not a calibrated sensor.</p></div>
@@ -93,6 +93,29 @@
 <div class="toolbar"><button class="toolbtn" type="button" id="lockCameraExposure" disabled>Hold current exposure and ISO</button><button class="toolbtn" type="button" id="unlockCameraExposure" disabled>Return to automatic exposure</button></div>
 <p class="muted">A reported exposure lock is not a calibrated reading. White balance, tone mapping and sensor response may still vary.</p></details>
 <p class="session-status" id="phoneCameraStatus" role="status" aria-live="polite">Camera off. No images are saved or uploaded.</p>
+<section class="panel" aria-labelledby="cameraReferenceTitle">
+<h3 id="cameraReferenceTitle">Measure with a reference-calibrated camera · experimental</h3>
+<p class="muted">Requires this browser to report fixed exposure, ISO and white balance. Use a fixed diffuser, unchanged light spectrum and geometry, and a calibrated PAR reference meter. Fit at least three intensities, then collect five new validation readings spanning the fitted range. Keep the same settings throughout. Calibration lasts only until camera settings or setup change, the camera stops, or this page closes.</p>
+<div class="fields">
+<div class="field"><label for="cameraCalDiffuser">Diffuser identity</label><input id="cameraCalDiffuser" maxlength="160" placeholder="Exact diffuser and attachment"></div>
+<div class="field"><label for="cameraCalSpectrum">Light source / spectrum</label><input id="cameraCalSpectrum" maxlength="160" placeholder="Fixture and spectrum setting"></div>
+<div class="field"><label for="cameraCalGeometry">Measurement geometry</label><input id="cameraCalGeometry" maxlength="160" placeholder="Sensor plane and orientation"></div>
+<div class="field"><label for="cameraCalInstrument">Reference meter and calibration record</label><input id="cameraCalInstrument" maxlength="160"></div>
+<div class="field"><label for="cameraCalReference">Reference PPFD (400–700 nm)</label><input id="cameraCalReference" type="number" min="0.01" max="3000" step="any" inputmode="decimal"></div>
+</div>
+<label><input id="cameraCalConfirm" type="checkbox"> I confirm the diffuser, spectrum and geometry are unchanged for this capture.</label>
+<div class="toolbar">
+<button id="cameraCalBegin" class="toolbtn" type="button" disabled>Fix camera settings and begin</button>
+<button id="cameraCalCapture" class="toolbtn" type="button" disabled>Capture paired reference</button>
+<button id="cameraCalHoldout" class="toolbtn" type="button" disabled>Begin independent validation</button>
+<button id="cameraCalValidate" class="toolbtn" type="button" disabled>Check validation</button>
+<button id="cameraCalUse" class="toolbtn primary" type="button" disabled>Use camera PPFD estimate</button>
+<button id="cameraCalReset" class="toolbtn" type="button">Reset camera calibration</button>
+</div>
+<p id="cameraCalProgress" class="muted">Fit 0 / 3 · Validation 0 / 5</p>
+<p id="cameraCalStatus" role="status">Start the camera to check measurement support.</p>
+<div id="cameraCalResult" class="result" role="status">No camera PPFD estimate.</div>
+</section>
 <details id="cameraPhotoDiagnostics" class="lightlab-disclosure"><summary>Inspect photo exposure metadata (optional)</summary><div class="lightlab-disclosure-body">
 <p class="muted">Choose an original JPEG photograph. ISO, shutter and aperture are read locally, not uploaded. These values are not a light measurement. HEIC and missing metadata are not supported here.</p>
 <div class="field"><label for="cameraPhotoFile">Original JPEG</label><input type="file" id="cameraPhotoFile" accept="image/jpeg,.jpg,.jpeg"></div>
@@ -487,7 +510,7 @@ diary.addEventListener('click',()=>{
 });
 </script>
 <script type="module">
-import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/assets/thc-light-lab-optical-v1.mjs';
+import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession} from '/assets/thc-light-lab-optical-v1.mjs';
 (() => {
   const el=id=>document.getElementById(id);
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
@@ -597,6 +620,61 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
   function exposureInfo(t){
     try{return {capabilities:t?.getCapabilities?.()||{},settings:t?.getSettings?.()||{}}}catch{return {capabilities:{},settings:{}}}
   }
+
+  let cameraCalibration=null,cameraEstimate=null,calibrationBusy=false;
+  const setup=()=>({diffuser:el('cameraCalDiffuser').value.trim(),spectrum:el('cameraCalSpectrum').value.trim(),geometry:el('cameraCalGeometry').value.trim(),reference:el('cameraCalInstrument').value.trim()});
+  const calibrationStatus=message=>{el('cameraCalStatus').textContent=message};
+  function resetCameraCalibration(message){cameraCalibration=null;cameraEstimate=null;el('cameraCalConfirm').checked=false;if(message)calibrationStatus(message);renderCameraCalibration()}
+  function renderCameraCalibration(){
+    const key=cameraSettingsKey(exposureInfo(track()).settings);
+    if(cameraCalibration&&!cameraCalibration.matches(key,setup())){cameraCalibration=null;cameraEstimate=null;calibrationStatus('Camera settings or setup changed. Repeat reference calibration.');}
+    const s=cameraCalibration?.state();
+    el('cameraCalBegin').disabled=!track()||calibrationBusy||!!s;
+    el('cameraCalCapture').disabled=!s||s.phase==='ready'||!el('cameraCalConfirm').checked;
+    el('cameraCalHoldout').disabled=s?.phase!=='fit'||s.fitCount<3;
+    el('cameraCalValidate').disabled=s?.phase!=='holdout'||s.holdoutCount<5;
+    el('cameraCalProgress').textContent='Fit '+(s?.fitCount||0)+' / 3 · Validation '+(s?.holdoutCount||0)+' / 5'+(s?.phase==='ready'?' · screened':'');
+    if(!s||!cameraEstimate||performance.now()-cameraEstimate.capturedAt>1500)cameraEstimate=null;
+    el('cameraCalUse').disabled=!cameraEstimate||!el('cameraCalConfirm').checked;
+    el('cameraCalResult').textContent=cameraEstimate?cameraEstimate.value.toFixed(1)+' µmol/m²/s · experimental camera reference estimate, not certified':'No camera PPFD estimate.';
+  }
+  el('cameraCalBegin').addEventListener('click',async()=>{
+    const t=track(),g=generation;if(!t||calibrationBusy||cameraCalibration)return;
+    const {capabilities:c,settings:s}=exposureInfo(t),plan=exposurePlan(c,s);
+    if(!plan||!c.whiteBalanceMode?.includes('manual')||!Number.isFinite(s.colorTemperature)||s.colorTemperature<=0){calibrationStatus('This camera/browser does not expose the manual controls required for measurement. No PPFD is produced.');return}
+    if(Object.values(setup()).some(v=>!v)){calibrationStatus('Complete all four setup fields first.');return}
+    calibrationBusy=true;clear();renderCameraCalibration();
+    try{
+      const controls={...plan,whiteBalanceMode:'manual',colorTemperature:s.colorTemperature};
+      await t.applyConstraints({advanced:[controls]});
+      if(track()!==t||g!==generation)return;
+      const after=exposureInfo(t).settings,key=cameraSettingsKey(after);
+      if(!key||!exposureMatches(plan,after)||after.colorTemperature!==s.colorTemperature)throw new Error('Camera did not confirm fixed settings.');
+      heldExposure=plan;frames=[];cameraCalibration=createCameraReferenceSession(key,setup());
+      calibrationStatus('Collect three distinct stable paired readings across the intended intensity range. Camera processing can still vary; validation is required.');
+    }catch{if(track()===t&&g===generation)calibrationStatus('Unable to verify fixed camera settings. No PPFD is produced.');}
+    finally{if(g===generation){calibrationBusy=false;renderCameraCalibration()}}
+  });
+  el('cameraCalCapture').addEventListener('click',()=>{
+    renderCameraCalibration();if(!cameraCalibration||!el('cameraCalConfirm').checked)return;
+    const raw=el('cameraCalReference').value.trim(),r=cameraCalibration.capture(frames,cameraSettingsKey(exposureInfo(track()).settings),performance.now(),raw===''?null:Number(raw));
+    calibrationStatus(r.ok?'Reference captured. Change intensity and wait for a new stable window.':'Capture rejected: '+r.reason+'.');
+    if(r.ok){frames=[];el('cameraCalReference').value='';el('cameraCalConfirm').checked=false;}renderCameraCalibration();
+  });
+  el('cameraCalHoldout').addEventListener('click',()=>{if(!cameraCalibration)return;const ok=cameraCalibration.beginValidation();frames=[];el('cameraCalConfirm').checked=false;calibrationStatus(ok?'Collect five new validation readings in a separate reference test sequence, at three or more intensities inside the fitted range.':'Fit needs three monotonic points spanning at least 1.5× image signal.');renderCameraCalibration()});
+  el('cameraCalValidate').addEventListener('click',()=>{if(!cameraCalibration)return;const ok=cameraCalibration.validate();frames=[];const score=cameraCalibration.state().score;calibrationStatus(ok?'Screening passed. Collect a fresh stable camera window. This is an empirical estimate, not certified accuracy.':'Validation failed or incomplete. Reset and recalibrate.'+(score?' MAPE '+score.mape.toFixed(1)+'%, P95 '+score.p95.toFixed(1)+'%.':''));renderCameraCalibration()});
+  el('cameraCalReset').addEventListener('click',()=>resetCameraCalibration('Camera calibration reset.'));
+  for(const id of ['cameraCalDiffuser','cameraCalSpectrum','cameraCalGeometry','cameraCalInstrument'])el(id).addEventListener('input',()=>renderCameraCalibration());
+  el('cameraCalConfirm').addEventListener('change',renderCameraCalibration);
+  el('cameraCalUse').addEventListener('click',()=>{
+    renderCameraCalibration();if(!cameraEstimate||!el('cameraCalConfirm').checked){calibrationStatus('Confirm unchanged setup before using a fresh estimate.');return}
+    el('ppfd').value=String(Math.round(cameraEstimate.value));el('method').value='estimate';el('logMeasurementType').value='ppfd';el('logMeasurementType').dispatchEvent(new Event('change'));
+    el('sensorModel').value=('Experimental camera reference: '+setup().reference).slice(0,100);
+    el('ppfd').dispatchEvent(new Event('input',{bubbles:true}));
+    el('logNote').value='Camera reference estimate; snapshot, not continuous measurement';
+    calibrationStatus('Camera estimate copied to DLI as a snapshot. Measure again for a new position or time.');
+  });
+
   function refreshExposure(){
     const t=track(),{capabilities,settings}=exposureInfo(t);
     if(heldExposure&&!exposureMatches(heldExposure,settings)){heldExposure=null;resetQuality();exposureFault='Exposure changed or could not be verified; no lock is claimed.'}
@@ -624,10 +702,12 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
   lock.addEventListener('click',()=>changeExposure(true));
   unlock.addEventListener('click',()=>changeExposure(false));
   const say=message=>{if(status.textContent!==message)status.textContent=message};
-  const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality()};
+  const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality();cameraEstimate=null;renderCameraCalibration()};
   const release=s=>{if(s)for(const track of s.getTracks())track.stop()};
   function end(message='Camera off. No images are saved or uploaded.'){
     generation++;
+    calibrationBusy=false;cameraCalibration=null;cameraEstimate=null;
+    el('cameraCalConfirm').checked=false;calibrationStatus('Camera stopped. Calibration cleared.');
     if(timer!==null){clearInterval(timer);timer=null}
     if(frameCallback!==null){video.cancelVideoFrameCallback(frameCallback);frameCallback=null}
     presentedFrame=null;
@@ -644,7 +724,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
     const now=performance.now();
     const frame=tracksPresentedFrames?presentedFrame:video.currentTime;
     if(video.readyState<2||!video.videoWidth||!video.videoHeight||frame===null||frame===lastFrame){
-      if(now-lastFrameAt>2000){clear();say('Waiting for a fresh camera frame. No reading available.')}
+      if(now-lastFrameAt>1500){cameraEstimate=null;renderCameraCalibration();clear();say('Waiting for a fresh camera frame. No reading available.')}
       return;
     }
     lastFrame=frame;lastFrameAt=now;
@@ -659,9 +739,11 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
       frames.push({...diagnostic,timeMs:now});if(frames.length>8)frames.shift();
       brightness.textContent=diagnostic.mean.toFixed(1);
       clipping.textContent=(100*diagnostic.nearWhiteFraction).toFixed(1)+'%';
+      renderCameraCalibration();
+      cameraEstimate=cameraCalibration?.measure(frames,cameraSettingsKey(exposureInfo(track()).settings),now)||null;renderCameraCalibration();
       const summary=summarizeOpticalWindow(frames);
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
-      say('Camera active. Processed image diagnostic only; not lux or PPFD.');
+      say('Camera active. Image diagnostics are not lux or PPFD; use the reference calibration section for an experimental PPFD estimate.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
   async function begin(deviceId=''){
@@ -676,7 +758,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
       const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
       if(deviceId&&acquired.getVideoTracks()[0]?.getSettings?.().deviceId!==deviceId){release(acquired);end('The requested camera could not be verified. Choose automatic camera preference and retry.');return}
-      stream=acquired;refreshExposure();
+      stream=acquired;refreshExposure();renderCameraCalibration();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
       video.srcObject=acquired;video.hidden=false;
       await video.play();
