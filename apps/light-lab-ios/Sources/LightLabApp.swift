@@ -237,6 +237,7 @@ struct MeterHome: View {
                 }
             }
             Section("Calibration") {
+                NavigationLink("Experimental Bayer RAW diagnostics"){IOSBayerDiagnosticView()}
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
                 Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
             }
