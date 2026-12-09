@@ -11,7 +11,7 @@ export function characterizeGainSweep(input) {
      input.captures.length<4||input.captures.length>100)return null;
   const rows=[],ids=new Set();
   let previous=-1n,first=null;
-  const identity=['manufacturer','deviceModel','buildId','cameraId','width','height','cfa','actualExposureNs'];
+  const identity=['manufacturer','deviceModel','buildId','cameraId','width','height','cfa','whiteLevel','actualExposureNs'];
   for(const capture of input.captures){
     if(!capture||!label(capture.captureId)||ids.has(capture.captureId)||
        !Number.isFinite(capture.reference)||capture.reference<=0)return null;

@@ -187,6 +187,7 @@ struct MeterHome: View {
                     description: Text("Activate a screened reference profile in More before collecting experimental map points."))
             }
         }.navigationTitle("Map")
+            .toolbar{ToolbarItem(placement:.topBarTrailing){NavigationLink{IOSMapHistory()}label:{Label("Saved maps",systemImage:"clock.arrow.circlepath")}}}
     }
 
     private var historyView: some View {
@@ -236,8 +237,13 @@ struct MeterHome: View {
                 }
             }
             Section("Calibration") {
+                NavigationLink { IOSExternalMeterView() } label: { Label("External Bluetooth meter",systemImage:"antenna.radiowaves.left.and.right") }
+                NavigationLink("Experimental Bayer RAW diagnostics"){IOSBayerDiagnosticView()}
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
                 Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
+            }
+            Section("Advanced analysis") {
+                NavigationLink("Light variation") { IOSTemporalLab() }
             }
             Section("Privacy and access") {
                 Text("Free, offline diagnostics. No account required. Saved readings stay on this device unless shared.")

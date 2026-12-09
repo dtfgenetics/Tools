@@ -1,0 +1,10 @@
+{
+  "repository": "akares/skreader-py",
+  "revision": "ef7c62e342c978be2c07c3a9114f671a76c6c3f3",
+  "license": "MIT",
+  "gitBlobs": {
+    "vendor/LICENSE.md": "d18cc0a213d21e4a666c0f8c2f9d95140bc821c9",
+    "vendor/skreader/measurement.py": "af76c089eae1b40a405057b1ae94f0eda1091031",
+    "vendor/skreader/conv.py": "5dabdd49728b86c63bfdc387fa5a9f75b30fb9c4"
+  }
+}

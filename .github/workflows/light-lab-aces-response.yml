@@ -1,0 +1,23 @@
+name: Light Lab relative spectral response
+on:
+  pull_request:
+    paths:
+      - 'light-engine/validation/aces-response/**'
+      - '.github/workflows/light-lab-aces-response.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  response-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: node light-engine/validation/aces-response/response.test.mjs
+      - run: node light-engine/validation/aces-response/run.mjs

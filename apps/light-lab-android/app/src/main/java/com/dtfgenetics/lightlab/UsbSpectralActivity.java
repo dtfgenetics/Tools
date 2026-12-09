@@ -1,7 +1,10 @@
 package com.dtfgenetics.lightlab;
 
 import android.app.*;
-import android.content.Intent;
+import android.content.*;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.hardware.usb.*;
 import android.os.Bundle;
 import android.widget.*;
@@ -16,7 +19,17 @@ public final class UsbSpectralActivity extends Activity {
     private TextView status;
     private Button capture,share;
     private volatile boolean cancelled;
-    private boolean busy,visible;
+    private boolean busy,visible,permissionPending,destroyed;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private UsbDevice selected;
+    private final String permissionAction="com.dtfgenetics.lightlab.HPCS_USB_PERMISSION";
+    private final BroadcastReceiver permissionReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(!permissionAction.equals(intent.getAction())||!permissionPending||destroyed)return;
+            permissionPending=false;handler.removeCallbacksAndMessages(null);capture.setEnabled(!busy);
+            status.setText(selected!=null&&manager.hasPermission(selected)?"USB permission granted. Choose the instrument again to measure.":"USB permission denied or device removed.");
+        }
+    };
     private String report;
     @Override public void onCreate(Bundle state){
         super.onCreate(state);manager=getSystemService(UsbManager.class);
@@ -28,11 +41,14 @@ public final class UsbSpectralActivity extends Activity {
         status=new TextView(this);status.setText("No measurement.");status.setTextSize(18);body.addView(status);
         share=new Button(this);share.setText("Share spectral JSON");share.setEnabled(false);body.addView(share);share.setOnClickListener(v->{if(report!=null){Intent i=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,report);startActivity(Intent.createChooser(i,"Share spectrum"));}});
         Button back=new Button(this);back.setText("Return to Light Lab");body.addView(back);back.setOnClickListener(v->finish());
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(permissionReceiver,new IntentFilter(permissionAction),Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(permissionReceiver,new IntentFilter(permissionAction));
     }
     @Override protected void onResume(){super.onResume();visible=true;}
     @Override protected void onPause(){visible=false;cancelled=true;super.onPause();}
+    @Override protected void onDestroy(){destroyed=true;cancelled=true;handler.removeCallbacksAndMessages(null);unregisterReceiver(permissionReceiver);super.onDestroy();}
     private void choose(){
-        if(busy||!visible)return;
+        if(busy||permissionPending||!visible||destroyed)return;
         if(manager==null){status.setText("USB host unavailable.");return;}
         ArrayList<UsbDevice> devices=new ArrayList<>();
         for(UsbDevice d:manager.getDeviceList().values())if(d.getVendorId()==0x0483&&(d.getProductId()==0x5740||d.getProductId()==0x5741)&&CdcAcmSerialDriver.probe(d))devices.add(d);
@@ -41,19 +57,22 @@ public final class UsbSpectralActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("Select physical instrument").setItems(labels,(d,i)->start(devices.get(i))).setNegativeButton("Cancel",null).show();
     }
     private void start(UsbDevice device){
-        if(!visible||busy)return;
+        if(!visible||busy||permissionPending||destroyed)return;
         try{
             if(!manager.hasPermission(device)){
                 // No automatic capture from permission broadcast. User must explicitly choose again.
-                Intent action=new Intent(getPackageName()+".USB_PERMISSION").setPackage(getPackageName());
+                selected=device;permissionPending=true;capture.setEnabled(false);
+                Intent action=new Intent(permissionAction).setPackage(getPackageName());
                 manager.requestPermission(device,PendingIntent.getBroadcast(this,11,action,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT));
+                handler.postDelayed(()->{if(!destroyed&&permissionPending){permissionPending=false;capture.setEnabled(!busy);status.setText("USB permission request timed out. Choose the instrument again.");}},60000);
                 status.setText("Grant USB access, then choose the instrument again.");return;
             }
-        }catch(RuntimeException e){status.setText("USB access unavailable: "+e.getMessage());return;}
+        }catch(RuntimeException e){permissionPending=false;capture.setEnabled(!busy);status.setText("USB access unavailable.");return;}
         busy=true;cancelled=false;capture.setEnabled(false);share.setEnabled(false);report=null;status.setText("Identifying and measuring selected USB instrument…");
         new Thread(()->{
             String message,json=null;
             try{
+                if(cancelled||!manager.hasPermission(device))throw new java.io.IOException("USB access unavailable");
                 CdcAcmSerialDriver driver=new CdcAcmSerialDriver(device);
                 if(driver.getPorts().size()!=1)throw new IllegalArgumentException("Expected one CDC/ACM port");
                 UsbDeviceConnection connection=manager.openDevice(device);
@@ -63,6 +82,7 @@ public final class UsbSpectralActivity extends Activity {
                     try{
                         port.open(connection);
                         port.setParameters(115200,UsbSerialPort.DATABITS_8,UsbSerialPort.STOPBITS_1,UsbSerialPort.PARITY_NONE);
+                        port.setDTR(true);port.setRTS(true);
                         HpcsUsbProtocol.Result r=new HpcsUsbProtocol(new HpcsUsbProtocol.Transport(){
                             public void write(byte[] data,int timeout)throws java.io.IOException{port.write(data,timeout);}
                             public int read(byte[] data,int timeout)throws java.io.IOException{return port.read(data,timeout);}
@@ -75,7 +95,7 @@ public final class UsbSpectralActivity extends Activity {
                 }finally{connection.close();}
             }catch(Exception e){message="USB measurement unavailable: "+e.getMessage();json=null;}
             final String result=message,export=json;
-            runOnUiThread(()->{busy=false;if(isFinishing()||isDestroyed())return;capture.setEnabled(true);if(cancelled||!visible){status.setText("USB capture interrupted. No new measurement retained.");return;}report=export;share.setEnabled(report!=null);status.setText(result);});
+            runOnUiThread(()->{busy=false;if(destroyed||isFinishing()||isDestroyed())return;capture.setEnabled(true);if(cancelled||!visible){status.setText("USB capture interrupted. No new measurement retained.");return;}report=export;share.setEnabled(report!=null);status.setText(result);});
         },"THC-USB-spectral").start();
     }
 }

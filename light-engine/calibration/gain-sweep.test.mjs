@@ -25,4 +25,7 @@ assert.equal(characterizeGainSweep(replace(3,make(200,4))),null);
 assert.equal(characterizeGainSweep(replace(2,make(400,3))),null);
 assert.equal(characterizeGainSweep(replace(2,{...fixture.captures[2],captureId:fixture.captures[1].captureId})),null);
 assert.equal(characterizeGainSweep({...fixture,captures:[fixture.captures[0],fixture.captures[2],fixture.captures[1],fixture.captures[3]]}),null);
-console.log('15 gain characterization regression assertions passed');
+assert.equal(characterizeGainSweep(replace(1,make(200,2,{whiteLevel:2047}))),null);
+assert.equal(characterizeGainSweep(replace(1,make(200,2,{paritySampleCount:[5,4,4,4]}))),null);
+assert.equal(result.context.whiteLevel,1023);
+console.log('18 gain characterization regression assertions passed');

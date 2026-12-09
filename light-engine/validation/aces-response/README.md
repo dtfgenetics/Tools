@@ -1,0 +1,5 @@
+# Relative spectral response benchmark (laboratory only)
+
+Three original Apache-2.0 relative spectra and upstream LICENSE are retained unchanged from https://github.com/AcademySoftwareFoundation/rawtoaces-data/tree/e9b8503cf8a0641f40e5345d9757bde60c15f423. Exact Git blob hashes are checked before analysis. The camera files identify their individual licenses and creators. The benchmark compares the Canon EOS R5 and Sony ILCE-7M3 against flat, published studio tungsten and synthetic Gaussian blue/green/red spectra. These are NOT smartphones. Assumes relative energy-response curves and linear additive response; normalizes the input wavelength-weighted integral inside 400–700 nm, then integrates response by trapezoidal quadrature. The output is a ratio to each camera's own flat-spectrum response, not a conversion factor, calibrated PPFD, or actual sensor measurement. No diffuser, angle, exposure, gain or out-of-band behavior is modeled. Useful for demonstrating spectral mismatch and regression checking, never for activating device profiles.
+
+Run `node light-engine/validation/aces-response/response.test.mjs` and `node light-engine/validation/aces-response/run.mjs`.

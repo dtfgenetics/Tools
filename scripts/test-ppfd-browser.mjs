@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
+import './test-light-lab-navigation.mjs';
+import './test-light-lab-external-meter-ui.mjs';
 
 const origin=process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765';
 const chrome=process.env.CHROME_PATH||'/usr/bin/chromium';
@@ -18,22 +20,62 @@ try{
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});
  const response=await page.goto(origin+'/ppfd-chart/',{waitUntil:'networkidle2',timeout:30000});
  assert.equal(response?.status(),200,'Light Lab HTML must load');
- await page.waitForFunction(()=>document.querySelector('#dliValue')?.textContent==='30.2',{timeout:12000});
+ await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.includes('Enter valid PPFD'),{timeout:12000});
+ const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
+ const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'','No fictional initial PPFD');
+ assert.equal(await page.$eval('#method',el=>el.value),'estimate');
+ assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
+ assert.equal(await page.$eval('#phoneOptions',el=>el.open),false);
+ await page.$eval('#ppfd',el=>{el.value='700';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'30.2',
    '700 µmol/m²/s for 12 hours should produce 30.24 mol/m²/day');
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6',
    '500 µmol/m²/s for 12 hours should produce 21.6 mol/m²/day');
+ assert.equal(await page.$$eval('.lightlab-source-links a',links=>links.filter(link=>link.getBoundingClientRect().height>=44).length),3);
+ await page.click('.lightlab-source-links a[href="#externalMeterPanel"]');
+ await page.waitForFunction(()=>document.querySelector('#instrumentsOptions').open&&!document.querySelector('[data-light-view="more"]').hidden);
+ await gotoView('meter');
+ await page.click('.lightlab-source-links a[href="#phone-light-meter"]');
+ await page.waitForFunction(()=>document.querySelector('#phoneOptions').open);
+ assert.equal(await page.$eval('#phoneCameraDiagnostics',el=>el.open),false);
+ await openDisclosure('phoneCameraDiagnostics');
  // Camera stream lifecycle, using Chromium's fake camera only (not accuracy validation).
  await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject.getAudioTracks().length),0);
  assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Camera diagnostics must never overwrite PPFD');
  assert.match(await page.$eval('#phoneCameraStatus',el=>el.textContent),/not lux or PPFD/);
+ // Inject hardware capability responses on the real stream track to exercise unsupported,
+ // ignored, confirmed and drifting settings without pretending fake-camera optical accuracy.
+ await page.evaluate(()=>{
+   const t=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0];
+   window.__exposureFixture={exposureMode:'continuous',exposureTime:100,iso:200};
+   t.getCapabilities=()=>({exposureMode:['continuous','manual'],exposureTime:{min:1,max:1000},iso:{min:50,max:800}});
+   t.getSettings=()=>({...window.__exposureFixture});
+   t.applyConstraints=async()=>{};
+ });
+ await page.$eval('#cameraControls',el=>el.open=true);
+ await page.waitForFunction(()=>!document.querySelector('#lockCameraExposure').disabled);
+ await page.click('#lockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('did not confirm'));
+ await page.evaluate(()=>{
+   const t=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0];
+   t.applyConstraints=async c=>Object.assign(window.__exposureFixture,c.advanced[0]);
+ });
+ await page.click('#lockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('Manual exposure and ISO reported'));
+ await page.evaluate(()=>window.__exposureFixture.iso=300);
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('no lock is claimed'));
+ await page.click('#unlockCameraExposure');
+ await page.waitForFunction(()=>document.querySelector('#cameraExposureStatus').textContent.includes('Manual exposure available'));
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'500');
  await page.evaluate(()=>{window.__cameraTestTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]});
  await page.click('#stopPhoneCamera');
  assert.equal(await page.evaluate(()=>window.__cameraTestTrack.readyState),'ended');
  assert.equal(await page.$eval('#cameraBrightness',el=>el.textContent),'—');
+ assert.equal(await page.$eval('#lockCameraExposure',el=>el.disabled),true);
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject===null),true);
  await page.evaluate(()=>{window.__cameraOriginal=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('denied','NotAllowedError'))});
  await page.click('#startPhoneCamera');
@@ -53,6 +95,7 @@ try{
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6');
 
 
+ await gotoView('history');
  // Logger must not fabricate zero-valued measurements from empty fields.
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.click('#logCurrentReading');
@@ -103,7 +146,11 @@ try{
  assert.equal(await page.$eval('#lightLogCount',el=>el.textContent),'1',
    'Restoring the valid log must restore the original measurement count');
 
+ await gotoView('meter');
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Changing views preserves current reading');
+ await openDisclosure('scheduleOptions');
  await page.click('#loadScheduleExample');
+ await page.$eval('#lightPattern',el=>{el.closest('details').open=true;});
  assert.match(await page.$eval('#scheduleDli',el=>el.textContent),/^27\.4\b/,
    'Three-block schedule should integrate 300×1 + 700×10 + 300×1 PPFD-hours');
  await page.select('#lightPattern','variable');
@@ -118,6 +165,8 @@ try{
  await page.select('#lightPattern','constant');
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6');
 
+ await gotoView('more');
+ await openDisclosure('calibrationOptions');
  // Fixture calibration must not convert blank dimmer or photoperiod
  // into misleading estimates. PPFD interpolation is independent of hours.
  await page.$eval('#calibrationPoints',el=>{el.value='0:0\n50:500\n50.0:700\n100:1000';el.dispatchEvent(new Event('input',{bubbles:true}));});
@@ -154,6 +203,7 @@ try{
  await page.$eval('#hours',el=>{el.value='12';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.match(await page.$eval('#calibrationDli',el=>el.textContent),/^21\.6 /);
 
+ await gotoView('map');
  await page.click('#sampleMap');
  assert.equal(await page.$eval('#ppfdGrid',el=>el.querySelectorAll('input[aria-label]').length),16);
  assert.match(await page.$eval('#mapProgress',el=>el.textContent),/16 of 16/);
@@ -180,11 +230,24 @@ try{
  const cells=await page.$eval('#ppfdGrid',el=>[...el.querySelectorAll('input')].every(i=>i.value===''));
  assert.equal(cells,true,'Cleared map must clear rendered grid inputs');
 
- const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- assert.ok(overflow<=2,'Mobile document must not overflow ('+overflow+'px)');
- await page.setViewport({width:1280,height:900,deviceScaleFactor:1});
- const desktopOverflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
- assert.ok(desktopOverflow<=2,'Desktop document must not overflow ('+desktopOverflow+'px)');
+ for(const width of [320,390,430,768,1280]){
+  await page.setViewport({width,height:844,deviceScaleFactor:1});
+  for(const view of ['meter','map','history','more']){
+   await gotoView(view);
+   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+   assert.ok(overflow<=2,view+' view overflows at '+width+'px by '+overflow+'px');
+   assert.equal(await page.$eval('[data-light-nav="'+view+'"]',el=>el.getAttribute('aria-current')),'page');
+  }
+ }
+ await page.goto(origin+'/ppfd-chart/#fixture-calibration',{waitUntil:'networkidle2'});
+ await page.waitForFunction(()=>!document.querySelector('#more').hidden&&document.querySelector('#calibrationOptions').open);
+ await gotoView('meter');
+ await page.goBack();
+ await page.waitForFunction(()=>!document.querySelector('#more').hidden);
+
  assert.deepEqual(errors,[],'Browser JavaScript errors and missing local assets are release failures');
  console.log('PPFD browser acceptance passed: known-answer DLI, live updates, variable schedule, invalid-state clearing, map, mobile/desktop, and asset loading.');
 }finally{await browser.close()}
+
+// Exercise the dedicated database on the same existing browser CI server.
+await import('./test-light-lab-history-db-browser.mjs');

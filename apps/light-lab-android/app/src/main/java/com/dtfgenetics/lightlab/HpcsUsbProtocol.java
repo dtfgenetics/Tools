@@ -88,7 +88,10 @@ public final class HpcsUsbProtocol {
         private final double[] samples;
         Result(double p,double l,double integration,double[] s,String hash){
             reportedPPFD=p;reportedLux=l;integrationMs=integration;samples=s;frameSha256=hash;
-            ppfd=integrate(s,700);eppfd=integrate(s,750);
+            int[] wavelengths=new int[451];for(int i=0;i<wavelengths.length;i++)wavelengths[i]=350+i;
+            Double p400=NativeSpectralAnalysis.photonFlux(wavelengths,s,false),p750=NativeSpectralAnalysis.photonFlux(wavelengths,s,true);
+            if(p400==null||p750==null)throw new IllegalArgumentException("Invalid spectral integral");
+            ppfd=p400;eppfd=p750;
         }
         public double at(int nm){if(nm<350||nm>800)throw new IllegalArgumentException("Wavelength outside measured range");return samples[nm-350];}
     }
@@ -104,8 +107,4 @@ public final class HpcsUsbProtocol {
         return new Result(p,l,integration,s,hash.toString());
     }
     private static boolean valid(double v){return Double.isFinite(v)&&v>=0;}
-    private static double integrate(double[] s,int high){
-        double sum=0;for(int nm=400;nm<high;nm++){double a=s[nm-350],b=s[nm+1-350];sum+=(nm*a+4*(nm+.5)*(a+b)/2+(nm+1)*b)/6;}
-        return sum*1e-3/(6.62607015e-34*299792458*6.02214076e23);
-    }
 }

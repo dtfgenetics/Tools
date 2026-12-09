@@ -10,7 +10,7 @@ import android.content.pm.PackageManager;
 import android.os.*;
 import java.util.*;
 
-/** Explicit foreground-only discovery and single outstanding read. No control writes. */
+/** Foreground-only discovery, a single outstanding read, or subscribed updates. */
 @SuppressLint("MissingPermission")
 final class ExternalMeterClient {
     interface Listener {void update(String status);}
@@ -23,8 +23,11 @@ final class ExternalMeterClient {
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic characteristic;
     private AlertDialog chooser;
+    private static final UUID CONFIGURATION=UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
     private int generation, readToken;
-    private boolean inFlight, busy;
+    private boolean inFlight, busy, ready, subscribed;
+    private long readStarted;
+    private Runnable expiry;
     private ExternalMeterPacket.Stream stream;
     ExternalMeterClient(Activity activity,Listener listener){this.activity=activity;this.listener=listener;}
     boolean active(){return busy;}
@@ -83,10 +86,30 @@ final class ExternalMeterClient {
                         try{
                             BluetoothGattService s=status==BluetoothGatt.GATT_SUCCESS?g.getService(service):null;
                             characteristic=s==null?null:s.getCharacteristic(reading);
-                            if(characteristic==null||(characteristic.getProperties()&BluetoothGattCharacteristic.PROPERTY_READ)==0){stop("Required readable THC characteristic absent.");return;}
-                            poll(token);
+                            if(characteristic==null){stop("Required THC reading characteristic absent.");return;}
+                            if((characteristic.getProperties()&BluetoothGattCharacteristic.PROPERTY_READ)!=0){
+                                ready=true;
+                                listener.update("Waiting for a fresh external reading…");
+                                poll(token);
+                            }else subscribe(g);
                         }catch(RuntimeException e){stop("Unable to read service.");}
                     });
+                }
+                @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor descriptor,int status){
+                    handler.post(()->{
+                        if(!current(g,token)||ready||!CONFIGURATION.equals(descriptor.getUuid())
+                            ||descriptor.getCharacteristic()!=characteristic)return;
+                        if(status!=BluetoothGatt.GATT_SUCCESS){stop("Instrument subscription failed.");return;}
+                        subscribed=true;
+                        ready=true;
+                        listener.update("Waiting for a fresh external reading…");
+                    });
+                }
+                @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value){
+                    if(Build.VERSION.SDK_INT>=33)dispatchPush(g,c,value,token);
+                }
+                @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c){
+                    if(Build.VERSION.SDK_INT<33)dispatchPush(g,c,c.getValue(),token);
                 }
                 @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] value,int status){
                     if(Build.VERSION.SDK_INT>=33)dispatch(g,c,value,status,token);
@@ -97,36 +120,75 @@ final class ExternalMeterClient {
             },BluetoothDevice.TRANSPORT_LE);
             if(gatt==null){stop("Connection unavailable.");return;}
             listener.update("Connecting to selected instrument…");
-            handler.postDelayed(()->{if(token==generation&&characteristic==null)stop("Connection/service discovery timed out.");},12000);
+            handler.postDelayed(()->{if(token==generation&&!ready)stop("Connection or subscription timed out.");},12000);
         }catch(RuntimeException e){stop("Connection failed: "+e.getClass().getSimpleName());}
     }
     private boolean current(BluetoothGatt g,int token){return token==generation&&gatt==g&&busy;}
+    private void subscribe(BluetoothGatt g){
+        int properties=characteristic.getProperties();
+        byte[] configuration;
+        if((properties&BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0)configuration=BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
+        else if((properties&BluetoothGattCharacteristic.PROPERTY_INDICATE)!=0)configuration=BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
+        else{stop("Instrument has no readable or push-capable THC characteristic.");return;}
+        BluetoothGattDescriptor descriptor=characteristic.getDescriptor(CONFIGURATION);
+        if(descriptor==null||!g.setCharacteristicNotification(characteristic,true)){
+            stop("Instrument subscription unavailable.");
+            return;
+        }
+        boolean started;
+        if(Build.VERSION.SDK_INT>=33)started=g.writeDescriptor(descriptor,configuration)==BluetoothStatusCodes.SUCCESS;
+        else started=descriptor.setValue(configuration)&&g.writeDescriptor(descriptor);
+        if(!started)stop("Instrument subscription request rejected.");
+    }
+    private void dispatchPush(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] bytes,int token){
+        long received=SystemClock.elapsedRealtime();
+        byte[] copy=bytes==null?null:bytes.clone();
+        handler.post(()->{
+            if(current(g,token)&&subscribed&&c!=null&&reading.equals(c.getUuid())){
+                showReading(copy,SystemClock.elapsedRealtime()-received);
+            }
+        });
+    }
     private void dispatch(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] bytes,int status,int token){
         byte[] copy=bytes==null?null:bytes.clone();
         handler.post(()->{
             if(!current(g,token)||!inFlight||c==null||!reading.equals(c.getUuid()))return;
             inFlight=false;
             if(status!=BluetoothGatt.GATT_SUCCESS){stop("Instrument read failed.");return;}
-            ExternalMeterPacket p=stream.accept(copy);
-            if(p==null)listener.update("External reading unavailable: invalid, stale or repeated packet.");
-            else listener.update(String.format(Locale.US,"Instrument-reported %s: %.3f %s\nUnverified calibration · external device, not phone measurement",p.basis.toUpperCase(Locale.ROOT),p.value,p.unit()));
-            final int acceptedToken=readToken;
-            handler.postDelayed(()->{if(token==generation&&acceptedToken==readToken)listener.update("Waiting for a fresh external reading…");},1500);
+            showReading(copy,SystemClock.elapsedRealtime()-readStarted);
             handler.postDelayed(()->poll(token),1000);
         });
+    }
+    private void showReading(byte[] bytes,long elapsed){
+        clearExpiry();
+        ExternalMeterPacket packet=stream.accept(bytes,elapsed);
+        if(packet==null){
+            listener.update("External reading unavailable: invalid, stale or repeated packet.");
+            return;
+        }
+        listener.update(String.format(Locale.US,"Instrument-reported %s: %.3f %s\nUnverified calibration · external device, not phone measurement",packet.basis.toUpperCase(Locale.ROOT),packet.value,packet.unit()));
+        expiry=()->{
+            expiry=null;
+            listener.update("Waiting for a fresh external reading…");
+        };
+        handler.postDelayed(expiry,packet.remainingMillis(elapsed));
+    }
+    private void clearExpiry(){
+        if(expiry!=null){handler.removeCallbacks(expiry);expiry=null;}
     }
     private void poll(int token){
         if(token!=generation||gatt==null||characteristic==null||inFlight)return;
         try{
             if(!permitted()){stop("Bluetooth permission changed.");return;}
             inFlight=true;int request=++readToken;
-            listener.update("Reading external instrument…");
+            readStarted=SystemClock.elapsedRealtime();
             if(!gatt.readCharacteristic(characteristic)){stop("Instrument read request rejected.");return;}
             handler.postDelayed(()->{if(token==generation&&inFlight&&request==readToken)stop("External reading timed out.");},3000);
         }catch(RuntimeException e){stop("Instrument read unavailable.");}
     }
     void stop(String status){
-        generation++;busy=false;inFlight=false;characteristic=null;stream=null;endScan();
+        generation++;busy=false;inFlight=false;ready=false;subscribed=false;
+        clearExpiry();characteristic=null;stream=null;endScan();
         if(chooser!=null){AlertDialog d=chooser;chooser=null;d.dismiss();}
         BluetoothGatt old=gatt;gatt=null;if(old!=null){try{old.disconnect();}catch(RuntimeException ignored){}try{old.close();}catch(RuntimeException ignored){}}
         listener.update(status);

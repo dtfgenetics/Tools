@@ -34,3 +34,15 @@ node light-engine/validation/run-benchmark.mjs /tmp/thc-light-observations.json
 ```
 
 The output remains a separate research benchmark, not a downloadable phone profile. The full 25-day join and benchmark must pass on the checksum-pinned workbook; no real-data error metric is claimed until then.
+
+## Prespecified multichannel comparison
+
+The first real-data baseline run [48122739639](https://github.com/dtfgenetics/Tools/actions/runs/48122739639) joined all 3,600 rows and reproduced the eligible endpoint counts (1,108 development, 520 holdout). Baseline holdout MAE 1.8165, RMSE 2.2130 and bias -0.4825 µmol/m²/s; maximum absolute observed-span dose percentage error 2.8013%. These are dataset results only.
+
+The new ridge regression uses eleven dark-corrected, standardized channels, with a prespecified penalty grid (0.001, 0.01, 0.1, 1, 10), an unpenalized intercept, and leave-one-development-cycle-out selection by mean cycle RMSE. Dark offsets and scaling are refit inside every development fold. The same eight previously examined holdout cycles are used for comparison only; they are not a fresh external confirmation. No final product calibration or superiority claim. Raw predictions are used for PPFD errors; nonnegative predictions for trapezoidal dose over 85,800 seconds, matching the baseline. No omitted boundary extrapolation.
+
+Run `node light-engine/validation/compare-models.test.mjs` and `node light-engine/validation/run-model-comparison.mjs normalized-observations.json`. Real comparison results require the new exact-head CI run.
+
+## Cross-unit spectral response transfer
+
+The diagnostic compares the four pinned raw sweeps. Each wavelength uses the median of five raw-count/recorded-power ratios, without inferred irradiance units or dark correction. Actual in-band coverage is 402–700 nm (101 wavelengths); no extrapolation to 400 nm. Fit a scalar per channel on 51 alternating wavelengths and evaluate the other 50. Report unscaled and scaled RMSE normalized by held-out target RMS for all 12 ordered unit pairs and all 10 channels. This is a conditional response-shape diagnostic, not a calibration transfer: recorded power, gain, integration, optics, dark offsets and other setup differences may confound comparisons. Held wavelengths are interleaved within the same sweep, not an independent physical experiment. No profile transfer or calibration permission. CI downloads each source once, validates Git blobs and emits metrics. Run `node light-engine/validation/as7341-transfer.test.mjs` and `node light-engine/validation/fetch-inspect-as7341.mjs`.

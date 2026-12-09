@@ -5,6 +5,12 @@ on:
       - 'apps/light-lab-android/**'
       - 'light-engine/calibration/**'
       - '.github/workflows/light-lab-android-diagnostics.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/light-lab-android/**'
+      - 'light-engine/calibration/**'
+      - '.github/workflows/light-lab-android-diagnostics.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +37,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/raw-tests"
-          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java app/src/main/java/com/dtfgenetics/lightlab/ExternalMeterPacket.java tests/ExternalMeterPacketTest.java app/src/main/java/com/dtfgenetics/lightlab/LoggingGuard.java tests/LoggingGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/RawWorker.java tests/RawWorkerTest.java app/src/main/java/com/dtfgenetics/lightlab/HpcsUsbProtocol.java tests/HpcsUsbProtocolTest.java
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java app/src/main/java/com/dtfgenetics/lightlab/ExternalMeterPacket.java tests/ExternalMeterPacketTest.java app/src/main/java/com/dtfgenetics/lightlab/LoggingGuard.java tests/LoggingGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/RawWorker.java tests/RawWorkerTest.java app/src/main/java/com/dtfgenetics/lightlab/NativeSpectralAnalysis.java app/src/main/java/com/dtfgenetics/lightlab/HpcsUsbProtocol.java tests/HpcsUsbProtocolTest.java
           java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
           java -cp "$RUNNER_TEMP/raw-tests" LiveRawEngineTest
           java -cp "$RUNNER_TEMP/raw-tests" ReferenceFitTest
@@ -68,3 +74,27 @@ jobs:
           name: thc-light-lab-diagnostics-debug
           path: apps/light-lab-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Verify and package tested APK
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 apps/light-lab-android/scripts/test-package-diagnostic.py
+          TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          mapfile -d '' apks < <(find apps/light-lab-android/app/build/outputs/apk/debug -type f -name '*.apk' -print0)
+          test "${#apks[@]}" = 1
+          "$TOOLS/apksigner" verify --verbose "${apks[0]}"
+          "$TOOLS/aapt" dump badging "${apks[0]}" > "$RUNNER_TEMP/lightlab-badging.txt"
+          PACKAGE=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/lightlab-badging.txt")
+          VERSION=$(sed -n "s/^package: .*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/lightlab-badging.txt")
+          grep -qx 'application-debuggable' "$RUNNER_TEMP/lightlab-badging.txt"
+          python3 apps/light-lab-android/scripts/package-diagnostic.py "${apks[0]}" "$RUNNER_TEMP/lightlab-distribution" "$EXPECTED_SHA" "$VERSION" "$PACKAGE"
+          cd "$RUNNER_TEMP/lightlab-distribution"
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-experimental-android-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/lightlab-distribution/
+          if-no-files-found: error
+          retention-days: 30

@@ -24,6 +24,10 @@ import java.io.File;
 public final class MainActivity extends Activity implements SensorEventListener {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
+    private final java.util.concurrent.ExecutorService importWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static final int IMPORT_CORPUS=91;
+    private boolean importingCorpus,activityDestroyed;
+    private Button calibrationImport;
     private boolean rawReleasePending;
     private CameraManager cameras;
     private SensorManager sensors;
@@ -39,6 +43,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button temporalCapture;
     private TextView temporalReading;
     private boolean requestedBurst, requestedLive, requestedTemporal;
+    private int requestedSpatial;
+    private boolean requestedDarkSpatial, requestedDarkPair;
+    private Button darkPairCapture;
+    private Button darkSpatialCapture;
+    private Button spatialCapture;
+    private Spinner spatialTiles;
     private TextView liveReading;
     private Button live, experimental, hold, historyButton;
     private TextView sessionReading, heldReading;
@@ -71,10 +81,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Button calibrationCapture, calibrationSetup, calibrationExport, calibrationHoldout;
     private final class Run {
         String id; CameraCharacteristics chars; CameraDevice device; CameraCaptureSession session;
-        ImageReader reader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
+        ImageReader reader, auxiliaryReader; Image image; TotalCaptureResult result; long exposure; int sensitivity;
         Size size;
         int target=1, sequence=0, completedSequence=0;
         boolean continuous, adaptive, temporal;
+        int spatialTiles;
+        boolean darkSpatial, darkPair;
+        DarkPairStats.First firstDark;
+        JSONObject firstDarkEvidence;
         boolean processing, readerCloseDeferred, frameStale;
         long frameRequestedElapsedMs;
         Runnable staleWatchdog, frameWatchdog;
@@ -126,6 +140,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         externalStatus=text(externalPanel,"External meter disconnected.",18);externalMeter=new ExternalMeterClient(this,status->externalStatus.setText(status));
         Button discover=new Button(this);discover.setText("Find compatible external meter");externalPanel.addView(discover);discover.setOnClickListener(v->startExternal());
         Button disconnect=new Button(this);disconnect.setText("Disconnect external meter");externalPanel.addView(disconnect);disconnect.setOnClickListener(v->externalMeter.stop("External meter disconnected."));
+        Button spectrumImport=new Button(this);spectrumImport.setText("Import external spectral JSON");externalPanel.addView(spectrumImport);spectrumImport.setOnClickListener(v->{if(run!=null){output.setText("Stop camera measurement before importing a spectrum.");return;}startActivity(new Intent(this,SpectralImportActivity.class));});
         Button usbSpectral=new Button(this);usbSpectral.setText("USB spectral meter (HPCS-330P)");externalPanel.addView(usbSpectral);usbSpectral.setOnClickListener(v->{if(run!=null){externalStatus.setText("Stop camera measurement first.");return;}startActivity(new Intent(this,UsbSpectralActivity.class));});
         LinearLayout dailyPanel=section(body,"Daily light tracking");
         text(dailyPanel,"Stationary reference-calibrated photon measurements only. Choose 5 minutes, 1 hour or 24 hours (experimental). Extended mode requires external power, foreground screen and thermal monitoring. Missing intervals stay unknown.",14);
@@ -149,6 +164,40 @@ public final class MainActivity extends Activity implements SensorEventListener 
         text(advanced,"Requested ISO (manual sensor)",14); iso=new EditText(this); iso.setInputType(2); iso.setText("100"); advanced.addView(iso);
         text(advanced,"Exposure time (microseconds)",14); micros=new EditText(this); micros.setInputType(2); micros.setText("10000"); advanced.addView(micros);
         capture=new Button(this); capture.setText("Capture RAW diagnostics"); advanced.addView(capture); capture.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=false;requestedBurst=burst.isChecked();begin();});
+        spatialTiles=new Spinner(this);spatialTiles.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"3 × 3 spatial sensor tiles","5 × 5 spatial sensor tiles"}));advanced.addView(spatialTiles);
+        spatialCapture=new Button(this);spatialCapture.setText("Capture spatial RAW evidence");advanced.addView(spatialCapture);
+        text(advanced,"Laboratory mode: fixed ISO/exposure and uniform source. Exports per-Bayer spatial statistics only, not a calibrated measurement.",14);
+        spatialCapture.setOnClickListener(v->{
+            if(run!=null||!visible||importingCorpus)return;
+            if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then tap spatial capture again.");return;}
+            pendingPair=null;pendingProfile=null;pendingStation=null;pendingCorpusHash=null;requestedTemporal=false;requestedLive=false;requestedBurst=false;requestedSpatial=spatialTiles.getSelectedItemPosition()==1?5:3;begin();
+        });
+        darkSpatialCapture=new Button(this);darkSpatialCapture.setText("Capture covered-sensor dark RAW");advanced.addView(darkSpatialCapture);
+        text(advanced,"Laboratory only: fully block all light from the selected lens without heating the phone. Signed residual counts, not a light measurement.",14);
+        darkSpatialCapture.setOnClickListener(v->{
+            if(run!=null||!visible||importingCorpus)return;
+            if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then tap dark capture again.");return;}
+            new android.app.AlertDialog.Builder(this).setTitle("Covered sensor experiment")
+                .setMessage("Confirm the selected lens is fully covered and fixed ISO/exposure are set. The phone cannot verify darkness. No calibration will be activated.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Capture",(dialog,which)->{
+                    if(run!=null||!visible||importingCorpus)return;
+                    pendingPair=null;pendingProfile=null;pendingStation=null;pendingCorpusHash=null;requestedTemporal=false;requestedLive=false;requestedBurst=false;
+                    requestedSpatial=spatialTiles.getSelectedItemPosition()==1?5:3;requestedDarkSpatial=true;begin();
+                }).show();
+        });
+        darkPairCapture=new Button(this);darkPairCapture.setText("Capture two covered-sensor frames");advanced.addView(darkPairCapture);
+        text(advanced,"Experimental noise study: keep the lens fully covered and the phone stationary. Only paired statistics are exported.",14);
+        darkPairCapture.setOnClickListener(v->{
+            if(run!=null||!visible||importingCorpus)return;
+            if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then tap paired capture again.");return;}
+            new android.app.AlertDialog.Builder(this).setTitle("Paired covered-sensor experiment")
+                .setMessage("Keep the selected lens fully covered throughout both captures. Fixed manual settings and a stable phone are required. No calibration will be activated.")
+                .setNegativeButton("Cancel",null).setPositiveButton("Capture",(dialog,which)->{
+                    if(run!=null||!visible||importingCorpus)return;
+                    pendingPair=null;pendingProfile=null;pendingStation=null;pendingCorpusHash=null;requestedTemporal=false;requestedLive=false;requestedBurst=false;
+                    requestedSpatial=spatialTiles.getSelectedItemPosition()==1?5:3;requestedDarkSpatial=true;requestedDarkPair=true;begin();
+                }).show();
+        });
         temporalCapture=new Button(this);temporalCapture.setText("Capture 64 temporal diagnostic frames");advanced.addView(temporalCapture);
         temporalCapture.setOnClickListener(v->{if(run!=null)return;pendingPair=null;pendingProfile=null;requestedTemporal=true;requestedLive=false;requestedBurst=false;begin();});
         text(advanced,"Temporal capture uses fixed manual ISO/exposure. Keep phone and lighting geometry stationary. Frequency may remain unresolved.",14);
@@ -173,6 +222,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             .setNegativeButton("Cancel",null).setPositiveButton("Begin holdout",(d,w)->{try{draft.beginHoldout();updateCalibrationControls();}catch(Exception e){calibrationStatus.setText(e.getMessage());}}).show());
         calibrationExport=new Button(this);calibrationExport.setText("Share calibration corpus JSON");lab.addView(calibrationExport);
         calibrationExport.setOnClickListener(v->{try{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,draft.exportCorpus());startActivity(Intent.createChooser(i,"Export calibration corpus"));}catch(Exception e){calibrationStatus.setText(e.getMessage());}});
+        calibrationImport=new Button(this);calibrationImport.setText("Import complete calibration corpus");lab.addView(calibrationImport);calibrationImport.setOnClickListener(v->pickCalibrationCorpus());
         updateCalibrationControls();
         try {
             hasAmbient=sensors!=null&&sensors.getDefaultSensor(Sensor.TYPE_LIGHT)!=null;
@@ -219,11 +269,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void refreshSourceControls(){
         if(capabilityStatus==null||draft==null||dailyStart==null)return;
         MeasurementCapabilities selected=selectedCapabilities();
-        boolean idle=run==null,matching=matchingProfile(screenedProfile);
+        boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile);
         MeasurementCapabilities reference=matching?capabilityByCamera.get(screenedProfile.camera):null;
+        if(spatialCapture!=null){spatialCapture.setEnabled(idle&&selected.live);spatialTiles.setEnabled(idle&&selected.live);}
+        if(darkSpatialCapture!=null)darkSpatialCapture.setEnabled(idle&&selected.live);
+        if(darkPairCapture!=null)darkPairCapture.setEnabled(idle&&selected.live);
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
         experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
-        calibrationCapture.setEnabled(idle&&selected.live&&draft.canCapture());
+        calibrationCapture.setEnabled(idle&&!importingCorpus&&selected.live&&draft.canCapture());
         boolean anyLive=capabilityByCamera.values().stream().anyMatch(c->c.live);
         boolean anyDiagnostic=capabilityByCamera.values().stream().anyMatch(c->c.diagnostic);
         sourceRecommendation.setEnabled(idle&&(matching||anyLive||hasAmbient||anyDiagnostic||selected.ble));
@@ -259,13 +312,15 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(!externalMeter.permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},44);externalStatus.setText("Grant nearby-device access, then tap Find again.");return;}
         externalMeter.discover();
     }
-    @Override protected void onDestroy(){if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
+    @Override protected void onDestroy(){activityDestroyed=true;importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
+        int spatial=requestedSpatial;requestedSpatial=0;boolean dark=requestedDarkSpatial;requestedDarkSpatial=false;boolean darkPair=requestedDarkPair;requestedDarkPair=false;
+        if(importingCorpus){output.setText("Finish calibration import review first.");return;}
         if(rawReleasePending||rawWorker.busy()){output.setText("Previous RAW analysis is still releasing its image. Try again shortly.");return;}
         if(externalMeter!=null&&externalMeter.active())externalMeter.stop("External meter disconnected before camera capture.");
         if(!visible||run!=null||choice.getSelectedItemPosition()<0)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},42);return;}
-        Run r=new Run();r.temporal=requestedTemporal;requestedTemporal=false;
+        Run r=new Run();r.spatialTiles=spatial;r.darkSpatial=dark;r.darkPair=darkPair;r.temporal=requestedTemporal;requestedTemporal=false;
         r.pair=pendingPair;pendingPair=null;
         r.profile=pendingProfile;pendingProfile=null;
         r.station=pendingStation;pendingStation=null;r.corpusHash=pendingCorpusHash;pendingCorpusHash=null;
@@ -279,7 +334,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         try {
             r.id=ids[choice.getSelectedItemPosition()];r.chars=cameras.getCameraCharacteristics(r.id);
             MeasurementCapabilities capability=AndroidCapabilityDetector.detect(r.chars,hasAmbient,hasBle);
-            if(!capability.diagnostic||((requestedLive||r.pair!=null||r.temporal)&&!capability.live))throw new IllegalArgumentException("Selected camera metadata does not support this measurement mode.");
+            if(!capability.diagnostic||((requestedLive||r.pair!=null||r.temporal||r.spatialTiles>0)&&!capability.live))throw new IllegalArgumentException("Selected camera metadata does not support this measurement mode.");
             if(r.daily!=null&&!Objects.equals(r.chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE),CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME))throw new IllegalArgumentException("Stationary dose requires a camera timestamp synchronized with elapsed realtime");
             if(r.daily!=null){String reason=loggingStopReason(r);if(reason!=null)throw new IllegalArgumentException(reason);}
             if(!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)||!has(r.chars,CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR))throw new IllegalArgumentException("Selected camera lacks RAW/manual capability");
@@ -296,22 +351,23 @@ public final class MainActivity extends Activity implements SensorEventListener 
             Size[] sizes=map==null?null:map.getOutputSizes(ImageFormat.RAW_SENSOR);
             if(sizes==null||sizes.length==0)throw new IllegalArgumentException("No RAW16 stream");
             Size full=r.chars.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE);
-            if(requestedLive||r.pair!=null||r.temporal){
+            if(requestedLive||r.pair!=null||r.temporal||r.spatialTiles>0){
                 if(full==null||!Arrays.asList(sizes).contains(full))throw new IllegalArgumentException("Live RAW parity alignment unavailable for selected camera");
                 r.size=full;
             }else{
                 r.size=Collections.min(Arrays.asList(sizes),Comparator.comparingLong(s->(long)s.getWidth()*s.getHeight()));
             }
             if((long)r.size.getWidth()*r.size.getHeight()>30_000_000)throw new IllegalArgumentException("RAW stream exceeds diagnostic memory limit");
+            if(r.darkPair&&!DarkPairStats.fits(r.size.getWidth(),r.size.getHeight(),Runtime.getRuntime().maxMemory()))throw new IllegalArgumentException("Full sensor exceeds paired capture memory budget");
             r.continuous=requestedLive;r.adaptive=r.continuous&&r.profile==null&&autoExposure.isChecked();
             r.minExposure=er.getLower();r.maxExposure=Math.min(er.getUpper(),500_000_000L);
-            if(r.continuous||r.pair!=null||r.temporal){
+            if(r.continuous||r.pair!=null||r.temporal||r.spatialTiles>0){
                 Integer cfa=r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
                 if(cfa==null||cfa<0||cfa>3)throw new IllegalArgumentException("Live meter requires a supported Bayer pattern");
             }
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
             if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
-            r.target=r.temporal?64:(requestedBurst||r.pair!=null)?10:1;
+            r.target=r.darkPair?2:r.temporal?64:(requestedBurst||r.pair!=null)?10:1;
             run=r;capture.setEnabled(false);temporalCapture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();renderGrid();
             if(r.temporal)temporalReading.setText("Temporal result: collecting 64 frames…");
             if(r.temporal)handler.postDelayed(()->{if(run==r)finish(r,"Temporal capture timed out; incomplete series discarded.");},75000);
@@ -327,20 +383,56 @@ public final class MainActivity extends Activity implements SensorEventListener 
             },handler);
             handler.postDelayed(()->{if(run==r&&r.sequence==0)finish(r,"Camera setup timed out");},12000);
             cameras.openCamera(r.id,new CameraDevice.StateCallback(){
-                public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r);}
+                public void onOpened(CameraDevice d){if(run!=r){d.close();return;}r.device=d;configure(r,false);}
                 public void onDisconnected(CameraDevice d){d.close();finish(r,"Camera disconnected");}
                 public void onError(CameraDevice d,int error){d.close();finish(r,"Camera error "+error);}
             },handler);
         } catch(Exception e){if(run==r)finish(r,e.getMessage());else {output.setText("Cannot capture: "+e.getMessage());if(r.daily!=null)dailyStatus.setText("Stationary run unavailable: "+e.getMessage());}}
     }
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==42){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED&&visible)begin();else {pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=false;output.setText("Camera permission not granted");}}}
-    private void configure(Run r){
-        try{r.device.createCaptureSession(Collections.singletonList(r.reader.getSurface()),new CameraCaptureSession.StateCallback(){
-            public void onConfigured(CameraCaptureSession s){if(run!=r){s.close();return;}r.session=s;
-                requestFrame(r);
+    private void configure(Run r,boolean auxiliary){
+        if(run!=r)return;
+        try{
+            if(auxiliary){
+                StreamConfigurationMap map=r.chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size[] supported=map==null?null:map.getOutputSizes(ImageFormat.YUV_420_888);
+                Size size=supported==null?null:Arrays.stream(supported)
+                    .filter(candidate->Math.max(candidate.getWidth(),candidate.getHeight())<=640
+                        &&Math.min(candidate.getWidth(),candidate.getHeight())<=480)
+                    .max(Comparator.comparingLong(candidate->(long)candidate.getWidth()*candidate.getHeight()))
+                    .orElse(null);
+                if(size==null){
+                    finish(r,"RAW-only session rejected and no small YUV stream is available");
+                    return;
+                }
+                output.setText("Retrying RAW setup with an auxiliary camera stream…");
+                r.auxiliaryReader=ImageReader.newInstance(size.getWidth(),size.getHeight(),ImageFormat.YUV_420_888,2);
+                r.auxiliaryReader.setOnImageAvailableListener(reader->{
+                    if(run!=r)return;
+                    try(Image ignored=reader.acquireLatestImage()){
+                        // Drain the auxiliary stream without reading or retaining any pixels.
+                    }catch(RuntimeException e){finish(r,"Auxiliary camera stream failed: "+e.getClass().getSimpleName());}
+                },handler);
             }
-            public void onConfigureFailed(CameraCaptureSession s){s.close();finish(r,"RAW-only session unsupported");}
-        },handler);}catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
+            List<android.view.Surface> surfaces=auxiliary
+                ?Arrays.asList(r.reader.getSurface(),r.auxiliaryReader.getSurface())
+                :Collections.singletonList(r.reader.getSurface());
+            r.device.createCaptureSession(surfaces,new CameraCaptureSession.StateCallback(){
+                @Override public void onConfigured(CameraCaptureSession s){
+                    if(run!=r){s.close();return;}
+                    r.session=s;
+                    requestFrame(r);
+                }
+                @Override public void onConfigureFailed(CameraCaptureSession s){
+                    s.close();
+                    if(auxiliary)finish(r,"Camera rejected both RAW stream configurations");
+                    else configure(r,true);
+                }
+            },handler);
+        }catch(IllegalArgumentException e){
+            if(auxiliary)finish(r,"Camera rejected both RAW stream configurations");
+            else configure(r,true);
+        }catch(Exception e){finish(r,"Session failed: "+e.getClass().getSimpleName());}
     }
     private void requestFrame(Run r){
         if(run!=r||!visible)return;
@@ -350,6 +442,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         r.frameWatchdog=()->{if(run==r&&r.sequence==seq&&r.completedSequence<seq)finish(r,"Frame "+seq+" timed out");};
         handler.postDelayed(r.staleWatchdog,2000);handler.postDelayed(r.frameWatchdog,12000);
                 try{CaptureRequest.Builder b=r.device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);b.addTarget(r.reader.getSurface());
+                    if(r.auxiliaryReader!=null)b.addTarget(r.auxiliaryReader.getSurface());
                     b.set(CaptureRequest.CONTROL_MODE,CameraMetadata.CONTROL_MODE_OFF);
                     b.set(CaptureRequest.CONTROL_AE_MODE,CameraMetadata.CONTROL_AE_MODE_OFF);
                     b.set(CaptureRequest.FLASH_MODE,CameraMetadata.FLASH_MODE_OFF);
@@ -375,22 +468,31 @@ public final class MainActivity extends Activity implements SensorEventListener 
             final Image image=r.image;final int width=image.getWidth(),height=image.getHeight(),seq=r.sequence,level=white;
             final float[] reported=r.result.get(CaptureResult.SENSOR_DYNAMIC_BLACK_LEVEL),black=reported==null?null:reported.clone();
             final long receivedAt=System.currentTimeMillis();
+            if(r.spatialTiles>0&&(!r.fullArrayParityAligned||width!=r.size.getWidth()||height!=r.size.getHeight()||gain!=r.sensitivity||Math.abs((double)exposure-r.exposure)>.02*r.exposure))throw new IllegalArgumentException("Spatial settings or full-array layout changed");
             // Transfer sole image ownership to the worker. Reader close is deferred until image release.
             r.image=null;r.result=null;r.processing=true;rawReleasePending=true;
+            final DarkPairStats.First previousDark=r.firstDark;
             if(!rawWorker.submit(()->{
-                RawStats.Result stats=null;String failure=null;
+                RawStats.Result stats=null;SpatialRawStats.Result spatialResult=null;DarkPairStats.First first=null;DarkPairStats.Result paired=null;String failure=null;
                 try{
                     Image.Plane plane=image.getPlanes()[0];
-                    stats=RawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
+                    if(r.spatialTiles>0)spatialResult=r.darkSpatial?SpatialRawStats.analyzeDark(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles):SpatialRawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles);
+                    else stats=RawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
+                    if(r.darkPair){
+                        if(seq==1)first=DarkPairStats.snapshot(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles,gain,exposure,ts,spatialResult.rawSha256,Runtime.getRuntime().maxMemory());
+                        else if(seq==2)paired=DarkPairStats.compare(previousDark,plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles,gain,exposure,ts,spatialResult.rawSha256);
+                        else throw new IllegalArgumentException("Unexpected dark pair sequence");
+                    }
                 }catch(RuntimeException e){failure=e.getClass().getSimpleName()+": "+e.getMessage();}
                 finally{try{image.close();}catch(RuntimeException e){failure="RAW image release failed: "+e.getMessage();}}
-                final RawStats.Result result=stats;final String error=failure;
+                final RawStats.Result result=stats;final SpatialRawStats.Result spatialData=spatialResult;final String error=failure;final DarkPairStats.First firstData=first;final DarkPairStats.Result pairData=paired;
                 handler.post(()->{
                     rawReleasePending=false;r.processing=false;
                     if(r.readerCloseDeferred&&r.reader!=null){r.reader.close();r.reader=null;r.readerCloseDeferred=false;}
                     if(run!=r||r.sequence!=seq)return;
-                    if(error!=null||result==null){finish(r,"RAW analysis failed: "+error);return;}
+                    if(error!=null||(result==null&&spatialData==null)){finish(r,"RAW analysis failed: "+error);return;}
                     clearFrameWatchdogs(r);
+                    if(spatialData!=null){consumeSpatial(r,ts,exposure,gain,level,width,height,black,receivedAt,spatialData,firstData,pairData);return;}
                     if(r.continuous&&(r.frameStale||SystemClock.elapsedRealtime()-r.frameRequestedElapsedMs>=2000)){r.completedSequence=seq;r.engine.reset();invalidateEstimate(r);liveReading.setText("Stale RAW frame discarded; waiting for fresh measurement.");handler.postDelayed(()->requestFrame(r),150);return;}
                     consumeFrame(r,ts,exposure,gain,level,width,height,black,receivedAt,result);
                 });
@@ -398,6 +500,47 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 rawReleasePending=false;r.processing=false;image.close();finish(r,"RAW analysis worker busy or closed");
             }
         }catch(Exception e){finish(r,"Diagnostic rejected: "+e.getMessage());}
+    }
+    private void consumeSpatial(Run r,long ts,long exposure,int gain,int white,int width,int height,float[] black,long receivedAt,SpatialRawStats.Result s,DarkPairStats.First first,DarkPairStats.Result pair){
+        if(run!=r)return;
+        try{
+            JSONObject context=new JSONObject().put("manufacturer",Build.MANUFACTURER).put("deviceModel",Build.MODEL).put("firmwareFingerprint",Build.FINGERPRINT).put("cameraId",r.id)
+                .put("width",width).put("height",height).put("rowStride",s.rowStride).put("cfa",r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT)).put("whiteLevel",white).put("actualIso",gain).put("actualExposureNs",exposure).put("tiles",s.tiles);
+            JSONArray values=new JSONArray();for(double[] row:s.means)values.put(new JSONArray(row));
+            JSONObject j=new JSONObject().put("schema",r.darkSpatial?"thc-light-native-dark-raw@1":"thc-light-native-spatial-raw@1").put("status",r.darkSpatial?"uncalibrated-dark-diagnostic":"uncalibrated-spatial-diagnostic").put("context",context)
+                .put("black",new JSONArray(black)).put("counts",new JSONArray(s.counts)).put("means",values).put("rawSha256",s.rawSha256).put("timestampNs",Long.toString(ts))
+                .put("capturedAtEpochMs",receivedAt).put("requestedIso",r.sensitivity).put("requestedExposureNs",r.exposure).put("fullArrayParityAligned",true);
+            if(r.darkSpatial){
+                j.put("lensCoveredOperatorConfirmed",true);
+                JSONArray variance=new JSONArray();
+                for(double[] row:s.pixelSampleVarianceCounts2){
+                    JSONArray valuesRow=new JSONArray();
+                    for(double v:row)valuesRow.put(Double.isFinite(v)?(Object)v:JSONObject.NULL);
+                    variance.put(valuesRow);
+                }
+                j.put("pixelSampleVarianceCounts2",variance);
+            }
+            if(r.darkPair){
+                if(r.sequence==1&&first!=null){
+                    r.firstDark=first;r.firstDarkEvidence=j;r.completedSequence=1;
+                    output.setText("First covered frame captured; keep the lens covered.");
+                    handler.post(()->requestFrame(r));return;
+                }
+                if(r.sequence!=2||pair==null||r.firstDarkEvidence==null)throw new IllegalArgumentException("Incomplete dark pair");
+                JSONArray tiles=new JSONArray();
+                for(int i=0;i<pair.counts.length;i++){
+                    JSONArray row=new JSONArray();
+                    for(int k=0;k<4;k++)row.put(new JSONObject().put("samples",pair.counts[i]).put("frameMeanShiftCounts",pair.shift[i][k])
+                        .put("temporalPairSdCounts",Double.isFinite(pair.temporalSd[i][k])?(Object)pair.temporalSd[i][k]:JSONObject.NULL));
+                    tiles.put(row);
+                }
+                JSONObject paired=new JSONObject().put("schema","thc-light-native-dark-pair@1").put("status","experimental-paired-temporal-variability-not-certified-read-noise")
+                    .put("first",r.firstDarkEvidence).put("second",j).put("tiles",tiles).put("physicalDarknessVerified",false).put("sensorTemperatureVerified",false)
+                    .put("readNoiseCounts",JSONObject.NULL).put("calibrationActivated",false);
+                report=paired.toString(2);r.completedSequence=2;finish(r,"Paired covered-sensor statistics captured. No calibration applied.");share.setEnabled(true);return;
+            }
+            report=j.toString(2);r.completedSequence=r.sequence;finish(r,r.darkSpatial?"Covered-sensor RAW evidence captured. Share diagnostic JSON; no calibration applied.":"Spatial RAW evidence captured. Share diagnostic JSON; no calibration applied.");share.setEnabled(true);
+        }catch(Exception e){finish(r,"Spatial evidence rejected: "+e.getMessage());}
     }
     private void consumeFrame(Run r,Long ts,long exposure,int gain,int white,int width,int height,float[] dynamicBlack,long receivedAt,RawStats.Result stats){
         if(run!=r)return;
@@ -489,16 +632,54 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(gridRun==r&&grid!=null&&grid.count()==0&&grid.armed()<0&&r.sequence==1)renderGrid();
         handler.postDelayed(()->requestFrame(r),150);
     }
+    private void pickCalibrationCorpus(){
+        if(run!=null||importingCorpus||activityDestroyed)return;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/json","text/plain","application/octet-stream"});
+        try{startActivityForResult(i,IMPORT_CORPUS);}catch(RuntimeException e){calibrationStatus.setText("Document picker unavailable.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=IMPORT_CORPUS||result!=RESULT_OK||data==null||data.getData()==null||activityDestroyed||run!=null||importingCorpus)return;
+        android.net.Uri uri=data.getData();if(!"content".equals(uri.getScheme())){calibrationStatus.setText("Unsupported document URI.");return;}
+        importingCorpus=true;updateCalibrationControls();calibrationStatus.setText("Replaying complete original calibration evidence…");
+        importWorker.execute(()->{
+            CalibrationCorpusImport.Reviewed reviewed=null;String error=null;
+            try(java.io.InputStream in=getContentResolver().openInputStream(uri)){reviewed=CalibrationCorpusImport.read(in);}
+            catch(Exception ex){error=ex.getMessage()==null?ex.getClass().getSimpleName():ex.getMessage();}
+            final CalibrationCorpusImport.Reviewed candidate=reviewed;final String reason=error;
+            handler.post(()->{
+                if(activityDestroyed||isFinishing())return;
+                if(candidate==null||run!=null||!visible||!matchingProfile(candidate.profile)){
+                    importingCorpus=false;updateCalibrationControls();calibrationStatus.setText(candidate==null?"Import rejected: "+reason:"Import rejected: profile does not match current camera and firmware metadata.");return;
+                }
+                NativeReferenceProfile p=candidate.profile;
+                CheckBox confirm=new CheckBox(this);confirm.setText("I confirm this is evidence from this same physical phone, camera, diffuser, source and reference setup. I have exported any previous draft I need.");
+                AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Review imported experimental profile")
+                    .setMessage(p.setup+"\n"+candidate.count+" original capture series · holdout MAPE "+String.format(Locale.US,"%.2f%%",p.fit.mape)+" · P95 "+String.format(Locale.US,"%.2f%%",p.fit.p95)+"\nSHA-256 "+candidate.sha256+"\nReplace current draft with read-only evidence? Matching metadata and replay do not establish authentic calibration.")
+                    .setView(confirm).setNegativeButton("Cancel",null).setPositiveButton("Replace draft",null).create();
+                dialog.setOnDismissListener(x->{importingCorpus=false;updateCalibrationControls();});
+                dialog.setOnShowListener(x->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                    if(!confirm.isChecked()){confirm.setError("Confirm the physical setup and previous draft export.");return;}
+                    if(!visible||run!=null||!matchingProfile(p)){dialog.dismiss();return;}
+                    try{draft.restoreReviewed(candidate);dialog.dismiss();}
+                    catch(Exception e){confirm.setError("Save failed: "+e.getMessage());}
+                }));
+                dialog.show();
+            });
+        });
+    }
     private void updateCalibrationControls(){
         if(draft==null||calibrationSetup==null||calibrationExport==null)return;
         boolean idle=run==null;
         screenedProfile=null;if(idle&&draft.hasDraft())try{screenedProfile=draft.experimentalProfile();}catch(Exception ignored){}
-        calibrationSetup.setEnabled(idle);calibrationCapture.setEnabled(idle&&draft.canCapture());
-        calibrationHoldout.setEnabled(idle&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
+        calibrationSetup.setEnabled(idle&&!importingCorpus);calibrationCapture.setEnabled(idle&&!importingCorpus&&draft.canCapture());
+        if(calibrationImport!=null)calibrationImport.setEnabled(idle&&!importingCorpus);
+        calibrationHoldout.setEnabled(idle&&!importingCorpus&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
         calibrationStatus.setText(draft.description());refreshSourceControls();
     }
     private void startExperimental(){
-        if(run!=null)return;
+        if(run!=null||importingCorpus)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then confirm the experimental setup again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
@@ -861,7 +1042,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             catch(Exception e){output.setText("Unable to read session: "+e.getMessage());}
         }).setNegativeButton("Close",null).show();
     }
-    private void finish(Run r,String message){if(run!=r)return;run=null;clearFrameWatchdogs(r);
+    private void finish(Run r,String message){if(run!=r)return;run=null;r.firstDark=null;r.firstDarkEvidence=null;clearFrameWatchdogs(r);
         if(r.temporal&&report==null)temporalReading.setText("Temporal result unavailable: "+(message==null?"Capture ended":message));
         if(r.loggingTick!=null)handler.removeCallbacks(r.loggingTick);if(r.screenHeld)getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         invalidateEstimate(r);if(r.daily!=null){try{saveDaily(r,true);if(r.daily.slices().isEmpty())dailyStatus.setText("No valid stationary intervals recorded.");}catch(Exception e){dailyStatus.setText("Daily save failed; last checkpoint may remain: "+e.getMessage());}}historyButton.setEnabled(true);if(gridRun==r&&grid!=null)grid.cancel();renderGrid();
@@ -870,5 +1051,5 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 JSONObject j=new JSONObject().put("schema","thc-light-session-summary@1").put("status","experimental-not-certified").put("basis",s.basis()).put("unit",r.profile.unit()).put("setup",r.profile.setup).put("cameraId",r.id).put("firmwareFingerprint",Build.FINGERPRINT).put("iso",r.profile.iso).put("actualExposureNs",r.profile.exposure).put("holdoutMapePercent",r.profile.fit.mape).put("startedEpochMs",r.startedEpochMs).put("endedEpochMs",System.currentTimeMillis()).put("samples",s.count()).put("minimum",s.min()).put("maximum",s.max()).put("sampleMean",s.mean()).put("coveredSeconds",s.coveredSeconds()).put("measuredDoseMolPerM2",s.dose()==null?JSONObject.NULL:s.dose());
                 history.save(j);message=(message==null?"Session ended":message)+" • experimental session saved";
             }catch(Exception e){message=(message==null?"Session ended":message)+" • history save failed: "+e.getMessage();}
-        }if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.image!=null){r.image.close();r.image=null;}r.result=null;if(r.reader!=null){if(r.processing)r.readerCloseDeferred=true;else{r.reader.close();r.reader=null;}}capture.setEnabled(ids.length>0);temporalCapture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
+        }if(r.session!=null)r.session.close();if(r.device!=null)r.device.close();if(r.auxiliaryReader!=null){r.auxiliaryReader.close();r.auxiliaryReader=null;}if(r.image!=null){r.image.close();r.image=null;}r.result=null;if(r.reader!=null){if(r.processing)r.readerCloseDeferred=true;else{r.reader.close();r.reader=null;}}capture.setEnabled(ids.length>0);temporalCapture.setEnabled(ids.length>0);live.setEnabled(ids.length>0);choice.setEnabled(true);iso.setEnabled(true);micros.setEnabled(true);burst.setEnabled(true);autoExposure.setEnabled(true);stop.setEnabled(false);if(r.continuous)liveReading.setText("Live signal: unavailable");output.setText(message==null?"Capture unavailable":message);updateCalibrationControls();}
 }

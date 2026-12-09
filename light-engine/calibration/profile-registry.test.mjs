@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {buildRegistryEntry,importRegistryEntry,estimateWithRegistry,evaluateRegistryCapture} from './profile-registry.mjs';
-const capture=(n,level,phase='fit',changes={})=>({captureId:'id-'+n,session:phase+'-session',phase,reference:level*10,sameSetupConfirmed:true,series:{schema:'thc-light-raw-series@1',status:'uncalibrated',frameCount:10,frames:Array.from({length:10},(_,i)=>({schema:'thc-light-raw-diagnostic@1',status:'uncalibrated',basis:'relative-raw-parity-counts',manufacturer:'synthetic',deviceModel:'fixture',buildId:'test',cameraId:'0',width:4,height:4,cfa:0,actualIso:100,actualExposureNs:10000000,whiteLevel:1023,sequence:i+1,timestampNs:String(n*1000000000+i*10000000),parityMean:Array(4).fill(64+level*10),dynamicBlackLevelReported:[64,64,64,64],parityClippedFraction:[0,0,0,0],paritySampleCount:[4,4,4,4],fullArrayParityAligned:true,...changes}))}});
+const capture=(n,level,phase='fit',changes={})=>({captureId:'id-'+n,session:phase+'-session',phase,reference:level*10,sameSetupConfirmed:true,series:{schema:'thc-light-raw-series@1',status:'uncalibrated',frameCount:10,frames:Array.from({length:10},(_,i)=>({schema:'thc-light-raw-diagnostic@1',status:'uncalibrated',basis:'relative-raw-parity-counts',manufacturer:'synthetic',deviceModel:'fixture',buildId:'test',firmwareFingerprint:'synthetic-build-fingerprint',cameraId:'0',width:4,height:4,cfa:0,requestedIso:100,requestedExposureNs:10000000,actualIso:100,actualExposureNs:10000000,whiteLevel:1023,sequence:i+1,timestampNs:String(n*1000000000+i*10000000),parityMean:Array(4).fill(64+level*10),dynamicBlackLevelReported:[64,64,64,64],parityClippedFraction:[0,0,0,0],paritySampleCount:[4,4,4,4],fullArrayParityAligned:true,...changes}))}});
 const corpus={schema:'thc-light-calibration-corpus@1',physicalUnitId:'synthetic-unit',diffuserId:'test',spectrumId:'test',referenceInstrument:'synthetic',referenceCalibrationId:'test',referenceBasis:'ppfd',captures:[capture(1,10),capture(2,30),capture(3,60),...[15,20,35,45,50].map((v,i)=>capture(i+4,v,'holdout'))]};
 const p=buildRegistryEntry(corpus);
 assert.ok(p);
@@ -39,7 +39,7 @@ assert.equal(outcome.physicalSetupVerified,false);
 assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,signal:999999,quality:'accepted'}).value,250);
 assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,series:null,signal:25000,quality:'accepted'}).reason,'invalid-frame-data');
 assert.equal(evaluateRegistryCapture(corpus,p,{...setup,physicalUnitId:'other'},fresh).reason,'profile-context-mismatch');
-assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{actualIso:200})).reason,'profile-context-mismatch');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{actualIso:200,requestedIso:200})).reason,'profile-context-mismatch');
 assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{parityClippedFraction:[0,0,0,.1]})).value,null);
 assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{fullArrayParityAligned:false})).reason,'unaligned-sensor-layout');
 assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,sameSetupConfirmed:false}).reason,'setup-unconfirmed');
@@ -50,3 +50,17 @@ assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,series:{...fresh.s
 const unstable={...fresh,series:{...fresh.series,frames:fresh.series.frames.map((f,i)=>i===0?{...f,parityMean:[100,100,100,100]}:f)}};
 assert.equal(evaluateRegistryCapture(corpus,p,setup,unstable).reason,'unstable-signal');
 console.log('15 capture-derived estimate regressions passed');
+
+assert.equal(buildRegistryEntry(change(3,capture(4,15,'holdout',{firmwareFingerprint:'other'}))),null);
+assert.equal(buildRegistryEntry(change(3,capture(4,15,'holdout',{firmwareFingerprint:undefined}))),null);
+assert.equal(buildRegistryEntry(change(3,capture(4,15,'holdout',{requestedIso:99}))),null);
+assert.equal(buildRegistryEntry(change(3,capture(4,15,'holdout',{requestedExposureNs:20000000}))),null);
+assert.equal(buildRegistryEntry(change(3,capture(4,15,'holdout',{paritySampleCount:[3,3,3,3]}))),null);
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{firmwareFingerprint:'other'})).reason,'profile-context-mismatch');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{requestedIso:99})).reason,'native-setting-mismatch');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,25,'fit',{paritySampleCount:[3,3,3,3]})).reason,'native-layout-mismatch');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,series:{...fresh.series,frames:fresh.series.frames.map((f,i)=>i===0?{...f,firmwareFingerprint:'other'}:f)}}).reason,'native-setting-mismatch');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,series:{...fresh.series,frames:fresh.series.frames.map(f=>({...f,timestampNs:'0'+f.timestampNs}))}}).reason,'native-timestamp-mismatch');
+assert.equal(estimateWithRegistry(corpus,p,{...measurement,context:{...p.context,firmwareFingerprint:'other'}}),null);
+assert.equal(importRegistryEntry(corpus,{...p,context:{...p.context,firmwareFingerprint:undefined}}),null);
+console.log('12 native context parity regressions passed');
