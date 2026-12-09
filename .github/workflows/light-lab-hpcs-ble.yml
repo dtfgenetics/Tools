@@ -1,0 +1,29 @@
+name: Light Lab HPCS BLE integration
+on:
+  pull_request:
+    paths:
+      - 'light-engine/external-meter/hpcs-ble/**'
+      - 'light-engine/calibration/core.mjs'
+      - '.github/workflows/light-lab-hpcs-ble.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Verify license and BLE transport simulation
+        run: |
+          test "$(git hash-object light-engine/external-meter/hpcs-ble/LICENSE.upstream)" = 6711c69ed9e1fa2f686982a4cc7c0ae77e44a0d6
+          python3 light-engine/external-meter/hpcs-ble/test_integration.py

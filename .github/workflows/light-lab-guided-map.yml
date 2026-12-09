@@ -1,0 +1,44 @@
+name: Light Lab guided map
+on:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/ppfd-chart/**'
+      - 'site/public-route-patch/assets/thc-light-lab-guided-map*.mjs'
+      - 'scripts/test-light-lab-guided-map*.mjs'
+      - '.github/workflows/light-lab-guided-map.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  map:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: browser-actions/setup-chrome@v2
+        id: chrome
+        with:
+          chrome-version: stable
+      - run: npm install --no-save --package-lock=false --ignore-scripts puppeteer-core@24.20.0
+      - name: Serve canonical assets
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory site/public-route-patch > /tmp/lightlab-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8765/ppfd-chart/; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Test guided sampling exact head
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node scripts/test-light-lab-guided-map.mjs
+          node scripts/test-light-lab-guided-map-browser.mjs

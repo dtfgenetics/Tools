@@ -16,8 +16,8 @@ final class CameraDiagnostics: ObservableObject {
     private let worker = CameraWorker()
     private var generation = UUID()
 
-    func start(front: Bool, seconds: Double, iso: Double, continuous: Bool = true, automatic: Bool = true) {
-        guard !running, seconds.isFinite, seconds > 0, seconds <= 0.25,
+    func start(front: Bool, seconds: Double, iso: Double, continuous: Bool = true, automatic: Bool = true, temporal: Bool = false) {
+        guard !running, (!temporal || (!continuous && !automatic)), seconds.isFinite, seconds > 0, seconds <= 0.25,
               iso.isFinite, iso > 0, iso <= Double(Float.greatestFiniteMagnitude) else { status = "Invalid diagnostic exposure or ISO."; return }
         let token = UUID()
         generation = token; running = true; report = nil; status = "Requesting camera…"
@@ -25,7 +25,7 @@ final class CameraDiagnostics: ObservableObject {
             DispatchQueue.main.async {
                 guard let self = self, self.generation == token, self.running else { return }
                 guard granted else { self.status = "Camera permission denied. Enable access in Settings."; self.running = false; return }
-                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic) { [weak self] message, result, finished in
+                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic, temporal: temporal) { [weak self] message, result, finished in
                     DispatchQueue.main.async {
                         guard let self = self, self.generation == token else { return }
                         self.status = message
@@ -55,19 +55,21 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var token = UUID()
     private var ready = false
     private var continuous = false
+    private var temporal = false
     private var shutter: AutomaticShutter?
     private var startedAt = DispatchTime.now()
     private var lastWindowAt = DispatchTime.now()
     private var lastTimestamp = -1.0
     private var frameLayout: (width: Int, height: Int, stride: Int)?
 
-    func start(front: Bool, exposure: Exposure, continuous: Bool, automatic: Bool, update: @escaping Update) {
+    func start(front: Bool, exposure: Exposure, continuous: Bool, automatic: Bool, temporal: Bool, update: @escaping Update) {
         queue.async {
             self.cleanup()
             self.token = UUID()
             let current = self.token
             self.update = update
             self.continuous = continuous
+            self.temporal = temporal
             self.startedAt = .now()
             self.lastWindowAt = self.startedAt
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back),
@@ -114,7 +116,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 guard selected.seconds >= format.minExposureDuration.seconds,
                       selected.seconds <= format.maxExposureDuration.seconds,
                       selected.iso >= Double(format.minISO), selected.iso <= Double(format.maxISO),
-                      let initial = CaptureSeries(requested: selected) else {
+                      let initial = CaptureSeries(target: temporal ? 64 : 10, requested: selected) else {
                     self.finish("Requested exposure or ISO outside active camera format."); return
                 }
                 self.series = initial
@@ -231,7 +233,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             if !continuous { update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false) }
             return
         }
-        let envelope = Export(schema: "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
+        let envelope = Export(schema: temporal ? "thc-light-ios-temporal-series@1" : "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
                               os: ProcessInfo.processInfo.operatingSystemVersionString,
                               camera: device.position == .front ? "front" : "back", width: width, height: height,
                               samples: series.samples)
@@ -249,7 +251,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let current = token
         queue.async {
             guard self.token == current else { return }
-            if let json = json { self.finish("Ten matching diagnostic frames captured. Relative signal only.", result: json) }
+            if let json = json { self.finish(self.temporal ? "64 matching frames captured. Sampled temporal diagnostics only." : "Ten matching diagnostic frames captured. Relative signal only.", result: json) }
             else { self.finish("Diagnostic export failed.") }
         }
     }

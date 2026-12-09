@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {uvFromXYZ,blackbodyUv,nearestPlanckian,computeSpectralCct} from './planckian-cct.mjs';
+const fake=k=>({u:.15+1e6/k*.0002,v:.3});
+assert.equal(uvFromXYZ(1,1,1).u,4/19);
+assert.equal(uvFromXYZ(0,0,0),null);
+assert.equal(uvFromXYZ(-1,1,1),null);
+assert.ok(Math.abs(nearestPlanckian(fake(5000),fake).kelvin-5000)<.01);
+assert.ok(Math.abs(nearestPlanckian({...fake(5000),v:.31},fake).duv-.01)<1e-8);
+assert.ok(Math.abs(nearestPlanckian({...fake(5000),v:.29},fake).duv+.01)<1e-8);
+assert.equal(nearestPlanckian({...fake(5000),v:.33},fake).kelvin,null);
+assert.equal(nearestPlanckian(fake(30000),fake).status,"outside-supported-temperature-range");
+assert.equal(nearestPlanckian(fake(1500),fake).kelvin,null);
+assert.equal(nearestPlanckian({u:NaN,v:.3},fake),null);
+assert.equal(blackbodyUv(0,[]),null);
+assert.equal(blackbodyUv(5000,Array.from({length:471},()=>[0,0,0])),null);
+assert.ok(Math.abs(blackbodyUv(5000,Array.from({length:471},()=>[1,1,1])).u-4/19)<1e-12);
+assert.equal(computeSpectralCct({schema:'thc-light-spectral-result@1',status:'computed-from-supplied-calibrated-spectrum-not-certified',XYZ:{X:1,Y:1,Z:1}},Buffer.from('fake')),null);
+console.log('14 CCT synthetic regression assertions passed');

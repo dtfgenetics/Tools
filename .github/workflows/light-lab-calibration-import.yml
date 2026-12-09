@@ -1,0 +1,28 @@
+name: Light Lab calibration corpus import
+on:
+  pull_request:
+    paths:
+      - 'apps/light-lab-android/**'
+      - '.github/workflows/light-lab-calibration-import.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate calibration evidence policy
+        run: |
+          cd apps/light-lab-android
+          mkdir -p "$RUNNER_TEMP/calibration-import"
+          javac -d "$RUNNER_TEMP/calibration-import" app/src/main/java/com/dtfgenetics/lightlab/CalibrationImportGuard.java app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/CalibrationImportGuardTest.java
+          java -cp "$RUNNER_TEMP/calibration-import" CalibrationImportGuardTest
