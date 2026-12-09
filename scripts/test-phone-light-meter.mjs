@@ -11,7 +11,7 @@ const nodes=new Map();
 class Element {
   value=''; textContent=''; disabled=false; readOnly=false; handlers={};
   addEventListener(name,fn){this.handlers[name]=fn}
-  dispatchEvent(e){this.handlers[e.type]?.(e)}
+  dispatchEvent(e){e.target??=this;this.handlers[e.type]?.(e)}
   fire(name){this.dispatchEvent({type:name})}
 }
 const $=id=>{
@@ -33,6 +33,7 @@ const doc=new Element(),win=new Element();
 win.isSecureContext=true;
 const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,
   window:win,document:doc,performance:{now:()=>now},setInterval:()=>1,clearInterval:()=>{},
+  CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}},
   Event:class {constructor(type){this.type=type}}});
 vm.runInContext(html.slice(start,end),context);
 const estimate=(...args)=>context.estimatePhoneLight(...args);
@@ -67,3 +68,21 @@ now+=6000;context.renderPhoneLight();assert.equal($('applyPhoneLux').disabled,tr
 active.read(10000);assert.equal($('applyPhoneLux').disabled,false);
 doc.hidden=true;doc.fire('visibilitychange');assert.ok(stopped);assert.equal($('applyPhoneLux').disabled,true);
 console.log('Phone light meter: 13 numerical cases plus manual transfer, unsupported sensor, live sensor, stale reading and visibility lifecycle passed.');
+
+let published=[];
+doc.addEventListener('lightlab:lux-reading',event=>published.push(event.detail.lux));
+doc.hidden=false;
+$('startPhoneLux').fire('click');
+active.read(12000);
+active.read(NaN);
+assert.deepEqual(published,[12000]);
+assert.equal($('applyPhoneLux').disabled,true);
+active.read(10000);
+stopped=false;
+$('phoneOptions').open=false;
+$('phoneOptions').fire('toggle');
+assert.ok(stopped);
+active.read(12000);
+assert.deepEqual(published,[12000,10000]);
+assert.equal($('applyPhoneLux').disabled,true);
+console.log('Invalid readings, closing phone options, and late sensor events passed.');
