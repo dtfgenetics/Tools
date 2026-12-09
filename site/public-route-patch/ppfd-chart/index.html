@@ -61,6 +61,7 @@
 <div class="learnline" style="margin-top:0"><strong>Camera mode · no app installation</strong> Check image brightness and near-white clipping. Automatic exposure and processing can change the result independently of light intensity. This mode does not measure lux or PPFD.</div>
 <div class="field"><label for="phoneCameraFacing">Camera</label><select id="phoneCameraFacing"><option value="environment">Rear camera (preferred)</option><option value="user">Front camera (preferred)</option></select></div>
 <div class="toolbar"><button class="toolbtn primary" type="button" id="startPhoneCamera">Start phone camera</button><button class="toolbtn" type="button" id="stopPhoneCamera" disabled>Stop camera</button></div>
+<div id="phoneCameraDeviceOptions" hidden><div class="field"><label for="phoneCameraDevice">Specific camera (optional)</label><select id="phoneCameraDevice"><option value="">Automatic camera preference</option></select></div><p class="muted">Camera names are provided by the browser after permission. A named camera is not a calibrated sensor.</p></div>
 <video id="phoneCameraPreview" aria-label="Local camera preview" muted playsinline hidden style="width:100%;max-height:220px;object-fit:contain;margin-top:12px;border-radius:12px;background:#07170f"></video>
 <div class="metrics"><div class="metric"><b id="cameraBrightness">—</b><span>Image brightness (0–255)</span></div><div class="metric"><b id="cameraClipping">—</b><span>Near-white pixels</span></div></div>
 <p class="session-status" id="cameraQuality" role="status">Start camera to check frame quality.</p>
@@ -477,6 +478,45 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
     brightness=el('cameraBrightness'),clipping=el('cameraClipping'),status=el('phoneCameraStatus');
   const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
+  /*
+   * Camera enumeration and exact device selection pattern adapted from:
+   * WebRTC samples, src/content/devices/input-output/js/main.js
+   * Upstream source blob c6fe5fc046287c69532bc5f2ec3633b56ef405b0.
+   * Copyright (c) 2015 The WebRTC project authors. All Rights Reserved.
+   * Modifications: video only, permission-first, generation guards, no stored device IDs.
+   *
+   * Copyright (c) 2014, The WebRTC project authors. All rights reserved.
+   * 
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are
+   * met:
+   * 
+   *   * Redistributions of source code must retain the above copyright
+   *     notice, this list of conditions and the following disclaimer.
+   * 
+   *   * Redistributions in binary form must reproduce the above copyright
+   *     notice, this list of conditions and the following disclaimer in
+   *     the documentation and/or other materials provided with the
+   *     distribution.
+   * 
+   *   * Neither the name of Google nor the names of its contributors may
+   *     be used to endorse or promote products derived from this software
+   *     without specific prior written permission.
+   * 
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+   * "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+   * LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+   * A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+   * HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+   * SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+   * LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+   * DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+   * THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+   * (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   * 
+   */
+  const deviceOptions=el('phoneCameraDeviceOptions'),deviceChoice=el('phoneCameraDevice');
   const facing=el('phoneCameraFacing'),quality=el('cameraQuality'),photo=el('cameraPhotoFile'),metadata=el('cameraPhotoMetadata');
   let frames=[],photoGeneration=0;
   const qualityText=message=>{if(quality.textContent!==message)quality.textContent=message};
@@ -519,6 +559,25 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
     });
   }
   const track=()=>stream?.getVideoTracks()[0];
+  function clearCameraDevices(){
+    deviceChoice.replaceChildren(new Option('Automatic camera preference',''));
+    deviceOptions.hidden=true;
+  }
+  async function refreshCameraDevices(request){
+    const active=stream;
+    if(!active||typeof navigator.mediaDevices?.enumerateDevices!=='function')return;
+    try{
+      const devices=await navigator.mediaDevices.enumerateDevices();
+      if(request!==generation||stream!==active)return;
+      const cameras=devices.filter(d=>d.kind==='videoinput'&&typeof d.deviceId==='string'&&d.deviceId);
+      const unique=[...new Map(cameras.map(d=>[d.deviceId,d])).values()];
+      const current=track()?.getSettings?.().deviceId;
+      deviceChoice.replaceChildren(new Option('Automatic camera preference',''));
+      for(const [i,d] of unique.entries())deviceChoice.add(new Option(d.label||'Camera '+(i+1),d.deviceId));
+      deviceChoice.value=unique.some(d=>d.deviceId===current)?current:'';
+      deviceOptions.hidden=unique.length===0;
+    }catch{if(request===generation&&stream===active)clearCameraDevices()}
+  }
   const sayExposure=message=>{if(exposureStatus.textContent!==message)exposureStatus.textContent=message};
   function exposureInfo(t){
     try{return {capabilities:t?.getCapabilities?.()||{},settings:t?.getSettings?.()||{}}}catch{return {capabilities:{},settings:{}}}
@@ -557,7 +616,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
     if(timer!==null){clearInterval(timer);timer=null}
     if(frameCallback!==null){video.cancelVideoFrameCallback(frameCallback);frameCallback=null}
     presentedFrame=null;
-    const old=stream;stream=null;release(old);
+    const old=stream;stream=null;release(old);clearCameraDevices();
     video.pause();video.srcObject=null;video.hidden=true;
     lastFrame=null;lastFrameAt=0;clear();
     heldExposure=null;exposureBusy=false;exposureFault='';refreshExposure();
@@ -590,7 +649,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
       say('Camera active. Processed image diagnostic only; not lux or PPFD.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
-  async function begin(){
+  async function begin(deviceId=''){
     if(start.disabled)return;
     if(!window.isSecureContext||!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){
       say('Camera access is unavailable here. Open the HTTPS site in your phone browser or use manual lux.');return;
@@ -598,21 +657,27 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata} from '/
     const request=++generation;start.disabled=true;stop.disabled=false;clear();
     say('Allow camera access when prompted.');
     try{
-      const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing.value},width:{ideal:640},height:{ideal:480}}});
+      const videoConstraints={width:{ideal:640},height:{ideal:480},...(deviceId?{deviceId:{exact:deviceId}}:{facingMode:{ideal:facing.value}})};
+      const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
+      if(deviceId&&acquired.getVideoTracks()[0]?.getSettings?.().deviceId!==deviceId){release(acquired);end('The requested camera could not be verified. Choose automatic camera preference and retry.');return}
       stream=acquired;refreshExposure();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
       video.srcObject=acquired;video.hidden=false;
       await video.play();
       if(request!==generation)return;
       if(tracksPresentedFrames)watchFrame(request);
-      lastFrameAt=performance.now();sample();if(stream===acquired)timer=setInterval(sample,500);
+      lastFrameAt=performance.now();sample();if(stream===acquired){timer=setInterval(sample,500);void refreshCameraDevices(request)}
     }catch(error){
       if(request!==generation)return;
       end(error?.name==='NotAllowedError'?'Camera permission denied. You can retry or use manual lux.':'Camera unavailable. Try your phone browser or use manual lux.');
     }
   }
-  start.addEventListener('click',begin);
+  start.addEventListener('click',()=>begin());
+  deviceChoice.addEventListener('change',()=>{
+    if(!stream)return;
+    const selected=deviceChoice.value;end('Switching camera…');void begin(selected);
+  });
   facing.addEventListener('change',()=>{
     if(start.disabled){end('Switching camera…');void begin()}
   });

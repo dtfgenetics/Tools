@@ -9,8 +9,8 @@ try{
  await page.click('#phoneOptions > summary');
  await page.evaluate(()=>{
   const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  window.__facing=[];
-  navigator.mediaDevices.getUserMedia=opts=>{window.__facing.push(opts.video.facingMode.ideal);return get(opts)};
+  window.__facing=[];window.__exact=[];window.__audio=[];
+  navigator.mediaDevices.getUserMedia=opts=>{window.__facing.push(opts.video.facingMode?.ideal??null);window.__exact.push(opts.video.deviceId?.exact??null);window.__audio.push(opts.audio);return get(opts)};
  });
  await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#cameraQuality').textContent.includes('not a calibrated'),{timeout:15000});
@@ -19,10 +19,20 @@ try{
  await page.waitForFunction(()=>window.__facing.length===2&&document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
  assert.deepEqual(await page.evaluate(()=>window.__facing),['environment','user']);
  assert.equal(await page.evaluate(()=>window.__oldTrack.readyState),'ended');
+ await page.waitForFunction(()=>!document.querySelector('#phoneCameraDeviceOptions').hidden&&document.querySelector('#phoneCameraDevice').options.length>1,{timeout:15000});
+ const selected=await page.$eval('#phoneCameraDevice',e=>e.options[1].value);
+ await page.evaluate(()=>window.__secondTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]);
+ await page.select('#phoneCameraDevice',selected);
+ await page.waitForFunction(()=>window.__exact.length===3&&document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
+ assert.equal(await page.evaluate(()=>window.__exact[2]),selected);
+ assert.equal(await page.evaluate(()=>window.__secondTrack.readyState),'ended');
+ assert.deepEqual(await page.evaluate(()=>window.__audio),[false,false,false]);
  assert.equal(await page.$eval('#ppfd',e=>e.value),'');
  await page.click('#stopPhoneCamera');
  assert.equal(await page.$eval('#cameraBrightness',e=>e.textContent),'—');
  assert.match(await page.$eval('#cameraQuality',e=>e.textContent),/Start camera/);
+ assert.equal(await page.$eval('#phoneCameraDeviceOptions',e=>e.hidden),true);
+ assert.equal(await page.$eval('#phoneCameraDevice',e=>e.options.length),1);
  await page.click('#cameraPhotoDiagnostics > summary');
  await page.evaluate(()=>{
   const files=new DataTransfer();files.items.add(new File([new Uint8Array([255,216,255,217])],'empty.jpg',{type:'image/jpeg'}));
