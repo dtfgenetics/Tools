@@ -237,6 +237,7 @@ struct MeterHome: View {
                 }
             }
             Section("Calibration") {
+                NavigationLink { IOSExternalMeterView() } label: { Label("External Bluetooth meter",systemImage:"antenna.radiowaves.left.and.right") }
                 NavigationLink("Experimental Bayer RAW diagnostics"){IOSBayerDiagnosticView()}
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
                 Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
