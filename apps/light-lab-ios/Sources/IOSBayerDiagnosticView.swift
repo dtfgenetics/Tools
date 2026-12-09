@@ -3,6 +3,7 @@ import AVFoundation
 import CoreVideo
 import ImageIO
 import THCSignal
+import Darwin
 
 /// Independent one-shot photo session. No processed-photo fallback or image retention.
 private final class BayerPhotoCapture: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate {
@@ -117,11 +118,21 @@ private final class BayerPhotoCapture: NSObject, ObservableObject, AVCapturePhot
             else{self.finish("No valid matching RAW evidence. Check exposure and camera support.")}
         }
     }
+    private static func hardwareModel()->String {
+        var size=0
+        guard sysctlbyname("hw.machine",nil,&size,nil,0)==0,size>0,size<=256 else{return "unknown"}
+        var buffer=[CChar](repeating:0,count:size)
+        guard sysctlbyname("hw.machine",&buffer,&size,nil,0)==0 else{return "unknown"}
+        return String(cString:buffer)
+    }
     private struct Evidence: Encodable {
         let schema="thc-light-ios-bayer-storage@1"
         let status="uncalibrated-storage-word-diagnostic"
         let camera="rear-wide"
         let os=ProcessInfo.processInfo.operatingSystemVersionString
+        let hardware=BayerPhotoCapture.hardwareModel()
+        let captureID=UUID()
+        let monotonicSeconds=ProcessInfo.processInfo.systemUptime
         let pixelFormat:UInt32
         let width:Int
         let height:Int
@@ -135,24 +146,136 @@ private final class BayerPhotoCapture: NSObject, ObservableObject, AVCapturePhot
 }
 
 struct IOSBayerDiagnosticView: View {
-    @StateObject private var capture=BayerPhotoCapture()
+    @StateObject private var capture = BayerPhotoCapture()
     @Environment(\.scenePhase) private var phase
-    @State private var seconds="0.01"
-    @State private var iso="100"
+    @State private var seconds = "0.01"
+    @State private var iso = "100"
+    @State private var longer = "0.02"
+    @State private var setupConfirmed = false
+    @State private var series: BayerCharacterization?
+    @State private var seriesNotice = ""
+
     var body: some View {
         Form {
-            Section("Experimental rear-camera Bayer capture") {
-                Text("Requires compatible Bayer RAW hardware. Stored-word statistics are not calibrated light measurements. No images are saved or uploaded.")
-                TextField("Exposure seconds",text:$seconds).keyboardType(.decimalPad).disabled(capture.busy)
-                TextField("ISO",text:$iso).keyboardType(.decimalPad).disabled(capture.busy)
-                Button(capture.busy ? "Cancel" : "Capture one RAW diagnostic"){
-                    if capture.busy{capture.stop()}else if let t=Double(seconds),let i=Double(iso){capture.start(seconds:t,iso:i)}
-                }.disabled(!capture.busy && (Double(seconds)==nil || Double(iso)==nil))
-                Text(capture.status).font(.footnote)
-                if let report=capture.report {ShareLink(item:report){Label("Share diagnostic JSON",systemImage:"square.and.arrow.up")}}
+            singleCaptureSection
+            studySection
+        }
+        .navigationTitle("Bayer RAW")
+        .onChange(of: capture.report) { _, value in acceptReport(value) }
+        .onDisappear { discard() }
+        .onChange(of: phase) { _, value in
+            if value != .active {
+                discard()
+                seriesNotice = "Interrupted study discarded."
             }
-        }.navigationTitle("Bayer RAW")
-        .onDisappear{capture.stop()}
-        .onChange(of:phase){_,value in if value != .active{capture.stop()}}
+        }
+    }
+
+    private var singleCaptureDisabled: Bool {
+        series != nil || (!capture.busy && (Double(seconds) == nil || Double(iso) == nil))
+    }
+
+    private var singleCaptureSection: some View {
+        Section("Experimental rear-camera Bayer capture") {
+            Text("Requires compatible Bayer RAW hardware. Stored-word statistics are not calibrated light measurements. No images are saved or uploaded.")
+            TextField("Exposure seconds (short for study)", text: $seconds)
+                .keyboardType(.decimalPad).disabled(capture.busy || series != nil)
+            TextField("ISO", text: $iso)
+                .keyboardType(.decimalPad).disabled(capture.busy || series != nil)
+            Button(capture.busy ? "Cancel" : "Capture one RAW diagnostic", action: singleCapture)
+                .disabled(singleCaptureDisabled)
+            Text(capture.status).font(.footnote)
+            if series == nil, let report = capture.report {
+                ShareLink(item: report) { Label("Share diagnostic JSON", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    private var studySection: some View {
+        Section("Guided shutter response study") {
+            Text("Keep the same phone, lens, diffuser, position, light spectrum and temperature. Cover the lens for dark captures; uncover for illuminated captures. This study does not establish linearity over the full range.")
+            if let draft = series {
+                activeStudy(draft)
+            } else {
+                studySetup
+            }
+            if !seriesNotice.isEmpty { Text(seriesNotice).font(.footnote) }
+        }
+    }
+
+    private var studySetup: some View {
+        Group {
+            TextField("Long exposure seconds", text: $longer)
+                .keyboardType(.decimalPad).disabled(capture.busy)
+            Toggle("Same setup and stable illumination confirmed", isOn: $setupConfirmed)
+                .disabled(capture.busy)
+            Button("Start 12-capture study", action: beginStudy)
+                .disabled(capture.busy || !setupConfirmed)
+        }
+    }
+
+    private func activeStudy(_ draft: BayerCharacterization) -> some View {
+        Group {
+            Text(draft.nextInstruction).font(.headline)
+            ProgressView(value: Double(draft.frames.count), total: 12.0)
+            if !draft.complete {
+                Button(capture.busy ? "Cancel attempt" : "Confirm condition and capture") {
+                    if capture.busy { capture.stop() }
+                    else { capture.start(seconds: draft.nextSeconds, iso: draft.requestedISO) }
+                }
+            }
+            if let report = draft.report() {
+                studyResult(report)
+            }
+            Button("Discard series", role: .destructive, action: discard)
+        }
+    }
+
+    private func studyResult(_ report: BayerCharacterization.Report) -> some View {
+        Group {
+            Text("Stored-word response ratios only; no calibration profile produced.")
+            ForEach(0..<report.parities.count, id: \.self) { index in
+                Text(parityLabel(report.parities[index]))
+            }
+            if let data = try? JSONEncoder().encode(report),
+               let json = String(data: data, encoding: .utf8) {
+                ShareLink(item: json) { Label("Share complete evidence", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    private func parityLabel(_ p: BayerCharacterization.Parity) -> String {
+        let ratio = p.observedRatio?.formatted(.number.precision(.fractionLength(3))) ?? "unavailable"
+        return "Parity \(p.rowParity),\(p.columnParity): \(ratio)"
+    }
+
+    private func singleCapture() {
+        if capture.busy { capture.stop() }
+        else if let t = Double(seconds), let i = Double(iso) { capture.start(seconds: t, iso: i) }
+    }
+
+    private func beginStudy() {
+        guard let a = Double(seconds), let b = Double(longer), let i = Double(iso),
+              let draft = BayerCharacterization(shortSeconds: a, longSeconds: b, iso: i, sameSetupConfirmed: setupConfirmed)
+        else { seriesNotice = "Use two valid shutter settings, at least 1.5× apart."; return }
+        series = draft
+        seriesNotice = "Capture the first dark frame."
+    }
+
+    private func acceptReport(_ value: String?) {
+        guard let value = value, var draft = series, !draft.complete else { return }
+        guard let data = value.data(using: .utf8),
+              let frame = try? JSONDecoder().decode(BayerCharacterizationFrame.self, from: data),
+              draft.append(frame)
+        else { seriesNotice = "Capture rejected: incompatible evidence. Retry the same condition."; return }
+        series = draft
+        seriesNotice = draft.complete ? "Study complete; inspect and share evidence." : "Capture accepted."
+    }
+
+    private func discard() {
+        capture.stop()
+        series = nil
+        setupConfirmed = false
+        seriesNotice = ""
     }
 }
