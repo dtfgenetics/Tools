@@ -187,6 +187,7 @@ struct MeterHome: View {
                     description: Text("Activate a screened reference profile in More before collecting experimental map points."))
             }
         }.navigationTitle("Map")
+            .toolbar{ToolbarItem(placement:.topBarTrailing){NavigationLink{IOSMapHistory()}label:{Label("Saved maps",systemImage:"clock.arrow.circlepath")}}}
     }
 
     private var historyView: some View {

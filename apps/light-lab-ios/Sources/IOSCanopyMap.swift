@@ -13,6 +13,7 @@ struct IOSCanopyMap: View {
     @State private var gridID=UUID()
     @State private var created=Date()
     @State private var nextSize=3
+    @State private var captures:[IOSReferenceCapture?]=[]
 
     private var unit:String {draft.basis == .lux ? "lx" : "µmol/m²/s"}
     var body: some View {
@@ -52,14 +53,14 @@ struct IOSCanopyMap: View {
                     }
                 }
                 if !notice.isEmpty {Text(notice).font(.footnote)}
-                Text("Only measured cells are shown. No interpolation or certification. Maps are session-only; export before closing.").font(.footnote).foregroundStyle(.secondary)
+                Text("Only measured cells are shown. No interpolation or certification. Accepted points are saved locally when storage is available.").font(.footnote).foregroundStyle(.secondary)
             }.padding()
         }
         .confirmationDialog("Replace current map?",isPresented:$replace,titleVisibility:.visible){
             Button("Replace map",role:.destructive){create(nextSize)}
-        } message:{Text("Export the current grid before replacing it.")}
+        } message:{Text("Saved snapshots remain in history. Export first if local saving failed.")}
         .onChange(of:camera.running){_,running in
-            guard !running,grid?.armed != nil else{return}
+            guard !running,let index=grid?.armed else{return}
             guard confirmed,let report=camera.report,let data=report.data(using:.utf8),
                   let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data),
                   let window=capture.accepted(),
@@ -67,13 +68,17 @@ struct IOSCanopyMap: View {
                   grid?.record(value:estimate,start:window.start,end:window.end)==true else {
                 grid?.cancel();notice="Point rejected: unstable, incomplete or outside reference profile.";return
             }
-            notice="Measured point recorded."
+            captures[index]=capture
+            if let g=grid {
+                do{try LocalMapArchive.save(archive(g));notice="Measured point saved locally."}
+                catch{notice="Point recorded, but local save failed. Export the map to retain it."}
+            }
         }
         .onChange(of:scene){_,value in if value != .active {stop()}}
         .onDisappear{stop()}
     }
     private func select(_ n:Int){if (grid?.count ?? 0)>0 {nextSize=n;replace=true}else{create(n)}}
-    private func create(_ n:Int){grid=IOSMeasuredGrid(size:n,basis:draft.basis);gridID=UUID();created=Date();notice="Select a cell to measure."}
+    private func create(_ n:Int){grid=IOSMeasuredGrid(size:n,basis:draft.basis);captures=Array(repeating:nil,count:n*n);gridID=UUID();created=Date();notice="Select a cell to measure."}
     private func capture(_ index:Int){
         guard confirmed,!camera.running,grid?.arm(index)==true else{return}
         notice="Collecting fresh point…"
@@ -81,6 +86,9 @@ struct IOSCanopyMap: View {
         if !camera.running {grid?.cancel();notice=camera.status}
     }
     private func stop(){grid?.cancel();camera.stop();confirmed=false}
+    private func archive(_ g:IOSMeasuredGrid)->IOSMapArchive {
+        .init(id:gridID,created:created,size:g.size,corpus:draft.corpus,captures:captures)
+    }
     private struct Snapshot: Encodable {
         let schema="thc-light-ios-measured-grid@1"
         let status="experimental-not-certified"
@@ -92,9 +100,10 @@ struct IOSCanopyMap: View {
         let measuredCount:Int
         let uniformityMinOverMean:Double?
         let calibrationEvidence:IOSCalibrationCorpus
+        let pointCaptures:[IOSReferenceCapture?]
     }
     private func export(_ g:IOSMeasuredGrid)->String? {
-        let snapshot=Snapshot(id:gridID,created:created,rows:g.size,columns:g.size,basis:g.basis.rawValue,unit:unit,cells:g.cells,measuredCount:g.count,uniformityMinOverMean:g.uniformity,calibrationEvidence:draft.corpus)
+        let snapshot=Snapshot(id:gridID,created:created,rows:g.size,columns:g.size,basis:g.basis.rawValue,unit:unit,cells:g.cells,measuredCount:g.count,uniformityMinOverMean:g.uniformity,calibrationEvidence:draft.corpus,pointCaptures:captures)
         return (try? JSONEncoder().encode(snapshot)).flatMap{String(data:$0,encoding:.utf8)}
     }
 }
