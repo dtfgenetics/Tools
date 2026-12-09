@@ -1,0 +1,29 @@
+name: Light Lab SQ-522 reference capture
+
+on:
+  pull_request:
+    paths:
+      - 'light-engine/external-meter/sq522/**'
+      - '.github/workflows/light-lab-sq522.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'light-engine/external-meter/sq522/**'
+      - '.github/workflows/light-lab-sq522.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  reference-capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: light-engine/external-meter/sq522
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m unittest -v test_capture
