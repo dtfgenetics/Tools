@@ -54,3 +54,6 @@ Advanced capture settings includes explicit 3×3 or 5×5 full-array Bayer spatia
 
 ## Covered-sensor dark RAW experiment
 Advanced settings includes a separate covered-sensor one-shot capture. Confirm full lens cover before capture; it exports signed residual Bayer tile means after reported dynamic black subtraction under a distinct schema. The laboratory tool screens fixed-setting residuals only; no actual sensor temperature, verified darkness, live correction, or calibration claim. See light-engine/calibration/DARK_CURRENT_PROTOCOL.md.
+
+## Paired covered-sensor capture
+Advanced settings offers two consecutive covered-sensor frames at exact matching actual ISO/exposure/white level/geometry. The first frame is retained only as a compact short array capped at 16 million pixels and one eighth of JVM heap limit; unsupported sensors are rejected. The worker releases each camera image before the next capture. On completion or cancellation the retained array is released for garbage collection; no raw bytes are persisted or exported. JSON includes both per-frame evidence objects and per-tile/site mean shift and centered difference SD divided by sqrt(2), null for singleton tiles. This assumes independent equal temporal variance and stationary fixed pattern; not certified read noise. Real-device memory, camera timing and lifecycle stress tests remain necessary.
