@@ -7,6 +7,8 @@ try{
  await page.setViewport({width:390,height:844});
  await page.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
  await page.click('#phoneOptions > summary');
+ assert.equal(await page.$eval('#phoneCameraDiagnostics',el=>el.open),false);
+ await page.click('#phoneCameraDiagnostics > summary');
  await page.evaluate(()=>{
   const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   window.__facing=[];
@@ -20,8 +22,11 @@ try{
  assert.deepEqual(await page.evaluate(()=>window.__facing),['environment','user']);
  assert.equal(await page.evaluate(()=>window.__oldTrack.readyState),'ended');
  assert.equal(await page.$eval('#ppfd',e=>e.value),'');
- await page.click('#stopPhoneCamera');
+ await page.evaluate(()=>window.__activeTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]);
+ await page.click('#phoneCameraDiagnostics > summary');
+ await page.waitForFunction(()=>window.__activeTrack.readyState==='ended');
  assert.equal(await page.$eval('#cameraBrightness',e=>e.textContent),'—');
+ await page.click('#phoneCameraDiagnostics > summary');
  assert.match(await page.$eval('#cameraQuality',e=>e.textContent),/Start camera/);
  await page.click('#cameraPhotoDiagnostics > summary');
  await page.evaluate(()=>{

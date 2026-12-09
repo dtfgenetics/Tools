@@ -33,7 +33,14 @@ try{
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6',
    '500 µmol/m²/s for 12 hours should produce 21.6 mol/m²/day');
- await openDisclosure('phoneOptions');
+ assert.equal(await page.$$eval('.lightlab-source-links a',links=>links.filter(link=>link.getBoundingClientRect().height>=44).length),3);
+ await page.click('.lightlab-source-links a[href="#externalMeterPanel"]');
+ await page.waitForFunction(()=>document.querySelector('#instrumentsOptions').open&&!document.querySelector('[data-light-view="more"]').hidden);
+ await gotoView('meter');
+ await page.click('.lightlab-source-links a[href="#phone-light-meter"]');
+ await page.waitForFunction(()=>document.querySelector('#phoneOptions').open);
+ assert.equal(await page.$eval('#phoneCameraDiagnostics',el=>el.open),false);
+ await openDisclosure('phoneCameraDiagnostics');
  // Camera stream lifecycle, using Chromium's fake camera only (not accuracy validation).
  await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
