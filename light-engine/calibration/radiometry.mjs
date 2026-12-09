@@ -30,7 +30,7 @@ export function compareExposureSeries(a,b){
  if(!aa||!bb||!aa.stableWithinProvisional2Percent||!bb.stableWithinProvisional2Percent||aa.iso!==bb.iso)return null;
  const x=a.frames[0],y=b.frames[0];
  const keys=["manufacturer","deviceModel","buildId","cameraId","width","height","cfa","whiteLevel"];
- if(!keys.every(k=>x[k]===y[k])||x.actualExposureNs===y.actualExposureNs)return null;
+ if(!keys.every(k=>x[k]===y[k])||!x.paritySampleCount.every((n,i)=>n===y.paritySampleCount[i])||x.actualExposureNs===y.actualExposureNs)return null;
  if(BigInt(a.frames[a.frames.length-1].timestampNs)>=BigInt(b.frames[0].timestampNs))return null;
  const errors=aa.perSite.map((v,i)=>Math.abs(bb.perSite[i].countsPerSecond-v.countsPerSecond)/v.countsPerSecond*100);
  return {iso:aa.iso,exposureRatio:y.actualExposureNs/x.actualExposureNs,perSiteDeviationPercent:errors,withinProvisional5Percent:errors.every(v=>v<=5),status:"exposure-linearity-diagnostic-not-calibration"};

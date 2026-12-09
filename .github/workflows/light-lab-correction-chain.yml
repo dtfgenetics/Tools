@@ -1,0 +1,34 @@
+name: Light Lab combined correction chain
+on:
+  pull_request:
+    paths:
+      - 'light-engine/calibration/**'
+      - '.github/workflows/light-lab-correction-chain.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - name: Validate exact-head laboratory correction chain
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node light-engine/calibration/flat-field.test.mjs
+          node light-engine/calibration/native-spatial-bridge.test.mjs
+          node light-engine/calibration/gain-sweep.test.mjs
+          node light-engine/calibration/radiometric-pipeline.test.mjs
+          node light-engine/calibration/combined-holdout.test.mjs
+          node light-engine/calibration/dark-current-model.test.mjs
+          node light-engine/calibration/sensor-noise.test.mjs
+          node light-engine/calibration/uncertainty.test.mjs

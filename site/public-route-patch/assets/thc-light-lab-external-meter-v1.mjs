@@ -11,11 +11,15 @@ export function decodeExternalMeterPacket(data){
  return {basis,sequence,ageMillis,value:milli/1000,unit:type===3?'lx':'µmol/m²/s',status:'instrument-reported-unverified'};
 }
 
+function remainingMillis(packet,elapsed){
+ return Number.isFinite(elapsed)&&elapsed>=0?1500-packet.ageMillis-elapsed:0;
+}
+
 export function createExternalMeterStream(){
  let last=-1,basis=null;
- return {accept(data){
+ return {accept(data,elapsed=0){
   const packet=decodeExternalMeterPacket(data);
-  if(!packet||packet.sequence<=last||(basis!==null&&basis!==packet.basis))return null;
+  if(!packet||remainingMillis(packet,elapsed)<=0||packet.sequence<=last||(basis!==null&&basis!==packet.basis))return null;
   last=packet.sequence;basis=packet.basis;return packet;
  }};
 }
@@ -34,9 +38,20 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
    if(session.deadline!==null)cancel(session.deadline);
    if(session.expiry!==null)cancel(session.expiry);
    if(session.device&&session.disconnected)session.device.removeEventListener('gattserverdisconnected',session.disconnected);
+   if(session.onNotification)session.characteristic.removeEventListener('characteristicvaluechanged',session.onNotification);
    release(session.device);
   }
   onReading(null);status(message);
+ }
+ function publishReading(session,data,elapsed){
+  if(session.expiry!==null)cancel(session.expiry);session.expiry=null;
+  const packet=session.stream.accept(data,elapsed);
+  if(!packet){
+   onReading(null);status('invalid-or-stale-reading');
+  }else{
+   onReading(packet);status('instrument-reported');
+   if(active===session)session.expiry=schedule(()=>{if(active===session){session.expiry=null;onReading(null);status('reading-expired')}},remainingMillis(packet,elapsed));
+  }
  }
  async function poll(session){
   if(active!==session)return;
@@ -46,21 +61,14 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
    const data=await session.characteristic.readValue();
    if(active!==session)return;
    cancel(session.deadline);session.deadline=null;
-   if(session.expiry!==null)cancel(session.expiry);session.expiry=null;
-   const packet=session.stream.accept(data),elapsed=now()-started;
-   if(!packet||!Number.isFinite(elapsed)||elapsed<0||packet.ageMillis+elapsed>1500){
-    onReading(null);status('invalid-or-stale-reading');
-   }else{
-    onReading(packet);status('instrument-reported');
-    if(active===session)session.expiry=schedule(()=>{if(active===session){session.expiry=null;onReading(null);status('reading-expired')}},Math.max(0,1500-packet.ageMillis-elapsed));
-   }
+   publishReading(session,data,now()-started);
    if(active===session)session.timer=schedule(()=>poll(session),1000);
   }catch{if(active===session)stop('read-failed')}
  }
  async function connect(){
   if(active||busy)return false;
   if(typeof bluetooth?.requestDevice!=='function'){stop('unsupported');return false}
-  const session={device:null,characteristic:null,disconnected:null,timer:null,deadline:null,expiry:null,stream:createExternalMeterStream()};
+  const session={device:null,characteristic:null,disconnected:null,onNotification:null,timer:null,deadline:null,expiry:null,stream:createExternalMeterStream()};
   active=session;busy=true;onReading(null);status('select-device');
   try{
    const device=await bluetooth.requestDevice({filters:[{services:[SERVICE]}]});
@@ -76,9 +84,25 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
    if(active!==session){release(device);return false}
    session.characteristic=await service.getCharacteristic(READING);
    if(active!==session){release(device);return false}
-   if(!session.characteristic.properties?.read)throw Error('read not supported');
+   const characteristic=session.characteristic;
+   const properties=characteristic.properties;
+   // Keep polling for existing read accessories. Subscribe only when the meter pushes its readings.
+   if(!properties?.read){
+    if(!(properties?.notify||properties?.indicate)||typeof characteristic.startNotifications!=='function'){
+     throw Error('reading transport not supported');
+    }
+    session.onNotification=event=>{
+     if(active!==session)return;
+     publishReading(session,event.target.value,0);
+    };
+    characteristic.addEventListener('characteristicvaluechanged',session.onNotification);
+    await characteristic.startNotifications();
+    if(active!==session){release(device);return false}
+   }
    cancel(session.deadline);session.deadline=null;
-   status('connected');void poll(session);return true;
+   if(session.expiry===null)status('connected');
+   if(properties?.read)void poll(session);
+   return true;
   }catch{if(active===session)stop('connection-failed');else release(session.device);return false}
   finally{busy=false}
  }
