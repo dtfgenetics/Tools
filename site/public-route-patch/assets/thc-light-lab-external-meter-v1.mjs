@@ -11,11 +11,15 @@ export function decodeExternalMeterPacket(data){
  return {basis,sequence,ageMillis,value:milli/1000,unit:type===3?'lx':'µmol/m²/s',status:'instrument-reported-unverified'};
 }
 
+function remainingMillis(packet,elapsed){
+ return Number.isFinite(elapsed)&&elapsed>=0?1500-packet.ageMillis-elapsed:0;
+}
+
 export function createExternalMeterStream(){
  let last=-1,basis=null;
- return {accept(data){
+ return {accept(data,elapsed=0){
   const packet=decodeExternalMeterPacket(data);
-  if(!packet||packet.sequence<=last||(basis!==null&&basis!==packet.basis))return null;
+  if(!packet||remainingMillis(packet,elapsed)<=0||packet.sequence<=last||(basis!==null&&basis!==packet.basis))return null;
   last=packet.sequence;basis=packet.basis;return packet;
  }};
 }
@@ -41,12 +45,12 @@ export function createWebExternalMeter({bluetooth,onReading=()=>{},onStatus=()=>
  }
  function publishReading(session,data,elapsed){
   if(session.expiry!==null)cancel(session.expiry);session.expiry=null;
-  const packet=session.stream.accept(data);
-  if(!packet||!Number.isFinite(elapsed)||elapsed<0||packet.ageMillis+elapsed>1500){
+  const packet=session.stream.accept(data,elapsed);
+  if(!packet){
    onReading(null);status('invalid-or-stale-reading');
   }else{
    onReading(packet);status('instrument-reported');
-   if(active===session)session.expiry=schedule(()=>{if(active===session){session.expiry=null;onReading(null);status('reading-expired')}},Math.max(0,1500-packet.ageMillis-elapsed));
+   if(active===session)session.expiry=schedule(()=>{if(active===session){session.expiry=null;onReading(null);status('reading-expired')}},remainingMillis(packet,elapsed));
   }
  }
  async function poll(session){
