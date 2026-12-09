@@ -25,3 +25,41 @@ for(const token of [
 assert.match(html,/x=>x\.basis===logMeasurementType\.value/);
 assert.match(html,/clearInterval\(lightAutoTimer\)/);
 console.log('Light Lab logger integration ok');
+
+
+// Run the actual saved-survey and history handlers against storage fixtures.
+const {runInNewContext}=await import('node:vm');
+const readSessions=html.match(/function readSessions\(\)\{[^\n]+\}/)?.[0];
+assert.ok(readSessions);
+{
+ const saved=new Map([['legacy',[{id:'older'}]]]),writes=[];
+ const context={STORAGE_KEY:'current',THC:{load:(key,fallback)=>saved.get(key==='thc-light-lab-surveys-v1'?'legacy':key)??fallback,save:(key,value)=>{writes.push(key);saved.set(key,value);return true}}};
+ runInNewContext(readSessions,context);
+ assert.equal(context.readSessions()[0].id,'older');
+ assert.deepEqual(writes,['current']);
+ saved.set('current',[]);
+ assert.equal(context.readSessions().length,0,'Deleting the last survey must not resurrect legacy data');
+ assert.deepEqual(writes,['current']);
+}
+function handler(name){
+ const source=html.split('\n').find(line=>line.startsWith("$('"+name+"').addEventListener('click',"));
+ assert.ok(source,'Missing '+name+' handler');
+ return source;
+}
+{
+ let callback,writes=0;
+ const items=Array.from({length:25},(_,i)=>({id:'survey-'+i}));
+ const sessionStatus={textContent:''};
+ runInNewContext(handler('saveSession'),{$:()=>({addEventListener:(_,fn)=>{callback=fn}}),snapshot:()=>({id:'new'}),readSessions:()=>items,writeSessions:()=>{writes++;return true},sessionStatus});
+ callback();
+ assert.equal(items.length,25);assert.equal(writes,0);assert.match(sessionStatus.textContent,/no older survey was removed/);
+}
+{
+ let callback,rendered=0,stopped=0,writeOk=false;
+ const lightLogStatus={textContent:''},controls={startLightAutoLog:{disabled:true},stopLightAutoLog:{disabled:false}};
+ const context={$:id=>id==='clearLightLog'?{addEventListener:(_,fn)=>{callback=fn}}:controls[id],logMeasurementType:{value:'ppfd'},currentLightLogRows:()=>[{basis:'ppfd'}],readLightLog:()=>[{basis:'ppfd'},{basis:'epar'}],confirm:()=>true,writeLightLog:rows=>{assert.equal(rows.length,1);assert.equal(rows[0].basis,'epar');return writeOk},renderLightLog:()=>{rendered++},lightAutoTimer:1,clearInterval:()=>{stopped++},lightLogStatus};
+ runInNewContext(handler('clearLightLog'),context);
+ callback();assert.equal(rendered,0);assert.match(lightLogStatus.textContent,/could not be cleared/);
+ writeOk=true;callback();assert.equal(rendered,1);assert.equal(stopped,1);assert.equal(context.lightAutoTimer,null);assert.equal(controls.startLightAutoLog.disabled,false);assert.equal(controls.stopLightAutoLog.disabled,true);
+}
+console.log('Survey migration, capacity protection and truthful history deletion tests passed.');
