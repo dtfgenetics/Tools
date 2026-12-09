@@ -28,7 +28,8 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
  const handlers=new Map(),events=new Map(),visited=[];
  const input={value:'',addEventListener(n,fn){handlers.set('input:'+n,fn);},focus(){this.focused=true;}};
  const status={textContent:''},empty={classList:classes()};
- const reset={addEventListener(n,fn){handlers.set('reset:'+n,fn);}};
+ const reset={classList:classes(),addEventListener(n,fn){handlers.set('reset:'+n,fn);}};
+ const best={classList:classes(),textContent:'',href:null,setAttribute(name,value){if(name==='href')this.href=value;},removeAttribute(name){if(name==='href')this.href=null;}};
  const card=(title,href)=>({textContent:title,classList:classes(),querySelector(s){
    if(s==='a[href]')return {getAttribute:n=>n==='href'?href:null};
    if(s==='strong')return {textContent:title};
@@ -37,10 +38,10 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
  const cards=spec.map(([title,href])=>card(title,href));
  const panel={appendChild(c){const i=cards.indexOf(c);if(i>=0)cards.splice(i,1);cards.push(c);}};
  const group={classList:classes(),open:false,querySelectorAll:s=>s==='.measure-panel article'?cards:[],querySelector:s=>s==='.measure-panel'?panel:null};
- const document={getElementById:id=>({toolSearch:input,toolSearchStatus:status,toolSearchEmpty:empty,toolSearchReset:reset})[id]||null,querySelectorAll:s=>s==='#expanded-tools .tool-group'?[group]:[],addEventListener(n,fn){events.set(n,fn);}};
+ const document={getElementById:id=>({toolSearch:input,toolSearchStatus:status,toolSearchEmpty:empty,toolSearchReset:reset,toolSearchBest:best})[id]||null,querySelectorAll:s=>s==='#expanded-tools .tool-group'?[group]:[],addEventListener(n,fn){events.set(n,fn);}};
  const window={location:{assign(url){visited.push(url);}}};
  vm.runInNewContext(script,{document,window});
- return {input,status,empty,reset,cards,group,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
+ return {input,status,empty,reset,best,cards,group,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
 }
 {
  const t=fixture();
@@ -273,3 +274,19 @@ for(const marker of ['id="choose-tool"','id="reference-tools-title"','Shared cul
 }
 assert.ok(page.indexOf('id="toolSearch"')<page.indexOf('id="choose-tool"'));
 console.log('Search-first directory and supporting content order passed.');
+
+// Touch actions share the same safe ranking as keyboard navigation, and never keep stale hrefs.
+{
+ const t=fixture([['Light Lab','/ppfd-chart/'],['Root Zone','/root-zone-temperature/'],['Unsafe','/checkout/']]);
+ assert.ok(t.reset.classList.contains('tool-hidden'));
+ assert.equal(t.best.href,null);
+ t.input.value='light';t.handlers.get('input:input')();
+ assert.equal(t.best.href,'/ppfd-chart/');assert.equal(t.best.textContent,'Open Light Lab');
+ assert.ok(!t.best.classList.contains('tool-hidden'));assert.ok(!t.reset.classList.contains('tool-hidden'));
+ const composing={...t.event('Enter'),isComposing:true};t.handlers.get('input:keydown')(composing);
+ assert.deepEqual(t.visited,[]);assert.ok(!composing.prevented);
+ t.handlers.get('input:keydown')(t.event('Enter'));assert.equal(t.visited.at(-1),t.best.href);
+ t.input.value='unsafe';t.handlers.get('input:input')();assert.equal(t.best.href,null);assert.ok(t.best.classList.contains('tool-hidden'));
+ t.handlers.get('reset:click')();assert.equal(t.input.value,'');assert.ok(t.input.focused);assert.ok(t.reset.classList.contains('tool-hidden'));
+}
+console.log('Touch search actions, stale destination protection, and input composition checks passed.');
