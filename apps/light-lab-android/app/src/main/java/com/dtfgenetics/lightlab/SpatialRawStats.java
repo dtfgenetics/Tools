@@ -10,8 +10,10 @@ public final class SpatialRawStats {
         public final int tiles,rowStride;
         public final long[] counts;
         public final double[][] means;
+        // Null for light mode; NaN for singleton tiles.
+        public final double[][] pixelSampleVarianceCounts2;
         public final String rawSha256;
-        Result(int tiles,int rowStride,long[] counts,double[][] means,String hash){this.tiles=tiles;this.rowStride=rowStride;this.counts=counts;this.means=means;this.rawSha256=hash;}
+        Result(int tiles,int rowStride,long[] counts,double[][] means,double[][] variance,String hash){this.tiles=tiles;this.rowStride=rowStride;this.counts=counts;this.means=means;this.pixelSampleVarianceCounts2=variance;this.rawSha256=hash;}
     }
     private SpatialRawStats(){}
     public static Result analyze(ByteBuffer source,int w,int h,int stride,int pixelStride,int white,float[] black,int tiles){
@@ -29,6 +31,8 @@ public final class SpatialRawStats {
         for(float v:black)if(!Float.isFinite(v)||v<0||v>=white)throw new IllegalArgumentException("Invalid dynamic black");
         ByteBuffer data=source.slice().order(ByteOrder.LITTLE_ENDIAN);data.limit((int)length);
         long[] counts=new long[tiles*tiles];double[][] sums=new double[tiles*tiles][4];
+        double[][] runningMean=dark?new double[tiles*tiles][4]:null;
+        double[][] m2=dark?new double[tiles*tiles][4]:null;
         int rows=h/2,cols=w/2;
         for(int y=0;y<rows;y++){
             if(Thread.currentThread().isInterrupted())throw new IllegalArgumentException("Spatial analysis interrupted");
@@ -37,19 +41,26 @@ public final class SpatialRawStats {
                 for(int site=0;site<4;site++){
                     int v=Short.toUnsignedInt(data.getShort((2*y+(site>>1))*stride+(2*x+(site&1))*2));
                     if(v>=white)throw new IllegalArgumentException("Spatial RAW contains saturated pixels");
-                    sums[tile][site]+=v-black[site];
+                    double residual=v-black[site];
+                    sums[tile][site]+=residual;
+                    if(dark){
+                        double delta=residual-runningMean[tile][site];
+                        runningMean[tile][site]+=delta/counts[tile];
+                        m2[tile][site]+=delta*(residual-runningMean[tile][site]);
+                    }
                 }
             }
         }
         for(int t=0;t<counts.length;t++)for(int site=0;site<4;site++){
             sums[t][site]/=counts[t];
+            if(dark)m2[t][site]=counts[t]>1?Math.max(0,m2[t][site]/(counts[t]-1)):Double.NaN;
             double headroom=sums[t][site]/(white-black[site]);
             if(!Double.isFinite(headroom)||(dark?Math.abs(headroom)>.01:headroom<.01||headroom>.8))throw new IllegalArgumentException(dark?"Covered-sensor residual outside provisional range":"Spatial tile outside provisional signal range");
         }
         try{
             MessageDigest md=MessageDigest.getInstance("SHA-256");md.update(data.duplicate());
             StringBuilder hash=new StringBuilder(64);for(byte v:md.digest()){int a=v&255;hash.append("0123456789abcdef".charAt(a>>4)).append("0123456789abcdef".charAt(a&15));}
-            return new Result(tiles,stride,counts,sums,hash.toString());
+            return new Result(tiles,stride,counts,sums,m2,hash.toString());
         }catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
     }
 }
