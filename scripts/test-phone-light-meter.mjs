@@ -4,6 +4,15 @@ import assert from 'node:assert/strict';
 import {calculateStableLight} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
 const html=fs.readFileSync('site/public-route-patch/ppfd-chart/index.html','utf8');
+const sourceLinks=html.match(/<nav class="lightlab-source-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+assert.ok(sourceLinks,'Meter source links are missing');
+assert.deepEqual([...sourceLinks.matchAll(/href="#([^"]+)"/g)].map(match=>match[1]),[
+  'ppfd','externalMeterPanel','phone-light-meter'
+]);
+const diagnostics=html.indexOf('<details id="phoneCameraDiagnostics"');
+assert.ok(diagnostics>html.indexOf('id="phoneLux"'),'Lux inputs must precede camera diagnostics');
+assert.ok(diagnostics<html.indexOf('id="startPhoneCamera"'),'Camera controls must follow the diagnostics disclosure');
+assert.equal(calculateStableLight({ppfd:500,hours:12}).dli,21.6);
 const start=html.indexOf('function estimatePhoneLight(');
 const end=html.indexOf('const LIGHT_LOG_KEY=',start);
 assert.ok(start>=0&&end>start,'phone meter implementation missing');
