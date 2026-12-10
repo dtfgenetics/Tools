@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "kind": "conceptual-section",
+  "sections": [
+    {
+      "id": "vascular-ring",
+      "label": "Illustrative vascular ring",
+      "z": 0,
+      "rings": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            0,
+            1
+          ]
+        ],
+        [
+          [
+            0.25,
+            0.25
+          ],
+          [
+            0.25,
+            0.75
+          ],
+          [
+            0.75,
+            0.75
+          ],
+          [
+            0.75,
+            0.25
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "tissue-panel",
+      "label": "Illustrative tissue panel",
+      "z": 0.25,
+      "rings": [
+        [
+          [
+            0.1,
+            0.1
+          ],
+          [
+            0.9,
+            0.1
+          ],
+          [
+            0.9,
+            0.9
+          ],
+          [
+            0.1,
+            0.9
+          ]
+        ]
+      ]
+    }
+  ]
+}
