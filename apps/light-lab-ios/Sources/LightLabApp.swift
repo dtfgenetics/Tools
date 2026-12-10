@@ -67,6 +67,8 @@ struct MeterHome: View {
     @State private var calibrationLab = false
     @State private var confirmProfile = false
     @State private var profileSessionConfirmed = false
+    @State private var showWebsite = false
+    @State private var websitePacket: NativeCameraPacket?
 
     private func summary(_ report: String?) -> RelativeWindow? {
         guard let data = report?.data(using: .utf8) else { return nil }
@@ -91,6 +93,13 @@ struct MeterHome: View {
             NavigationStack { more }.tabItem { Label("More", systemImage: "ellipsis") }.tag(3)
         }
         .tint(.green)
+        .sheet(isPresented: $showWebsite, onDismiss: { websitePacket = nil; camera.stop() }) {
+            NavigationStack {
+                NativeLightLabWebView(packet: websitePacket)
+                    .navigationTitle("PPFD and DLI")
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { showWebsite = false } } }
+            }
+        }
         .sheet(isPresented:$calibrationLab){IOSCalibrationLab(draft:$calibrationDraft){d in activeCalibration=d;profileSessionConfirmed=false;tab=0}}
         .confirmationDialog("Confirm reference setup",isPresented:$confirmProfile,titleVisibility:.visible){
             Button("Confirm and start"){if let d=activeCalibration {held=nil;profileSessionConfirmed=true;camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:true,automatic:false)}}
@@ -102,7 +111,15 @@ struct MeterHome: View {
         .onChange(of: phase) { _, value in if value != .active { camera.stop(); held = nil } }
         .onChange(of: tab) { _, value in if value != 0 { camera.stop(); held = nil } }
         .onChange(of: camera.running) { _, value in if !value { held = nil;profileSessionConfirmed=false } }
-        .onChange(of: camera.report) { _, value in if value == nil { held = nil } }
+        .onChange(of: camera.report) { _, value in
+            if value == nil { held = nil; websitePacket = nil }
+            guard showWebsite, camera.running, profileSessionConfirmed, held == nil,
+                  let draft = activeCalibration, let data = value?.data(using: .utf8),
+                  let capture = try? JSONDecoder().decode(IOSReferenceCapture.self, from: data) else { return }
+            websitePacket = NativeCameraPacket(capturedAt: Date(), corpus: draft.corpus,
+                capture: capture, physicalUnit: draft.physicalUnit, diffuser: draft.diffuser,
+                spectrum: draft.spectrum, sameSetupConfirmed: true)
+        }
         .onDisappear { camera.stop() }
     }
 
@@ -147,6 +164,8 @@ struct MeterHome: View {
                         .padding(.vertical, 7)
                 }
                 .buttonStyle(.borderedProminent)
+                Button("Open connected PPFD and DLI") { websitePacket = nil; showWebsite = true }
+                    .disabled(!camera.running || !profileSessionConfirmed || activeCalibration?.basis != .ppfd)
 
                 HStack {
                     Button {
