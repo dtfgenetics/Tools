@@ -1,16 +1,7 @@
 // Lazy rendering of validated, offline-generated planar tissue geometry.
 import {leafRegions} from './leaf-regions.mjs';
-// A tap must belong to one primary pointer and must never follow a drag or pinch.
-export function createLeafTapTracker(){
- let start=null;
- const moved=e=>Math.hypot(e.clientX-start.x,e.clientY-start.y)>6;
- return {
-  down(e){start=e.isPrimary&&e.button===0?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;},
-  move(e){if(start&&e.pointerId===start.id&&moved(e))start=null;},
-  cancel(){start=null;},
-  up(e){const tap=!!start&&e.isPrimary&&e.pointerId===start.id&&!moved(e);start=null;return tap;}
- };
-}
+import {createAtlasTapTracker} from './atlas-tap-tracker.mjs?v=1';
+export {createAtlasTapTracker as createLeafTapTracker};
 const launch=document.getElementById('leaf-3d-launch'),host=document.getElementById('leaf-3d-host'),focus=document.getElementById('leaf-3d-focus');
 if(launch&&host&&focus){
  let active=leafRegions[0].id,view=null,loading=false;
@@ -34,7 +25,7 @@ if(launch&&host&&focus){
    const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);render();};
    const update=()=>{for(const [i,mesh] of meshes.entries()){const selected=mesh.userData.tissue===active;mesh.visible=!focus.checked||selected;mesh.material.color.set(selected?'#edc977':colors[i]);}render();};
    renderer.domElement.setAttribute('aria-label','Rotatable conceptual leaf tissue section. Use the tissue buttons for keyboard selection.');
-   const taps=createLeafTapTracker();
+   const taps=createAtlasTapTracker();
    renderer.domElement.addEventListener('pointerdown',e=>taps.down(e));
    renderer.domElement.addEventListener('pointermove',e=>taps.move(e));
    renderer.domElement.addEventListener('pointercancel',()=>taps.cancel());
