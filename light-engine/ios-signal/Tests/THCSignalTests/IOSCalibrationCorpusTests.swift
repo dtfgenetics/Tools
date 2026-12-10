@@ -12,6 +12,20 @@ final class IOSCalibrationCorpusTests: XCTestCase {
         let points = [observation(1,1,.fit),observation(2,2,.fit),observation(3,3,.fit),observation(4,1.1,.holdout),observation(5,1.5,.holdout),observation(6,2,.holdout),observation(7,2.5,.holdout),observation(8,2.9,.holdout)]
         func corpus(_ points: [IOSCalibrationCorpus.Observation]) -> IOSCalibrationCorpus { .init(physicalUnit:"phone A",diffuser:"diffuser A",spectrum:"lamp A",referenceInstrument:"meter A",referenceCalibration:"cert A",basis:.ppfd,observations:points) }
         let c=corpus(points)
+        let clock = Date(timeIntervalSince1970: 1_800_000_000)
+        func packet(age: Double = 0, confirmed: Bool = true) -> NativeCameraPacket? {
+            NativeCameraPacket(capturedAt: clock.addingTimeInterval(-age), now: clock,
+                corpus: c, capture: capture(2.25,9), physicalUnit: "phone A",
+                diffuser: "diffuser A", spectrum: "lamp A", sameSetupConfirmed: confirmed)
+        }
+        let encoded = try XCTUnwrap(packet()).jsonData()
+        let wire = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        XCTAssertEqual(wire["schema"] as? String, "thc-native-camera-reading@1")
+        XCTAssertNotNil(wire["calibrationEvidence"])
+        XCTAssertNil(wire["value"])
+        XCTAssertNil(packet(age: 1.5))
+        XCTAssertNil(packet(age: -0.1))
+        XCTAssertNil(packet(confirmed: false))
         func estimate(_ capture: IOSReferenceCapture, diffuser: String = "diffuser A", confirmed: Bool = true) -> Double? { c.estimate(capture:capture,physicalUnit:"phone A",diffuser:diffuser,spectrum:"lamp A",sameSetupConfirmed:confirmed) }
         XCTAssertTrue(c.rebuild()?.fit.screened == true)
         XCTAssertEqual(try XCTUnwrap(estimate(capture(2.25,9))),225,accuracy:1e-8)
