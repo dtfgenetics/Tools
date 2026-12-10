@@ -61,6 +61,26 @@ try{
  await p.click('#meterSaveReading');rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
  assert.equal(rows.at(-1).verification,'spectrum-estimate-unverified');
  await p.click('#stopPhoneLux');assert.equal(await p.$eval('#ppfd',e=>e.value),'','stopping the sensor clears its automatic estimate');
+ // Exercise the actual unsupported-sensor fallback, including Meter and History.
+ await p.evaluate(()=>{window.AmbientLightSensor=undefined});
+ await p.click('#startPhoneLux');
+ assert.match(await p.$eval('#phoneLightStatus',e=>e.textContent),/does not expose an ambient-light sensor/);
+ await p.select('#phoneLightSource','manual');
+ await p.select('#phoneLightType','led-neutral');
+ await p.type('#phoneLux','10000');
+ assert.equal(await p.$eval('#ppfd',e=>e.value),'','manual estimate must not silently overwrite Meter');
+ assert.equal(await p.$eval('#applyPhoneLux',e=>e.disabled),false);
+ await p.click('#applyPhoneLux');
+ assert.ok(Math.abs(Number(await p.$eval('#ppfd',e=>e.value))-143.346613)<.001);
+ assert.equal(await p.$eval('#dliValue',e=>e.textContent),'6.2');
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual lux spectrum estimate: Neutral white LED.*snapshot/);
+ await p.click('#meterSaveReading');rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
+ assert.equal(rows.at(-1).source,'manual-lux');
+ assert.equal(rows.at(-1).verification,'spectrum-estimate-unverified');
+ assert.ok(rows.at(-1).readingId);
+ await p.select('#phoneLightType','red-blue');
+ assert.equal(await p.$eval('#applyPhoneLux',e=>e.disabled),true);
+ assert.match(await p.$eval('#phoneLightStatus',e=>e.textContent),/needs reference calibration/);
  assert.deepEqual(errors,[]);
  console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
 }finally{await browser.close()}
