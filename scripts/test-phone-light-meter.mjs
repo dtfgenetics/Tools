@@ -118,3 +118,18 @@ $('startPhoneLux').fire('click');active.read(10000);assert.equal($('applyPhoneLu
 readings([10000,10000,10000,10000,10000]);assert.equal($('applyPhoneLux').disabled,true,'restart cannot reuse reference');
 reference();assert.equal($('applyPhoneLux').disabled,false);
 console.log('Fresh stable sensor window, unstable readings, expiry and restart regression checks passed.');
+const spectrumTransfers=[];
+doc.addEventListener('lightlab:measurement-transfer',e=>spectrumTransfers.push(e.detail));
+$('phoneReferenceLux').value='';$('phoneReferencePpfd').value='';$('phoneReferenceContext').value='';
+$('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
+readings([10000,10000,10000,10000,10000]);
+assert.ok(spectrumTransfers.length>0,'stable sensor events automatically transfer without reference or reading entry');
+const spectrumPacket=spectrumTransfers.at(-1);
+assert.equal(spectrumPacket.model,'spectrum');
+assert.ok(Math.abs(spectrumPacket.value-143.34661309605815)<1e-9);
+assert.equal($('phoneDliOut').textContent,'6.2');
+const sent=spectrumTransfers.length;context.renderPhoneLight();assert.equal(spectrumTransfers.length,sent,'timer cannot duplicate a sample');
+now+=1600;context.renderPhoneLight();assert.equal($('phonePpfdOut').textContent,'—');
+$('phoneLightType').value='red-blue';$('phoneLightType').fire('change');
+readings([10000,10000,10000,10000,10000]);assert.equal(spectrumTransfers.length,sent,'unsupported red/blue mix cannot invent a coefficient');
+console.log('Automatic spectrum sensor transfer and DLI passed without entered readings; stale/unsupported sources rejected.');
