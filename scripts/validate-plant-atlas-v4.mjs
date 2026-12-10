@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { buildLeafletSurface, leafletSurfaceZ } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
 
 const root = process.cwd();
 const atlasRoot = path.join(root, 'site/public-route-patch/atlas');
@@ -16,6 +17,7 @@ const read = (relative) => {
 for (const relative of [
   'index.html',
   'atlas-3d-v4.js',
+  'atlas-leaf-geometry.mjs',
   'atlas-3d-bootstrap.js',
   'atlas-v5.css',
   'atlas-module-v1.css',
@@ -253,13 +255,30 @@ for (const token of ['atlas-system-tree','atlas-tree-category','atlas-tree-item'
 
 const bootstrap = read('atlas-3d-bootstrap.js');
 for (const token of [
-  "import('/atlas/atlas-3d-v4.js')",
+  "import('/atlas/atlas-3d-v4.js?v=",
   'bootPlantAtlasV4',
   "import('/atlas/atlas-3d.js')",
   'shouldUseStaticAuditMode'
 ]) ok(bootstrap.includes(token), `Atlas bootstrap missing contract: ${token}`);
 
 const renderer = read('atlas-3d-v4.js');
+const rendererVersion = renderer.match(/PLANT_ATLAS_V4_VERSION = '([^']+)'/)?.[1];
+ok(Boolean(rendererVersion) && bootstrap.includes("import('/atlas/atlas-3d-v4.js?v="+rendererVersion+"')") && index.includes('/atlas/atlas-3d-bootstrap.js?v='+rendererVersion+'"'), 'Whole-plant renderer and bootstrap versions must agree');
+for (const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]) {
+  const {positions:p,uvs,indices} = buildLeafletSurface(length,width,teeth);
+  ok(p.length/3 === teeth*6+2 && uvs.length === p.length/3*2 && indices.length/3 === teeth*8, 'Leaflet topology budget');
+  ok(p.every(Number.isFinite) && uvs.every(v => Number.isFinite(v) && v>=0 && v<=1), 'Leaflet finite geometry and normalized UVs');
+  ok(indices.every(v => Number.isInteger(v) && v>=0 && v<p.length/3), 'Leaflet index bounds');
+  for(let j=0;j<indices.length;j+=3){
+    const [a,b,c]=indices.slice(j,j+3).map(v=>p.slice(v*3,v*3+3));
+    ok((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0, 'Leaflet triangle winding and area');
+  }
+  ok(leafletSurfaceZ(length,.5,0)>leafletSurfaceZ(length,.5,1) && p.at(-1)<0 && p[2]===0, 'Leaflet camber, droop and attachment');
+}
+let invalidLeafRejected=false;
+try{buildLeafletSurface(1,0,12);}catch(error){invalidLeafRejected=error instanceof RangeError;}
+ok(invalidLeafRejected,'Reject invalid leaflet dimensions');
+
 for (const token of [
   'GLTFLoader',
   'RoomEnvironment',
