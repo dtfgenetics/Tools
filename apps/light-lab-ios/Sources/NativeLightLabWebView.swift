@@ -34,7 +34,13 @@ struct NativeLightLabWebView: UIViewRepresentable {
                   url.path == "/ppfd-chart/" || url.path == "/ppfd-chart" else {
                 decisionHandler(.cancel); return
             }
-            ready = false
+            // Fragment navigation switches Light Lab views without loading a
+            // new document; there may be no didFinish callback to re-arm us.
+            var destination = URLComponents(url: url, resolvingAgainstBaseURL: false)
+            var current = webView.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false) }
+            destination?.fragment = nil
+            current?.fragment = nil
+            if destination?.url != current?.url { ready = false }
             decisionHandler(.allow)
         }
     }
