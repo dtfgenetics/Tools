@@ -14,7 +14,7 @@ export function resolveOwnedAsset(from,spec){
  let value=spec.trim();
  // These reviewed modules use content-versioned URLs after production cache
  // mismatches. Resolve only this exact query form to the owned file bytes.
- const versioned=value.match(/^(\/assets\/(?:thc-light-lab-reading-v1|thc-native-light-import-v1)\.mjs)\?v=[a-f0-9]{16}$/);
+ const versioned=value.match(/^(\/assets\/(?:(?:thc-light-lab-reading-v1|thc-native-light-import-v1)\.mjs|thc-light-lab-native-ambient-v1\.js))\?v=[a-f0-9]{16}$/);
  if(versioned)value=versioned[1];
  if(value.startsWith('#')||value.startsWith('data:'))return null;
  if(!/^(?:\/(?!\/)|\.\/|\.\.\/)/.test(value)||/[?%#\\\s]/.test(value))
