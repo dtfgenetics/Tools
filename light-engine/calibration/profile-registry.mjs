@@ -105,3 +105,23 @@ export function evaluateRegistryCapture(corpus,claimed,setup,capture){
  return {...result,status:'experimental-reference-estimate-not-certified',profileId:entry.profileId,
   quality:'accepted',physicalSetupVerified:false};
 }
+
+/** Select from locally trusted evidence bundles using capture-derived context.
+ * Device names alone never authorize a profile. Ambiguity fails closed.
+ */
+export function autoEvaluateRegistryCapture(bundles,setup,capture){
+ const reject=reason=>({status:'unavailable',reason,value:null});
+ if(!Array.isArray(bundles)||bundles.length>100)return reject('invalid-profile-catalog');
+ const derived=deriveCapture(setup,capture);
+ if(derived.reason)return reject(derived.reason);
+ const matches=new Map();
+ for(const bundle of bundles){
+  const entry=importRegistryEntry(bundle?.corpus,bundle?.entry);
+  if(entry?.screeningPassed&&same(entry.context,derived.context))
+   matches.set(entry.profileId,bundle);
+ }
+ if(!matches.size)return reject('matching-calibration-required');
+ if(matches.size!==1)return reject('ambiguous-calibration');
+ const bundle=matches.values().next().value;
+ return evaluateRegistryCapture(bundle.corpus,bundle.entry,setup,capture);
+}

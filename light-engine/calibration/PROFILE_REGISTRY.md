@@ -9,3 +9,29 @@ For imported diagnostic series, use `evaluateRegistryCapture(corpus, entry, setu
 
 ## Native context parity
 The registry now requires native firmwareFingerprint, matching requested ISO and actual ISO, requested shutter in 1000 ns increments through 500 ms, actual shutter within 2%, exact requested settings across all ten frames and captures, native central-even-grid sample counts, and canonical signed 64-bit monotonic timestamps. This matches the native Android import guard. Older records lacking requested settings or fingerprint are rejected, not silently upgraded. Existing records with complete raw evidence must rebuild their profile entry; old claimed IDs no longer match. No cross-device transfer, certification or new runtime activation.
+# Automatic capture selection
+
+`autoEvaluateRegistryCapture(bundles, setup, capture)` accepts a catalog of
+`{corpus, entry}` evidence bundles. It derives the configuration from native
+frames, rebuilds each candidate from original evidence, and selects one exact
+matching profile. Missing or ambiguous matches return no measurement. Duplicate
+copies of the same profile are deduplicated. Existing range and quality checks
+still apply. This does not promote unit-specific calibration to model-wide support.
+
+Run an exported capture locally with:
+
+```sh
+node light-engine/calibration/auto-capture-cli.mjs catalog.json capture.json
+```
+
+The capture file contains `{setup, capture}` using the existing registry contract.
+Exit codes: 0 for an estimate, 2 for unavailable calibration/measurement, 1 for
+invalid input files. No profiles are downloaded or invented. This offline bridge
+is not yet a live phone camera connection or a website deployment.
+
+## Browser native camera adapter
+The Light Lab document accepts `lightlab:native-camera-capture` as a same-document CustomEvent. This is an in-process companion API, not a network endpoint or cross-origin postMessage listener. Only trusted host code should deliver events.
+
+Packet fields: schema `thc-native-camera-reading@1`, unique id (maximum 160 characters), capturedAtEpochMs, calibrationEvidence, capture. Evidence and capture use the existing iOS BGRA reference corpus and ten-frame series contracts. Only PPFD basis is accepted. The browser rebuilds the fit, checks holdouts, camera identity, fixed settings, stability, range and timestamps. Packet capture time must be within 1500 ms of the browser wall clock. Native and browser wall clocks must agree; monotonic native timestamps are never compared with browser performance.now(). A same-camera repeated or older series is rejected.
+
+Accepted events use the existing measurement-transfer listener to update Meter PPFD and calculated stable-light DLI, retain experimental provenance, and support explicit snapshot saving. This adapter does not authenticate physical reference readings or enable generic model-wide calibration. Android RAW series are not iOS BGRA and are not accepted by this lane. A native host emitter and physical device validation are still required.

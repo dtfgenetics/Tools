@@ -4,7 +4,7 @@ import {normalizeLightReading,snapshotLogFields} from '../site/public-route-patc
 {
  const {readFileSync}=await import('node:fs');
  const {runInNewContext}=await import('node:vm');
- const page=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ const page=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  const resize=page.match(/function resizeMap\(\)\{[\s\S]*?\n\}(?=\nrows\.addEventListener)/)?.[0];
  assert.ok(resize,'Grid resize handler must be present');
  const rows={value:'3'},cols={value:'4'},sessionStatus={textContent:''};
