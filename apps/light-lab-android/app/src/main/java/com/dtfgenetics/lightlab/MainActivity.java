@@ -22,6 +22,24 @@ import java.util.*;
 import java.io.File;
 
 public final class MainActivity extends Activity implements SensorEventListener {
+    private Spinner ambientSpectrum;
+    private EditText ambientHours;
+    private TextView ambientPhoton;
+    private double lastAmbientLux=Double.NaN,ambientMaximum=Double.NaN;
+    private long lastAmbientNs=-1;
+    private final Handler ambientTimer=new Handler(Looper.getMainLooper());
+    private final Runnable ambientRefresh=new Runnable(){public void run(){
+        if(!visible)return;
+        renderAmbientPhoton();ambientTimer.postDelayed(this,500);
+    }};
+    private void renderAmbientPhoton(){
+        if(ambientPhoton==null)return;
+        Double estimate=AmbientPhotonEstimate.ppfd(lastAmbientLux,lastAmbientNs,SystemClock.elapsedRealtimeNanos(),ambientMaximum,ambientSpectrum.getSelectedItemPosition());
+        if(estimate==null){ambientPhoton.setText("PPFD estimate unavailable: select a supported spectrum and expose the sensor to light. Stale or saturated samples are rejected.");return;}
+        double hours;try{hours=Double.parseDouble(ambientHours.getText().toString());}catch(Exception e){hours=Double.NaN;}
+        Double dli=AmbientPhotonEstimate.dli(estimate,hours);
+        ambientPhoton.setText(String.format(Locale.US,"Estimated PPFD: %.1f µmol/m²/s\nEstimated stable-light DLI: %s\nSource-based lux conversion; phone accuracy unverified. Not reference-calibrated or measured full-day dose.",estimate,dli==null?"enter 1–24 light hours":String.format(Locale.US,"%.2f mol/m²/day",dli)));
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
     private final java.util.concurrent.ExecutorService importWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -121,6 +139,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         text(body,"THC Light Lab",28);
         text(body,"Free offline light meter • experimental",16);
         ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
+        text(body,"Automatic lux-based PPFD estimate · optional",20);
+        text(body,"No reading entry required. Select the actual spectrum; unknown, mixed and generic LED sources need reference calibration. Keep the ambient sensor uncovered at canopy level.",14);
+        ambientSpectrum=new Spinner(this);
+        ambientSpectrum.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Select spectrum / unknown","Sunlight","Cool white fluorescent","Mogul HPS","Dual-ended HPS","Metal halide","CMH 4200 K","CMH Agro 3100 K"}));body.addView(ambientSpectrum);
+        text(body,"Light hours per day (for estimated DLI)",14);
+        ambientHours=new EditText(this);ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
+        ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);
         liveReading=text(body,"Live signal: unavailable",25);
         text(body,"Physical units require a validated reference profile. Hardware lux is uncalibrated.",14);
         capabilityStatus=text(body,"Checking measurement sources…",14);
@@ -295,12 +320,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
         output.setText("No supported measurement source detected.");
     }
     private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
-    @Override protected void onResume(){super.onResume();visible=true; register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
+    @Override protected void onResume(){super.onResume();visible=true;lastAmbientNs=-1;ambientTimer.removeCallbacks(ambientRefresh);ambientTimer.post(ambientRefresh); register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
     private void register(int type,TextView label){Sensor s=sensors==null?null:sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
-    @Override protected void onPause(){visible=false;if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
+    @Override protected void onPause(){visible=false;ambientTimer.removeCallbacks(ambientRefresh);lastAmbientNs=-1;ambientPhoton.setText("PPFD estimate paused");if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
     @Override public void onSensorChanged(SensorEvent e){
         if(!visible)return;
-        if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];ambient.setText(MeasurementCapabilities.ambientReadingValid(v,e.timestamp,SystemClock.elapsedRealtimeNanos())?"Last hardware report: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
+        if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];lastAmbientLux=v;lastAmbientNs=e.timestamp;ambientMaximum=e.sensor.getMaximumRange();renderAmbientPhoton();ambient.setText(MeasurementCapabilities.ambientReadingValid(v,e.timestamp,SystemClock.elapsedRealtimeNanos())?"Last hardware report: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
         if(e.sensor.getType()==Sensor.TYPE_GRAVITY&&e.values.length>=3){double x=e.values[0],y=e.values[1],z=e.values[2],norm=Math.sqrt(x*x+y*y+z*z);if(norm>0&&Double.isFinite(norm))level.setText(String.format(Locale.US,"Plane tilt: %.1f°",Math.toDegrees(Math.acos(Math.min(1,Math.abs(z)/norm)))));}
     }
     @Override public void onAccuracyChanged(Sensor s,int a){}
