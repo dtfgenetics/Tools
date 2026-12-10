@@ -137,6 +137,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         ScrollView scroll=new ScrollView(this); LinearLayout body=new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL); body.setPadding(24,56,24,48); scroll.addView(body); setContentView(scroll);
         text(body,"THC Light Lab",28);
+        Button website=new Button(this);website.setText("Open website with phone sensor");body.addView(website);
+        website.setOnClickListener(v->startActivity(new Intent(this,WebsiteMeterActivity.class)));
         text(body,"Free offline light meter • experimental",16);
         ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
         text(body,"Automatic lux-based PPFD estimate · optional",20);
