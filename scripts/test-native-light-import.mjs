@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const lightLabPage=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+assert.match(lightLabPage,/from '\/assets\/thc-native-light-import-v1\.mjs\?v=[a-f0-9]{16}'/,'Native decoder import must be versioned so cached old exports cannot break the adapter.');
 import {normalizeNativeLightExport,nativeLightCultivationRecord,importNativeLightExport,nativeLightDiarySummary,nativeCameraReading} from '../site/public-route-patch/assets/thc-native-light-import-v1.mjs';
 import {validateCultivationRecord} from '../site/public-route-patch/assets/thc-cultivation-data-core-v1.mjs';
 const id='12345678-1234-1234-1234-123456789abc';
