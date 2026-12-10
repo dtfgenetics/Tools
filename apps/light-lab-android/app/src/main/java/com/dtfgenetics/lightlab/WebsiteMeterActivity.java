@@ -12,10 +12,11 @@ import java.util.Collections;
 import org.json.JSONObject;
 
 /** Foreground-only hardware lux delivery to the owned website, never to other frames. */
-public final class WebsiteMeterActivity extends Activity implements SensorEventListener {
+public final class WebsiteMeterActivity extends Activity {
     private WebView web;
     private SensorManager manager;
     private Sensor light;
+    private SensorEventListener pending;
     private JavaScriptReplyProxy reply;
     private String session;
     private boolean resumed, waiting;
@@ -62,12 +63,18 @@ public final class WebsiteMeterActivity extends Activity implements SensorEventL
             });
         web.loadUrl(ORIGIN+"/ppfd-chart/#meter");
     }
-    // TYPE_LIGHT is on-change. Re-activation asks for a fresh initial hardware
-    // report even under constant light; no timer republishes a cached lux value.
+    // TYPE_LIGHT is on-change. When another service already monitors it,
+    // Android sends the current state with its original event timestamp.
+    // Query that state through a new listener; never invent new hardware events.
     private void requestSample(){
         if(session==null||!resumed||!trusted(web.getUrl()))return;
-        manager.unregisterListener(this);requestedNs=SystemClock.elapsedRealtimeNanos();waiting=true;
-        if(!manager.registerListener(this,light,SensorManager.SENSOR_DELAY_NORMAL)){fail("Light sensor registration failed.");return;}
+        if(pending!=null)manager.unregisterListener(pending);
+        requestedNs=SystemClock.elapsedRealtimeNanos();waiting=true;
+        pending=new SensorEventListener(){
+            @Override public void onSensorChanged(SensorEvent event){acceptState(event,this);}
+            @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
+        };
+        if(!manager.registerListener(pending,light,SensorManager.SENSOR_DELAY_NORMAL)){fail("Light sensor registration failed.");return;}
         timer.postDelayed(watchdog,2000);
     }
     private final Runnable nextSample=()->requestSample();
@@ -82,21 +89,21 @@ public final class WebsiteMeterActivity extends Activity implements SensorEventL
     }
     private void stopSensor(boolean notify){
         if(notify&&session!=null){try{send(new JSONObject().put("type","error").put("message","Phone measurement paused."));}catch(Exception ignored){}}
-        timer.removeCallbacksAndMessages(null);if(manager!=null)manager.unregisterListener(this);
+        timer.removeCallbacksAndMessages(null);if(manager!=null&&pending!=null)manager.unregisterListener(pending);pending=null;
         waiting=false;session=null;reply=null;
     }
-    @Override public void onSensorChanged(SensorEvent event){
-        if(!waiting||session==null||event.sensor!=light||event.values.length==0)return;
+    private void acceptState(SensorEvent event,SensorEventListener listener){
+        if(listener!=pending||!waiting||session==null||event.sensor!=light||event.values.length==0)return;
         long now=SystemClock.elapsedRealtimeNanos();double lux=event.values[0],maximum=light.getMaximumRange();
-        if(event.timestamp<requestedNs||event.timestamp<=previousNs||event.timestamp>now||now-event.timestamp>=1_500_000_000L)return;
+        if(now-requestedNs>=2_000_000_000L||event.timestamp<0||event.timestamp<previousNs||event.timestamp>now)return;
         if(!Double.isFinite(lux)||lux<0||!Double.isFinite(maximum)||maximum<=0||lux>=maximum*.99){fail("Light sensor saturated or invalid. Reduce intensity or use a PAR meter.");return;}
-        previousNs=event.timestamp;waiting=false;timer.removeCallbacks(watchdog);manager.unregisterListener(this);
-        try{send(new JSONObject().put("type","reading").put("sequence",++sequence).put("lux",lux)
-            .put("maximumRange",maximum).put("ageMs",(now-event.timestamp)/1_000_000.0).put("sentAtEpochMs",System.currentTimeMillis()));}
+        previousNs=event.timestamp;waiting=false;timer.removeCallbacks(watchdog);manager.unregisterListener(listener);pending=null;
+        try{send(new JSONObject().put("type","state").put("sequence",++sequence).put("lux",lux)
+            .put("sensorTimestampNs",Long.toString(event.timestamp)).put("hardwareAgeMs",(now-event.timestamp)/1_000_000.0)
+            .put("maximumRange",maximum).put("ageMs",0).put("sentAtEpochMs",System.currentTimeMillis()));}
         catch(Exception ignored){fail("Could not deliver sensor reading.");return;}
         if(session!=null)timer.postDelayed(nextSample,500);
     }
-    @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
     @Override protected void onResume(){super.onResume();resumed=true;if(web!=null)web.onResume();}
     @Override protected void onPause(){stopSensor(true);resumed=false;if(web!=null)web.onPause();super.onPause();}
     @Override protected void onDestroy(){stopSensor(false);if(web!=null){web.destroy();web=null;}super.onDestroy();}
