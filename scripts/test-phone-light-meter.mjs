@@ -133,3 +133,7 @@ now+=1600;context.renderPhoneLight();assert.equal($('phonePpfdOut').textContent,
 $('phoneLightType').value='red-blue';$('phoneLightType').fire('change');
 readings([10000,10000,10000,10000,10000]);assert.equal(spectrumTransfers.length,sent,'unsupported red/blue mix cannot invent a coefficient');
 console.log('Automatic spectrum sensor transfer and DLI passed without entered readings; stale/unsupported sources rejected.');
+$('stopPhoneLux').fire('click');win.AmbientLightSensor=undefined;
+$('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
+$('startPhoneLux').fire('click');
+assert.match($('phoneLightStatus').textContent,/does not expose an ambient-light sensor/,'spectrum mode must preserve the actionable sensor error');
