@@ -10,6 +10,11 @@ try{
    const d=new DataView(new ArrayBuffer(16));d.setUint8(0,1);d.setUint8(1,1);d.setUint8(2,1);d.setUint32(4,++sequence,true);d.setUint32(8,500000,true);d.setUint32(12,100,true);return d;
   }}}}}};
   Object.defineProperty(navigator,'bluetooth',{configurable:true,value:{requestDevice:async()=>device}});
+  window.AmbientLightSensor=class extends EventTarget{
+   constructor(){super();window.testLuxSensor=this}
+   start(){} stop(){}
+   read(lux){this.illuminance=lux;this.dispatchEvent(new Event('reading'))}
+  };
  });
  await p.setViewport({width:390,height:844});
  await p.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
@@ -45,6 +50,17 @@ try{
  await p.waitForFunction(()=>location.hash==='#meter');
  assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true,'transfer must stop an existing auto-log timer immediately');
  assert.equal((await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]))).length,4);
+ await p.click('#phoneOptions > summary');
+ await p.select('#phoneLightSource','sensor');await p.select('#phoneLightType','led-neutral');
+ await p.click('#startPhoneLux');
+ await p.evaluate(async()=>{for(let i=0;i<5;i++){window.testLuxSensor.read(10000);await new Promise(r=>setTimeout(r,300))}});
+ await p.waitForFunction(()=>Number(document.querySelector('#ppfd').value)>140);
+ assert.ok(Math.abs(Number(await p.$eval('#ppfd',e=>e.value))-143.346613)<.001);
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Spectrum estimate: Neutral white LED/);
+ assert.equal(await p.$eval('#dliValue',e=>e.textContent),'6.2');
+ await p.click('#meterSaveReading');rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
+ assert.equal(rows.at(-1).verification,'spectrum-estimate-unverified');
+ await p.click('#stopPhoneLux');assert.equal(await p.$eval('#ppfd',e=>e.value),'','stopping the sensor clears its automatic estimate');
  assert.deepEqual(errors,[]);
  console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
 }finally{await browser.close()}
