@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {organelleMaterial} from '../site/public-route-patch/atlas/anatomy-explorer/vendor/cellbook/material-policy.mjs';
+import {cellParts,resolveCellPart} from '../site/public-route-patch/atlas/anatomy-explorer/cell-parts.mjs';
+test('focus material highlights selected and dims others without increasing opacity',()=>{const a=organelleMaterial({id:'a',activeOrganelle:'a',viewMode:'focus',color:'#123456'});assert.equal(a.opacity,1);assert.equal(a.emissiveIntensity,.34);const b=organelleMaterial({id:'b',activeOrganelle:'a',viewMode:'focus',color:'#123456',opacity:.1});assert.equal(b.opacity,.1);assert.equal(b.emissiveIntensity,0);assert.equal(b.transparent,true);assert.equal(organelleMaterial({id:'b',activeOrganelle:'a',viewMode:'focus',color:'#123456'}).opacity,.18);});
+test('whole cell restores opacity and six distinct records resolve',()=>{assert.equal(cellParts.length,6);assert.equal(new Set(cellParts.map(p=>p.id)).size,6);for(const p of cellParts){assert.equal(resolveCellPart(p.id),p);assert.equal(organelleMaterial({...p,activeOrganelle:'wall',viewMode:'all'}).opacity,p.opacity);}assert.equal(resolveCellPart('unknown'),null);});
