@@ -28,6 +28,21 @@ try {
    });
    await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
    await page.waitForSelector('#leaf-tissue-controls button[data-tissue="palisade"]',{visible:true});
+   const pointerResults=await page.evaluate(async()=>{
+    const src=document.querySelector('script[src*="leaf-section-viewer.mjs"]').src;
+    const {createLeafTapTracker}=await import(src);
+    const t=createLeafTapTracker(),e=(pointerId=1,x=0,y=0,isPrimary=true,button=0)=>({pointerId,clientX:x,clientY:y,isPrimary,button});
+    const out=[];
+    t.down(e());out.push(t.up(e()));
+    t.down(e());t.down(e(2,0,0,false));out.push(t.up(e(2,0,0,false)),t.up(e()));
+    t.down(e());out.push(t.up(e(2)));
+    t.down(e());t.move(e(1,20));t.move(e());out.push(t.up(e()));
+    t.down(e());t.cancel();out.push(t.up(e()));
+    t.down(e(1,0,0,true,2));out.push(t.up(e()));
+    t.down(e());out.push(t.up(e(1,3,4)));
+    return out;
+   });
+   assert.deepEqual(pointerResults,[true,false,false,false,false,false,false,true],'tap, pinch, wrong pointer, drag-return, cancel, secondary button, and small motion');
    assert.equal(requests.length,0,'do not load Three.js before user interaction');
    await page.click('#leaf-tissue-controls button[data-tissue="palisade"]');
    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
@@ -54,6 +69,23 @@ try {
    await page.keyboard.press('Enter');
    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Stoma/);
    assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="stoma"]',e=>e.getAttribute('aria-pressed')),'true');
+   // Cell picking uses the same tap tracker, with keyboard buttons as an equal path.
+   await page.click('#cell-parts button[data-part="nucleus"]');
+   await page.click('#cell-3d-launch');
+   await page.waitForSelector('#cell-3d-host canvas',{visible:true,timeout:15000});
+   await page.evaluate(()=>document.querySelector('#cell-3d-host canvas').scrollIntoView({block:'center'}));
+   const cell=await page.$('#cell-3d-host canvas'),cb=await cell.boundingBox();
+   assert.ok(cb.width>100&&cb.height>100);
+   await page.mouse.click(cb.x+cb.width/2,cb.y+cb.height/2);
+   assert.equal(await page.$eval('#cell-parts button[data-part="vacuole"]',e=>e.getAttribute('aria-pressed')),'true','center ray selects vacuole');
+   await page.focus('#cell-parts button[data-part="nucleus"]');
+   await page.keyboard.press('Enter');
+   assert.equal(await page.$eval('#cell-parts button[data-part="nucleus"]',e=>e.getAttribute('aria-pressed')),'true','keyboard still selects nucleus');
+   await page.click('#cell-focus');
+   await page.evaluate(()=>document.querySelector('#cell-3d-host canvas').scrollIntoView({block:'center'}));
+   const cf=await cell.boundingBox();
+   await page.mouse.click(cf.x+cf.width/2,cf.y+cf.height/2);
+   assert.equal(await page.$eval('#cell-parts button[data-part="nucleus"]',e=>e.getAttribute('aria-pressed')),'true','faded vacuole cannot steal focused selection');
    assert.deepEqual(errors,[]);
    console.log('Atlas interactive leaf section passed at '+viewport.width+'x'+viewport.height);
   } finally {await page.close();}
