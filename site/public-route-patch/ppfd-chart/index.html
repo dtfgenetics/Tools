@@ -237,8 +237,8 @@ function selectedPhoneEstimate(lux){
  const ppfd=lux*spec[0];if(ppfd>3000)return null;
  return {ppfd,withinRange:true,dli:phoneNumber(hours)>=1&&phoneNumber(hours)<=24?calculateStableLight({ppfd,hours:phoneNumber(hours)}).dli:null};
 }
-let phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneError='',phoneSamples=[];
-const PHONE_WINDOW_COUNT=5,PHONE_MAX_GAP=1500,PHONE_MIN_SPAN=1000;
+let phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneLastValidAt=null,phoneError='',phoneSamples=[];
+const PHONE_WINDOW_COUNT=5,PHONE_MAX_GAP=1500,PHONE_MIN_SPAN=1000,PHONE_STALL_MS=10000;
 function phoneSampleWindow(lux,at){
  if(!Number.isFinite(lux)||lux<=0||lux>200000||!Number.isFinite(at)){phoneSamples=[];return;}
  const last=phoneSamples.at(-1);
@@ -292,7 +292,7 @@ phoneLightType.addEventListener('change',()=>{lastSpectrumAt=null;for(const el o
 function stopPhoneSensor(){
  const active=phoneSensor;phoneSensor=null;if(active){try{active.stop()}catch{}}
  if(typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-stop'));
- if(phoneTimer!==null){clearInterval(phoneTimer);phoneTimer=null}phoneReadingAt=null;phoneSamples=[];
+ if(phoneTimer!==null){clearInterval(phoneTimer);phoneTimer=null}phoneReadingAt=null;phoneLastValidAt=null;phoneSamples=[];
  if(phoneSource.value==='sensor'){phoneLux.value='';phoneReferenceLux.value='';phoneReferencePpfd.value='';phoneContext.value='';}
  $('startPhoneLux').disabled=phoneSource.value!=='sensor';$('stopPhoneLux').disabled=true;renderPhoneLight();
 }
@@ -303,18 +303,23 @@ $('startPhoneLux').addEventListener('click',()=>{
  phoneError='';
  if(!window.isSecureContext||typeof window.AmbientLightSensor!=='function'){phoneError='This browser does not expose an ambient-light sensor. Switch to manual lux; no simulated reading is provided.';renderPhoneLight();return}
  try{
-  const active=new window.AmbientLightSensor({frequency:2});phoneSensor=active;
+  const active=new window.AmbientLightSensor({frequency:2});phoneSensor=active;phoneLastValidAt=performance.now();
   active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
    const lux=active.illuminance;
    const valid=typeof lux==='number'&&Number.isFinite(lux)&&lux>=0;
-   const at=performance.now();phoneReadingAt=valid?at:null;
+   const at=performance.now();phoneReadingAt=valid?at:null;if(valid)phoneLastValidAt=at;
    phoneSampleWindow(valid?lux:null,at);
    phoneLux.value=valid?String(lux):'';
    renderPhoneLight();
    if(valid&&typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux}}))});
   active.addEventListener('error',()=>{if(phoneSensor!==active)return;phoneError='Sensor access failed or was denied. Switch to manual lux.';stopPhoneSensor()});
   active.start();if(phoneSensor!==active)return;
-  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;phoneTimer=setInterval(renderPhoneLight,250);renderPhoneLight();
+  $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;
+  phoneTimer=setInterval(()=>{
+   if(phoneSensor!==active)return;
+   if(performance.now()-phoneLastValidAt>=PHONE_STALL_MS){phoneError='No valid sensor readings for 10 seconds. Retry or switch to manual lux.';stopPhoneSensor();return}
+   renderPhoneLight();
+  },250);renderPhoneLight();
  }catch{phoneError='Ambient sensor is unavailable. Switch to manual lux.';stopPhoneSensor()}
 });
 $('stopPhoneLux').addEventListener('click',()=>{phoneError='';stopPhoneSensor()});

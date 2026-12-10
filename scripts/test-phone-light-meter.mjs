@@ -31,6 +31,7 @@ const $=id=>{
 const hours=$('hours'),ppfd=$('ppfd'),method=$('method'),logMeasurementType=$('logMeasurementType'),sensorModel=$('sensorModel');
 hours.value='12';$('phoneLightSource').value='manual';
 let now=100,active=null,stopped=false;
+let interval=null;
 class Sensor {
   handlers={};
   addEventListener(name,fn){this.handlers[name]=fn}
@@ -41,7 +42,7 @@ class Sensor {
 const doc=new Element(),win=new Element();
 win.isSecureContext=true;
 const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,
-  window:win,document:doc,performance:{now:()=>now},setInterval:()=>1,clearInterval:()=>{},
+  window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
   CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}},
   Event:class {constructor(type){this.type=type}}});
 vm.runInContext(html.slice(start,end),context);
@@ -137,3 +138,23 @@ $('stopPhoneLux').fire('click');win.AmbientLightSensor=undefined;
 $('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
 $('startPhoneLux').fire('click');
 assert.match($('phoneLightStatus').textContent,/does not expose an ambient-light sensor/,'spectrum mode must preserve the actionable sensor error');
+
+// No valid readings (including a silently stalled API) must recover Start and clear estimates.
+win.AmbientLightSensor=Sensor;stopped=false;
+$('startPhoneLux').fire('click');
+const stalledSensor=active,stalledTick=interval;
+now+=9999;interval();assert.equal($('startPhoneLux').disabled,true);
+active.read(NaN);now+=1;interval();
+assert.ok(stopped);assert.equal(interval,null);assert.equal($('startPhoneLux').disabled,false);
+assert.equal($('stopPhoneLux').disabled,true);assert.equal($('phonePpfdOut').textContent,'—');
+assert.match($('phoneLightStatus').textContent,/No valid sensor readings for 10 seconds/);
+$('startPhoneLux').fire('click');stopped=false;
+const recoveredSensor=active;
+stalledSensor.read(10000);stalledTick();assert.equal(active,recoveredSensor);assert.equal(stopped,false);
+readings([10000,10000,10000,10000,10000]);assert.notEqual($('phonePpfdOut').textContent,'—');
+now+=9999;interval();assert.equal(stopped,false);
+now+=1;interval();assert.ok(stopped);assert.equal($('phonePpfdOut').textContent,'—');
+assert.equal($('startPhoneLux').disabled,false);assert.match($('phoneLightStatus').textContent,/Retry or switch to manual lux/);
+$('phoneLightSource').value='manual';$('phoneLightSource').fire('change');
+assert.doesNotMatch($('phoneLightStatus').textContent,/No valid sensor readings/);
+console.log('Ambient sensor startup and mid-stream stall recovery passed, including retry and late events.');
