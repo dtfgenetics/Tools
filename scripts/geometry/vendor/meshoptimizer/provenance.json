@@ -1,0 +1,41 @@
+{
+  "upstream": "https://github.com/zeux/meshoptimizer",
+  "release": "v1.3",
+  "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "js/meshopt_encoder.js",
+      "blob": "a8db3133e5302665e5f321dce3ee3c2010cd27aa"
+    },
+    {
+      "path": "js/meshopt_decoder.mjs",
+      "blob": "20dea7bfee2b8994eec8a0b3c46cd4acff91ecd9"
+    },
+    {
+      "path": "js/meshopt_simplifier.js",
+      "blob": "4e14ef3ee444f5f7bc8d5d9d8b2f2bacb3065b51"
+    },
+    {
+      "path": "js/meshopt_encoder.test.js",
+      "blob": "7b174a05e35156fd6a82367961790c238f6cb8bf"
+    },
+    {
+      "path": "js/meshopt_decoder.test.js",
+      "blob": "8153e0b7a31b1950dc916ba0cdf8908d509f217c"
+    },
+    {
+      "path": "js/meshopt_simplifier.test.js",
+      "blob": "c125a91f6fc9f774e7630ef99ff80f74df3c5f03"
+    },
+    {
+      "path": "js/meshopt_decoder_reference.js",
+      "blob": "030f4d38dbfff44b8e6c6798e4ccd660365ac9f0"
+    },
+    {
+      "path": "LICENSE.md",
+      "blob": "468827f4b86ef754465396a9e163db25af406626"
+    }
+  ],
+  "modifications": "Upstream code and tests retained unchanged. Local package type module, offline geometry adapter and fixtures. Embedded upstream WebAssembly not locally executed."
+}
