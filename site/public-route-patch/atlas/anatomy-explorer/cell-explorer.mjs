@@ -1,3 +1,4 @@
+import {deformSurface} from './cell-surface.mjs';
 import {cellParts,resolveCellPart} from './cell-parts.mjs';
 import {organelleMaterial} from './vendor/cellbook/material-policy.mjs';
 const launch=document.getElementById('cell-3d-launch'),host=document.getElementById('cell-3d-host'),controls=document.getElementById('cell-parts'),status=document.getElementById('cell-status'),focus=document.getElementById('cell-focus');
@@ -17,7 +18,7 @@ if(launch&&host&&controls&&status&&focus){
    orbit=new OrbitControls(camera,renderer.domElement);orbit.enablePan=false;orbit.minDistance=5;orbit.maxDistance=15;
    const root=new THREE.Group();scene.add(root);scene.add(new THREE.HemisphereLight(0xffffff,0x435149,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,6,7);scene.add(light);
    const meshes=[];
-   function add(id,geo,pos,scale=[1,1,1]){const p=resolveCellPart(id);const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(organelleMaterial({...p,activeOrganelle:active,viewMode:'all'})));mesh.position.set(...pos);mesh.scale.set(...scale);mesh.userData.part=id;root.add(mesh);meshes.push(mesh);return mesh;}
+   function add(id,geo,pos,scale=[1,1,1]){const p=resolveCellPart(id);if(id==='nucleus'||id==='chloroplast'||id==='mitochondrion')deformSurface(geo,{amplitude:id==='nucleus'?.025:.045,offset:id==='chloroplast'?23:17});const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(organelleMaterial({...p,activeOrganelle:active,viewMode:'all'})));mesh.position.set(...pos);mesh.scale.set(...scale);mesh.userData.part=id;root.add(mesh);meshes.push(mesh);return mesh;}
    // Open-front frame gives a readable cutaway without claiming a true section.
    for(const [id,w,h,d] of [['wall',4.7,2.7,.55],['membrane',4.38,2.38,.47]]){
     const t=id==='wall'?.12:.055;
