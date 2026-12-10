@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {spectralLuxRatio,buildLedSpectrumProfile,buildCieLedPresets} from './led-spectrum-profile.mjs';
+import {readFileSync} from 'node:fs';
+const spectrum=Array.from({length:95},(_,i)=>({nm:360+5*i,relativePower:1}));
+const observer=Array.from({length:471},()=>[1]);
+const ratio=spectralLuxRatio(spectrum,observer);
+assert.ok(ratio>0);
+assert.ok(Math.abs(spectralLuxRatio(spectrum.map(s=>({...s,relativePower:s.relativePower*100})),observer)-ratio)<1e-12);
+assert.equal(spectralLuxRatio(spectrum.slice(1),observer),null);
+assert.equal(spectralLuxRatio(spectrum.filter((_,i)=>i!==10),observer),null);
+assert.equal(spectralLuxRatio(spectrum.map(s=>({...s,relativePower:0})),observer),null);
+assert.equal(spectralLuxRatio([{...spectrum[0],relativePower:-1},...spectrum.slice(1)],observer),null);
+assert.equal(buildLedSpectrumProfile({schema:'thc-relative-led-spectrum@1'},Buffer.alloc(0)),null);
+assert.equal(buildCieLedPresets(Buffer.from('fake'),Buffer.alloc(0)),null);
+const presets=JSON.parse(readFileSync(new URL('./data/led-presets.json',import.meta.url)));
+const android=readFileSync(new URL('../../apps/light-lab-android/app/src/main/java/com/dtfgenetics/lightlab/AmbientPhotonEstimate.java',import.meta.url),'utf8');
+for(const id of ['LED-B2','LED-B3','LED-B5'])assert.ok(android.includes(String(presets.profiles.find(p=>p.id===id).ppfdPerLux).replace(/^0/,'')),'Android LED factor matches derived preset');
+console.log('LED spectral ratio tests passed; synthetic math only, no device calibration.');

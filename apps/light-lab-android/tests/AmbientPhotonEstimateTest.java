@@ -14,6 +14,8 @@ public class AmbientPhotonEstimateTest {
         check(AmbientPhotonEstimate.ppfd(0,1,2,100000,1)==0);
         check(AmbientPhotonEstimate.dli(p,25)==null);
         check(AmbientPhotonEstimate.ppfd(200000,1,2,1000000,1)==null);
+        check(Math.abs(AmbientPhotonEstimate.ppfd(10000,1,2,100000,9)-143.34661309605815)<1e-9);
+        check(AmbientPhotonEstimate.ppfd(10000,1,2,100000,11)==null);
         System.out.println("Automatic ambient photon estimate bounds, freshness and DLI passed");
     }
 }
