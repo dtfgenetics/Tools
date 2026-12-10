@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -55,7 +56,11 @@ for(const critical of [
   "const raw=String(el.value??'').trim()",
   "typeof raw==='boolean'",
   "!Number.isFinite(Date.parse(x.at))",
-  "THC.esc(x.note||'')"
+  "THC.esc(x.note||'')",
+  'Camera permission request timed out',
+  'Camera preview did not start',
+  'No valid sensor readings for 10 seconds',
+  'Manual lux spectrum estimate:'
 ]){
   assert.ok(ppfdContract.markers.includes(critical),
     'PPFD current release fingerprint must include '+critical);
@@ -63,4 +68,10 @@ for(const critical of [
     'canonical PPFD source must still implement '+critical);
 }
 
+const readingModule = await read('site/public-route-patch/assets/thc-light-lab-reading-v1.mjs');
+const version = createHash('sha256').update(readingModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-reading-v1.mjs?v="+version+"'"));
+for (const fragment of ["HEAD:' + lightReadingPath", 'path: lightReadingUrl', 'exactBytes: expectedLightReading', 'asset.exactBytes ??', 'if (!asset.exactBytes)', 'expected current versioned measurement import']) {
+ assert.ok(verifier.includes(fragment),'missing exact-version release check: '+fragment);
+}
 console.log('live cultivation verifier dependency contract passed for '+canonicalRoutes.length+' canonical routes');
