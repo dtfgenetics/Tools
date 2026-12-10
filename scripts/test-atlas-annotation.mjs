@@ -18,3 +18,14 @@ test('browser leaf geometry is exactly reproducible from the same six annotation
  assert.ok(lower.indices.length>6,'stoma hole must be triangulated');
  for(const s of generatedLeaf.sections){assert.ok(s.positions.every(Number.isFinite));assert.ok(s.indices.every(i=>Number.isInteger(i)&&i>=0&&i<s.positions.length/3));}
 });
+
+import {stemRegions,pickStemRegion} from '../site/public-route-patch/atlas/anatomy-explorer/stem-regions.mjs';
+import stemGeometry from '../site/public-route-patch/atlas/anatomy-explorer/stem-section-geometry.mjs';
+import {makeStemSectionGeometry,serializeStemSectionGeometry} from './geometry/build-stem-section-geometry.mjs';
+test('stem tissue groups reproduce geometry and radial vascular order',async()=>{
+ assert.deepEqual(stemGeometry,makeStemSectionGeometry());assert.equal(await readFile(new URL('../site/public-route-patch/atlas/anatomy-explorer/stem-section-geometry.mjs',import.meta.url),'utf8'),serializeStemSectionGeometry());
+ assert.equal(stemRegions.length,7);assert.equal(stemGeometry.sections.length,27);
+ for(const [x,y,id] of [[.5,.5,'pith'],[.72,.5,'xylem'],[.758,.5,'cambium'],[.79,.5,'phloem'],[.5,.77,'ground'],[.87,.5,'cortex'],[.945,.5,'epidermis']]) assert.equal(pickStemRegion(x,y)?.id,id);
+ assert.equal(pickStemRegion(0,0),null);
+ for(const p of stemGeometry.sections){assert.ok(p.indices.every(i=>Number.isInteger(i)&&i>=0&&i<p.positions.length/3));}
+});
