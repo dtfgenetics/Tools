@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {resolve,relative,isAbsolute} from 'node:path';
+import puppeteer from 'puppeteer-core';
+const origin=process.env.ATLAS_BROWSER_ORIGIN||'http://127.0.0.1:8765';
+const threeRoot=resolve('node_modules/three');
+const prefix='https://cdn.jsdelivr.net/npm/three@0.180.0/';
+const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+ for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
+  const page=await browser.newPage(),errors=[],requests=[];
+  try{
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.setViewport(viewport);
+   await page.setRequestInterception(true);
+   page.on('request',async req=>{
+    const url=req.url();
+    try{
+     if(url.startsWith(prefix)){
+      requests.push(url);
+      const path=resolve(threeRoot,url.slice(prefix.length).split('?')[0]),rel=relative(threeRoot,path);
+      if(rel.startsWith('..')||isAbsolute(rel))return await req.abort();
+      return await req.respond({status:200,contentType:'text/javascript',headers:{'access-control-allow-origin':'*'},body:await readFile(path)});
+     }
+     if(url.startsWith(origin+'/')||url.startsWith('data:'))return await req.continue();
+     return await req.abort();
+    }catch(e){if(!req.isInterceptResolutionHandled())await req.abort();}
+   });
+   await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
+   await page.waitForSelector('#leaf-tissue-controls button[data-tissue="palisade"]',{visible:true});
+   assert.equal(requests.length,0,'do not load Three.js before user interaction');
+   await page.click('#leaf-tissue-controls button[data-tissue="palisade"]');
+   assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
+   await page.click('#leaf-3d-launch');
+   await page.waitForSelector('#leaf-3d-host canvas',{visible:true,timeout:15000});
+   assert.ok(requests.length>0,'load pinned Three.js on demand');
+   const canvas=await page.$('#leaf-3d-host canvas');
+   const box=await canvas.boundingBox();assert.ok(box.width>100&&box.height>100);
+   // At initial camera position, the center of the palisade is above canvas center.
+   await page.evaluate(()=>document.querySelector('#leaf-3d-host canvas').scrollIntoView({block:'center'}));
+   const rect=await canvas.boundingBox();
+   await page.click('#leaf-tissue-controls button[data-tissue="cuticle"]');
+   await page.evaluate(()=>document.querySelector('#leaf-3d-host canvas').scrollIntoView({block:'center'}));
+   const b=await canvas.boundingBox();
+   const yOffset=(.5-80/210)*3.2*210/440/(2*5.5*Math.tan(19*Math.PI/180))*b.height;
+   await page.mouse.click(b.x+b.width/2,b.y+b.height/2-yOffset);
+   assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="palisade"]',e=>e.getAttribute('aria-pressed')),'true','mesh raycast updates existing tissue selection');
+   const before=await canvas.screenshot();
+   await page.click('#leaf-3d-focus');
+   const after=await canvas.screenshot();
+   assert.notDeepEqual(before,after,'isolation changes rendered geometry');
+   // Keyboard selection updates the same inspector when isolation is enabled.
+   await page.focus('#leaf-tissue-controls button[data-tissue="stoma"]');
+   await page.keyboard.press('Enter');
+   assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Stoma/);
+   assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="stoma"]',e=>e.getAttribute('aria-pressed')),'true');
+   assert.deepEqual(errors,[]);
+   console.log('Atlas interactive leaf section passed at '+viewport.width+'x'+viewport.height);
+  } finally {await page.close();}
+ }
+ const page=await browser.newPage();
+ try{
+  await page.setRequestInterception(true);
+  page.on('request',req=>req.url().startsWith(origin+'/')?req.continue():req.abort());
+  await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
+  await page.click('#leaf-3d-launch');
+  await page.waitForFunction(()=>document.querySelector('#leaf-3d-host').textContent.includes('3D unavailable'));
+  assert.equal(await page.$eval('#leaf-3d-launch',e=>e.disabled),false);
+  await page.click('#leaf-tissue-controls button[data-tissue="stoma"]');
+  assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Stoma/);
+  console.log('Atlas fallback passed with pinned Three.js CDN blocked');
+ }finally{await page.close();}
+}finally{await browser.close();}
