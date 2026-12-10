@@ -28,3 +28,10 @@ The capture file contains `{setup, capture}` using the existing registry contrac
 Exit codes: 0 for an estimate, 2 for unavailable calibration/measurement, 1 for
 invalid input files. No profiles are downloaded or invented. This offline bridge
 is not yet a live phone camera connection or a website deployment.
+
+## Browser native camera adapter
+The Light Lab document accepts `lightlab:native-camera-capture` as a same-document CustomEvent. This is an in-process companion API, not a network endpoint or cross-origin postMessage listener. Only trusted host code should deliver events.
+
+Packet fields: schema `thc-native-camera-reading@1`, unique id (maximum 160 characters), capturedAtEpochMs, calibrationEvidence, capture. Evidence and capture use the existing iOS BGRA reference corpus and ten-frame series contracts. Only PPFD basis is accepted. The browser rebuilds the fit, checks holdouts, camera identity, fixed settings, stability, range and timestamps. Packet capture time must be within 1500 ms of the browser wall clock. Native and browser wall clocks must agree; monotonic native timestamps are never compared with browser performance.now(). A same-camera repeated or older series is rejected.
+
+Accepted events use the existing measurement-transfer listener to update Meter PPFD and calculated stable-light DLI, retain experimental provenance, and support explicit snapshot saving. This adapter does not authenticate physical reference readings or enable generic model-wide calibration. Android RAW series are not iOS BGRA and are not accepted by this lane. A native host emitter and physical device validation are still required.

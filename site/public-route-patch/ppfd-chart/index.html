@@ -498,7 +498,22 @@ document.getElementById('refreshLightProviders').onclick=()=>{void refreshProvid
 mountLiveToolAdapter({container:document.getElementById('liveToolAdapter'),tool:'ppfd',title:'Live PPFD sensor adapter'});
 </script>
 <script type="module">
-import {normalizeNativeLightExport,importNativeLightExport,nativeLightDiarySummary} from '/assets/thc-native-light-import-v1.mjs';
+import {normalizeNativeLightExport,importNativeLightExport,nativeLightDiarySummary,nativeCameraReading} from '/assets/thc-native-light-import-v1.mjs';
+// Same-document native companion lane. No cross-origin postMessage receiver.
+// The companion supplies original evidence; a claimed scalar cannot unlock PPFD.
+let lastNativeEnd=-1,lastNativeIdentity=null;
+document.addEventListener('lightlab:native-camera-capture',event=>{
+ const packet=event.detail,reading=nativeCameraReading(packet);
+ const capture=packet?.capture;
+ const identity=capture?JSON.stringify([capture.hardware,capture.os,capture.camera]):null;
+ const end=capture?.samples?.at(-1)?.timestampSeconds;
+ if(!reading||(identity===lastNativeIdentity&&end<=lastNativeEnd)){
+  document.getElementById('readingSourceStatus').textContent='Native capture rejected: valid PPFD reference evidence and a fresh, distinct capture are required.';return;
+ }
+ lastNativeIdentity=identity;lastNativeEnd=end;
+ document.dispatchEvent(new CustomEvent('lightlab:measurement-transfer',{detail:reading}));
+ document.getElementById('measureMode').click();
+});
 const file=document.getElementById('nativeLightFile'),preview=document.getElementById('nativeLightPreview'),save=document.getElementById('saveNativeLight'),diary=document.getElementById('nativeLightDiary');
 let pending=null,saved=null,generation=0;
 function review(parsed){

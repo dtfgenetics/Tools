@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeNativeLightExport,nativeLightCultivationRecord,importNativeLightExport,nativeLightDiarySummary} from '../site/public-route-patch/assets/thc-native-light-import-v1.mjs';
+import {normalizeNativeLightExport,nativeLightCultivationRecord,importNativeLightExport,nativeLightDiarySummary,nativeCameraReading} from '../site/public-route-patch/assets/thc-native-light-import-v1.mjs';
 import {validateCultivationRecord} from '../site/public-route-patch/assets/thc-cultivation-data-core-v1.mjs';
 const id='12345678-1234-1234-1234-123456789abc';
 const grid={schema:'thc-light-measured-grid@1',status:'experimental-not-certified',gridId:id,rows:3,columns:3,basis:'ppfd',unit:'µmol/m²/s',savedAtEpochMs:1760000000000,sessionStartedEpochMs:1759999990000,setup:'test',cameraId:'0',firmwareFingerprint:'test',actualIso:100,actualExposureNs:10000000,holdoutMapePercent:2,measuredCount:2,cells:Array.from({length:9},(_,i)=>({row:Math.floor(i/3),column:i%3,value:i<2?i*400:null,sensorTimestampNs:i<2?String(i+1):null}))};
@@ -31,6 +31,12 @@ assert.equal(importNativeLightExport(dose,{}, {storage}).record.values.dose,.001
 const capture=(signal,t)=>({schema:'thc-light-ios-bgra-series@1',status:'uncalibrated',hardware:'phone',os:'test-os',camera:'back',width:1280,height:720,samples:Array.from({length:10},(_,i)=>({timestampSeconds:t+i*.01,exposureSeconds:.01,iso:100,relativeSignal:signal}))});
 const corpus={physicalUnit:'phone A',diffuser:'diffuser A',spectrum:'source A',referenceInstrument:'meter A',referenceCalibration:'record A',basis:'lux',observations:[1,2,3,1.1,1.5,2,2.5,2.9].map((signal,i)=>({id:String(i),session:i<3?'fit':'holdout',phase:i<3?'fit':'holdout',reference:signal*100,sameSetupConfirmed:true,capture:capture(signal,i+1)}))};
 const point=capture(2,10);
+const nativePacket={schema:'thc-native-camera-reading@1',id:'native-test',capturedAtEpochMs:start,calibrationEvidence:{...corpus,basis:'ppfd'},capture:point};
+assert.equal(nativeCameraReading(nativePacket,{wallNow:start+100,now:1000}).value,200);
+assert.equal(nativeCameraReading(nativePacket,{wallNow:start+1500,now:1000}),null);
+assert.equal(nativeCameraReading(nativePacket,{wallNow:start-1,now:1000}),null);
+assert.equal(nativeCameraReading({...nativePacket,calibrationEvidence:corpus},{wallNow:start,now:1000}),null);
+assert.equal(nativeCameraReading({...nativePacket,capture:null,value:200},{wallNow:start,now:1000}),null);
 const completeEvidence={...ios,calibrationEvidence:corpus,cells:[{value:200,timestamp:point.samples.at(-1).timestampSeconds},...Array(8).fill(null)],pointCaptures:[point,...Array(8).fill(null)]};
 assert.equal(normalizeNativeLightExport(ios).evidenceRecomputed,false);
 assert.equal(normalizeNativeLightExport(completeEvidence).evidenceRecomputed,true);
