@@ -158,3 +158,19 @@ assert.equal($('startPhoneLux').disabled,false);assert.match($('phoneLightStatus
 $('phoneLightSource').value='manual';$('phoneLightSource').fire('change');
 assert.doesNotMatch($('phoneLightStatus').textContent,/No valid sensor readings/);
 console.log('Ambient sensor startup and mid-stream stall recovery passed, including retry and late events.');
+
+// Manual lux is a real fallback: explicit transfer, never automatic.
+const manualStart=spectrumTransfers.length;
+$('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
+assert.equal($('applyPhoneLux').disabled,true);
+assert.match($('phoneLightStatus').textContent,/Enter a valid measured lux/);
+set('phoneLux','10000');assert.equal($('applyPhoneLux').disabled,false);
+assert.equal(spectrumTransfers.length,manualStart);
+assert.match($('phoneLightStatus').textContent,/transfer to Meter and DLI/);
+$('applyPhoneLux').fire('click');
+const manualPacket=spectrumTransfers.at(-1);
+assert.equal(spectrumTransfers.length,manualStart+1);assert.equal(manualPacket.source,'manual-lux');assert.equal(manualPacket.model,'spectrum');
+assert.ok(Math.abs(manualPacket.value-143.34661309605815)<1e-9);
+set('phoneLux','999999');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
+$('phoneLightType').value='red-blue';$('phoneLightType').fire('change');set('phoneLux','10000');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
+console.log('Manual spectrum transfer passed; unsupported spectra and out-of-range values rejected.');

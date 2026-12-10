@@ -56,6 +56,7 @@ assert.equal(snapshotLogFields(reading).readingId,input.id);
 for(const patch of [{basis:'lux'},{basis:'eppfd'},{value:NaN},{value:3001},{value:-1},{source:'unknown'},{receivedAt:300},{receivedAt:-1},{expiresAt:200},{expiresAt:6000},{capturedAt:'bad'},{id:''},{label:'x'.repeat(161)}])assert.equal(normalizeLightReading({...input,...patch},200),null);
 assert.equal(normalizeLightReading({...input,value:0},200).value,0);
 for(const source of ['camera','ambient-lux','manual-lux'])assert.equal(normalizeLightReading({...input,source},200).verification,'experimental-reference-estimate');
+for(const source of ['ambient-lux','manual-lux'])assert.equal(normalizeLightReading({...input,source,model:'spectrum'},200).verification,'spectrum-estimate-unverified');
 console.log('Reading transfer contract passed: freshness, bounds, provenance, immutable copies and spectral-basis rejection.');
 
 
