@@ -54,6 +54,18 @@ try {
    await page.keyboard.press('Enter');
    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Stoma/);
    assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="stoma"]',e=>e.getAttribute('aria-pressed')),'true');
+   await page.click('#stem-tissue-controls button[data-tissue="xylem"]');
+   assert.match(await page.$eval('#stem-tissue-status',e=>e.textContent),/Xylem/);
+   await page.click('#stem-3d-launch');
+   await page.waitForSelector('#stem-3d-host canvas',{visible:true,timeout:15000});
+   const stemCanvas=await page.$('#stem-3d-host canvas');
+   const stemBefore=await stemCanvas.screenshot();
+   await page.click('#stem-3d-focus');
+   assert.notDeepEqual(stemBefore,await stemCanvas.screenshot(),'stem tissue isolation changes rendering');
+   await page.focus('#stem-tissue-controls button[data-tissue="phloem"]');
+   await page.keyboard.press('Enter');
+   assert.match(await page.$eval('#stem-tissue-status',e=>e.textContent),/Phloem/);
+   assert.equal(await page.$eval('#stem-tissue-controls button[data-tissue="phloem"]',e=>e.getAttribute('aria-pressed')),'true');
    assert.deepEqual(errors,[]);
    console.log('Atlas interactive leaf section passed at '+viewport.width+'x'+viewport.height);
   } finally {await page.close();}
