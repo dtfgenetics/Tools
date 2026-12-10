@@ -1,0 +1,25 @@
+{
+  "upstream": "https://github.com/gkjohnson/three-mesh-bvh",
+  "release": "v0.10.1",
+  "revision": "3db180e5d24e44036b88a76fbdb6579278b80730",
+  "license": "MIT",
+  "files": [
+    {
+      "path": "src/utils/ArrayBoxUtilities.js",
+      "blob": "1e5980504f05f8fc901c474465d576e764fc545e"
+    },
+    {
+      "path": "src/core/build/computeBoundsUtils.js",
+      "blob": "51d2860231054d8ce91e0418d8896984b742fbea"
+    },
+    {
+      "path": "src/core/build/sortUtils.js",
+      "blob": "dbee686ac896112f01ef924e51ca83b61da337b0"
+    },
+    {
+      "path": "LICENSE",
+      "blob": "1ef1648d29324453fcd04a27bb8c6e385f6807c8"
+    }
+  ],
+  "modifications": "File extension only for source; independent region-index adapter; not full BVH or live raycast acceleration."
+}
