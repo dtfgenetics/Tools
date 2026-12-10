@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import process from 'node:process';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, liveAssetResponseErrors, mediaType } from './live-verifier-response.mjs';
@@ -18,6 +19,14 @@ if (checkoutMeasurement.replace(/\r\n/g, '\n') !== expectedMeasurement.toString(
   throw new Error('Measurement module differs from the committed canonical candidate; commit or restore before live verification');
 }
 
+// Verify the exact URL imported by Light Lab, not merely an independently cache-busted copy.
+const lightReadingPath = 'site/public-route-patch/assets/thc-light-lab-reading-v1.mjs';
+const expectedLightReading = execFileSync('git', ['show', 'HEAD:' + lightReadingPath], { cwd: canonicalRoot });
+const lightReadingVersion = createHash('sha256').update(expectedLightReading).digest('hex').slice(0, 16);
+const lightReadingUrl = '/assets/thc-light-lab-reading-v1.mjs?v=' + lightReadingVersion;
+const expectedLightPage = execFileSync('git', ['show', 'HEAD:site/public-route-patch/ppfd-chart/index.html'], { cwd: canonicalRoot }).toString('utf8');
+if (!expectedLightPage.includes("from '" + lightReadingUrl + "'")) throw new Error('Canonical Light Lab import does not match its committed module hash');
+
 const routes = [
   { path: '/tools/', markers: ['Cultivation reference tools', 'Plant Atlas', 'Terpene Atlas', 'pH Meter', 'TDS / EC Meter', 'VPD Chart', 'PPFD / DLI', 'Tool count updates automatically'] },
   { path: '/science-labs/', markers: ['THC Interactive Science Labs', '<h1>Explore the science of a living plant.</h1>', 'thc:lab-change', 'science-deep-dive.js', 'quantitative-labs.js', 'diagnostic-lab.js', 'Scientific interpretation', 'Evidence boundaries'] },
@@ -26,7 +35,7 @@ const routes = [
   { path: '/ph-meter/', markers: ['pH Meter', 'All Tools', 'This page does not measure pH by itself', 'expectedSamplePh', 'renderCalibrationPair', 'Do not pour used buffer back into the stock bottle'] },
   { path: '/tds-meter/', markers: ['TDS / EC Meter', 'All Tools', '500 convention', '640 approximation', '650 meter convention', '700 convention', 'previousEcUnit', 'not proof of the meter setting', 'laboratory gravimetric measurement of total dissolved solids'] },
   { path: '/vpd-chart/', markers: ['VPD Chart', 'All Tools', 'Leaf offset', 'Low-demand reference', 'Moderate reference', 'Higher-demand reference', 'Dew-boundary rows', 'normalizeVpdProfile', "from '/assets/thc-cultivation-data-ui-v1.mjs'", "from '/assets/thc-cultivation-math-v1.mjs'", "from '/assets/thc-measurement-core-v1.mjs'", 'syncRangesFromNumbers();render();', 'function loadTrendChart()', 'lastTrendRows===requestedRows', 'tt===air&&hh===h', 'Math.min(100,h-20+i*5)'] },
-  { path: '/ppfd-chart/', markers: ['THC Light Lab', 'All Tools', 'Canopy mapper', 'Survey record', 'Variable-light DLI schedule', 'Import full survey', 'Measurement protocol', 'Metric (m / cm)', 'Sensor calibration / check date', 'Setup differs in', 'Direct comparison caution:', 'Skip to Light Lab', 'THC Light Lab — Survey Report', 'Delta vs baseline', 'paired readings', 'Within ±10% of average', 'Perimeter ÷ center average', 'Approx. point spacing', 'not universal target bands', 'DLI is withheld until the time blocks fit within one day.', 'normalizeImportedSurvey', "return{x:w/(c-1),y:d/(r-1)", 'CSV grid must be between 3×3 and 9×9.', "const raw=String(el.value??'').trim()", "typeof raw==='boolean'", "!Number.isFinite(Date.parse(x.at))", "THC.esc(x.note||'')"] },
+  { path: '/ppfd-chart/', markers: ['THC Light Lab', 'All Tools', 'Canopy mapper', 'Survey record', 'Variable-light DLI schedule', 'Import full survey', 'Measurement protocol', 'Metric (m / cm)', 'Sensor calibration / check date', 'Setup differs in', 'Direct comparison caution:', 'Skip to Light Lab', 'THC Light Lab — Survey Report', 'Delta vs baseline', 'paired readings', 'Within ±10% of average', 'Perimeter ÷ center average', 'Approx. point spacing', 'not universal target bands', 'DLI is withheld until the time blocks fit within one day.', 'normalizeImportedSurvey', "return{x:w/(c-1),y:d/(r-1)", 'CSV grid must be between 3×3 and 9×9.', "const raw=String(el.value??'').trim()", "typeof raw==='boolean'", "!Number.isFinite(Date.parse(x.at))", "THC.esc(x.note||'')", 'Camera permission request timed out', 'Camera preview did not start', 'No valid sensor readings for 10 seconds', 'Manual lux spectrum estimate:'] },
   { path: '/unit-converter/', markers: ['THC Cultivation Unit Converter', 'All Tools', 'Conductivity', 'normalizeSnapshot', 'Non-temperature measurements cannot be negative.', 'Backup contains no valid conversion snapshots.'] },
   { path: '/dilution-calculator/', markers: ['THC Solution Dilution Calculator', 'All Tools', 'Serial dilution steps', 'normalizePlan', 'No dilution amount is reported until the inputs are valid.', 'Backup contains no valid dilution plans.'] },
   { path: '/root-zone-temperature/', markers: ['THC Root-Zone Temperature Reference', 'All Tools', 'Root-zone trend', 'Backup JSON', 'normalizeRootRecord', 'Backup contains no valid root-zone readings.', 'recalculated from canonical measurements', 'cannot be below absolute zero', "timings=['Lights on','Lights off','Before irrigation','After irrigation']", 'id="rootOut" aria-live="polite"'] },
@@ -78,6 +87,7 @@ const assets = [
   { path: '/assets/thc-cultivation-math-v1.mjs', markers: ['export function dliFromPpfd', 'export function serialDilution', 'export function deliveredCfmForAirChanges', 'export function relativeHumidityForLeafVpd'] },
   { path: '/assets/thc-measurement-core-v1.mjs', markers: ['export function evaluateBandSeries', 'export function normalizeHeader'] },
   { path: '/assets/thc-light-lab-math-v1.mjs', markers: ['calculateStableLight', 'calculateVariableLight', 'dliRangeForMap'] },
+  { path: lightReadingUrl, markers: ['normalizeLightReading', 'spectrum-estimate-unverified'], exactBytes: expectedLightReading },
   { path: '/assets/vendor/papaparse-5.7.0.min.js', markers: ['Papa'] },
   { path: '/assets/vendor/uplot-1.6.32.min.js', markers: ['uPlot'] },
   { path: '/assets/vendor/uplot-1.6.32.min.css', markers: ['.uplot'] },
@@ -129,6 +139,9 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
   if (hasShopNavigation(body, url)) {
     errors.push(`${route.path}: published Shop navigation violates the seed-sales hold`);
   }
+  if (route.path === '/ppfd-chart/' && !body.includes("from '" + lightReadingUrl + "'")) {
+    errors.push(`${route.path}: expected current versioned measurement import ${lightReadingUrl}`);
+  }
   for (const marker of route.markers) {
     if (!body.toLowerCase().includes(marker.toLowerCase())) {
       errors.push(`${route.path}: missing live marker: ${marker}`);
@@ -140,7 +153,7 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
 // all known deployment regressions instead of requiring repeated CI runs.
 for (const asset of assets) {
   const url = new URL(asset.path, baseUrl);
-  url.searchParams.set('dtf_cultivation_assets_verify', tag);
+  if (!asset.exactBytes) url.searchParams.set('dtf_cultivation_assets_verify', tag);
   try {
     const response = await fetch(url, {
       redirect: 'manual',
@@ -152,7 +165,7 @@ for (const asset of assets) {
       signal: AbortSignal.timeout(20000),
     });
     errors.push(...await liveAssetResponseErrors(response, asset,
-      asset.path === '/assets/thc-measurement-core-v1.mjs' ? expectedMeasurement : undefined));
+      asset.exactBytes ?? (asset.path === '/assets/thc-measurement-core-v1.mjs' ? expectedMeasurement : undefined)));
   } catch (error) {
     errors.push(`${asset.path}: asset request failed: ${error.message}`);
   }
