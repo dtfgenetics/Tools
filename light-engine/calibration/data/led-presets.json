@@ -1,0 +1,46 @@
+{
+  "schema": "thc-cie-led-presets@1",
+  "status": "representative-spectrum-estimates-not-phone-calibration",
+  "doi": "10.25039/CIE.DS.dhcw57sd",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "CIE 2018, International Commission on Illumination, Vienna, AT",
+  "extrapolation": "zero, as specified by dataset metadata",
+  "profiles": [
+    {
+      "id": "LED-B1",
+      "ppfdPerLux": 0.014909879804821693
+    },
+    {
+      "id": "LED-B2",
+      "ppfdPerLux": 0.014725251005526966
+    },
+    {
+      "id": "LED-B3",
+      "ppfdPerLux": 0.014334661309605815
+    },
+    {
+      "id": "LED-B4",
+      "ppfdPerLux": 0.013951296216206896
+    },
+    {
+      "id": "LED-B5",
+      "ppfdPerLux": 0.014404743628176482
+    },
+    {
+      "id": "LED-BH1",
+      "ppfdPerLux": 0.013645514928667621
+    },
+    {
+      "id": "LED-RGB1",
+      "ppfdPerLux": 0.016519334614608736
+    },
+    {
+      "id": "LED-V1",
+      "ppfdPerLux": 0.018848495768453655
+    },
+    {
+      "id": "LED-V2",
+      "ppfdPerLux": 0.017685275565055093
+    }
+  ]
+}

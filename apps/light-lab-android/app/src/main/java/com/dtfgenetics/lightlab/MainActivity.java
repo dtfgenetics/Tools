@@ -140,9 +140,9 @@ public final class MainActivity extends Activity implements SensorEventListener 
         text(body,"Free offline light meter • experimental",16);
         ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
         text(body,"Automatic lux-based PPFD estimate · optional",20);
-        text(body,"No reading entry required. Select the actual spectrum; unknown, mixed and generic LED sources need reference calibration. Keep the ambient sensor uncovered at canopy level.",14);
+        text(body,"Choose your light type. The phone reads the light automatically. Keep its light sensor uncovered at plant height. Results are estimates; red/blue and unknown lights need reference calibration.",14);
         ambientSpectrum=new Spinner(this);
-        ambientSpectrum.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Select spectrum / unknown","Sunlight","Cool white fluorescent","Mogul HPS","Dual-ended HPS","Metal halide","CMH 4200 K","CMH Agro 3100 K"}));body.addView(ambientSpectrum);
+        ambientSpectrum.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Choose light type","Sunlight / daylight","Fluorescent (cool white)","HPS / sodium (standard)","HPS / sodium (double-ended)","Metal halide","Ceramic metal halide (4200 K)","Ceramic metal halide (3100 K)","White LED — warm (around 3000 K)","White LED — neutral (around 4000 K)","White LED — cool (around 6500 K)","Red/blue LED or other — calibration needed"}));body.addView(ambientSpectrum);
         text(body,"Light hours per day (for estimated DLI)",14);
         ambientHours=new EditText(this);ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
         ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);

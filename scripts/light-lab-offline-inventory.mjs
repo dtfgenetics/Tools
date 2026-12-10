@@ -11,7 +11,11 @@ const resourceRel=new Set(['stylesheet','modulepreload','preload','icon','manife
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/\b([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(m=>[m[1].toLowerCase(),m[2]??m[3]??m[4]]));
 export function resolveOwnedAsset(from,spec){
  if(typeof spec!=='string'||!spec.trim())throw Error('Empty asset reference in '+from);
- const value=spec.trim();
+ let value=spec.trim();
+ // These reviewed modules use content-versioned URLs after production cache
+ // mismatches. Resolve only this exact query form to the owned file bytes.
+ const versioned=value.match(/^(\/assets\/(?:thc-light-lab-reading-v1|thc-native-light-import-v1)\.mjs)\?v=[a-f0-9]{16}$/);
+ if(versioned)value=versioned[1];
  if(value.startsWith('#')||value.startsWith('data:'))return null;
  if(!/^(?:\/(?!\/)|\.\/|\.\.\/)/.test(value)||/[?%#\\\s]/.test(value))
   throw Error('Unreviewed asset reference '+value+' in '+from);
