@@ -10,6 +10,11 @@ import XCTest
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
+        app.tabBars.buttons["More"].tap()
+        let front = app.switches["Front camera"]
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        if front.value as? String == "0" { front.tap() }
+        app.tabBars.buttons["Meter"].tap()
         let start = app.buttons["Start measurement"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
