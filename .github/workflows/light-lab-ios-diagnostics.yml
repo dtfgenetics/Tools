@@ -47,6 +47,32 @@ jobs:
           zip -yr "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
           unzip -t "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-physical-tests-unsigned.zip > IOS_DEVICE_TEST_SHA256SUMS)
+      - name: Prepare integrity-signed cloud candidate (provider acceptance unverified)
+        working-directory: apps/light-lab-ios/device-build/Build/Products
+        run: |
+          # Test Lab re-signs accepted inputs with its own certificate. This
+          # ad-hoc signature supplies code integrity, not Apple provisioning.
+          # Preserve the unsigned archive separately; neither is a device result.
+          python3 - <<'PY'
+          import pathlib, subprocess
+          root = pathlib.Path('Debug-iphoneos')
+          bundles = [p for p in root.rglob('*') if p.suffix in ('.app', '.xctest', '.framework', '.dylib')]
+          for bundle in sorted(bundles, key=lambda p: len(p.parts), reverse=True):
+              subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(bundle)], check=True)
+          for bundle in root.glob('*.app'):
+              subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(bundle)], check=True)
+          PY
+          printf '%s\n' 'Ad-hoc integrity signature only. No Apple provisioning. Firebase acceptance and physical execution unverified. No PPFD accuracy established.' > PHYSICAL_TEST_STATUS.txt
+          zip -yr "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
+          unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
+          (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
+            ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}

@@ -32,7 +32,7 @@ public final class PhysicalWebsiteMeterTest {
         Object decoded=new JSONTokener(value.get()==null?"null":value.get()).nextValue();
         return decoded instanceof String?new JSONObject((String)decoded):new JSONObject();
     }
-    private static final String SNAPSHOT="(()=>({ready:!!document.getElementById('phoneLightSource')&&typeof window.LightLabNativeAmbientSensor==='function',"
+    private static final String SNAPSHOT="(()=>({ready:document.getElementById('phoneCapabilityStatus')?.textContent?.includes('Android light-sensor state connected')&&typeof window.LightLabNativeAmbientSensor==='function',"
         +"ppfd:document.getElementById('ppfd')?.value||'',dli:document.getElementById('dliValue')?.textContent||'',"
         +"lux:document.getElementById('phoneLuxOut')?.textContent||'',status:document.getElementById('phoneLightStatus')?.textContent||'',"
         +"source:document.getElementById('readingSourceStatus')?.textContent||''}))()";
@@ -52,6 +52,9 @@ public final class PhysicalWebsiteMeterTest {
         SensorManager manager=InstrumentationRegistry.getInstrumentation().getTargetContext().getSystemService(SensorManager.class);
         Sensor sensor=manager==null?null:manager.getDefaultSensor(Sensor.TYPE_LIGHT);
         assertNotNull("Physical device has no TYPE_LIGHT sensor",sensor);
+        android.content.pm.PackageInfo provider=androidx.webkit.WebViewCompat.getCurrentWebViewPackage(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        assertTrue("Update device WebView before testing: "+(provider==null?"missing":provider.versionName),
+            WebRuntimeSupport.supported(provider==null?null:provider.versionName));
         try(ActivityScenario<WebsiteMeterActivity> scenario=ActivityScenario.launch(WebsiteMeterActivity.class)){
             AtomicReference<WebView> ref=new AtomicReference<>();
             scenario.onActivity(a->ref.set((WebView)((ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0)));

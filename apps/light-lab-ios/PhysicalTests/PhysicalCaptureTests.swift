@@ -10,8 +10,12 @@ import UIKit
         XCTFail("Physical acquisition tests cannot pass on the iOS simulator.")
         return
         #else
-        let allowed = await AVCaptureDevice.requestAccess(for: .video)
-        guard allowed else { XCTFail("Camera access must be granted on the test device."); return }
+        let permission = expectation(description: "Camera permission response")
+        AVCaptureDevice.requestAccess(for: .video) { _ in permission.fulfill() }
+        await fulfillment(of: [permission], timeout: 15)
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+            XCTFail("Camera permission unresolved or denied. Use the physical UI suite to handle consent."); return
+        }
         guard AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) != nil else {
             XCTFail("No physical front camera available."); return
         }
