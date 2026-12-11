@@ -8,10 +8,12 @@ const prefix='https://cdn.jsdelivr.net/npm/three@0.180.0/';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
-  const page=await browser.newPage(),errors=[],requests=[];
+  const context=await browser.createBrowserContext();
+  const page=await context.newPage(),errors=[],requests=[];
   try{
    page.on('pageerror',e=>errors.push(e.message));
    await page.setViewport(viewport);
+   await page.setCacheEnabled(false);
    await page.setRequestInterception(true);
    page.on('request',async req=>{
     const url=req.url();
@@ -108,7 +110,19 @@ try {
    assert.equal(state.generation,'v4','emergency V3 fallback is not a V4 pass');
    assert.equal(state.mode,'procedural-pbr');
    assert.ok(state.width>0&&state.height>0,'whole-plant canvas has a drawing buffer');
-   assert.ok(floralResponses.includes(200),'new floral geometry module was actually loaded');
+   // Resource timing confirms the renderer requested the exact helper before
+   // the explicit import probe. A cache revalidation (304) is also legitimate.
+   const floralEntry=await page.evaluate(()=>performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname==='/atlas/atlas-flower-geometry.mjs')?.name||null);
+   assert.ok(floralEntry,'renderer requested floral geometry before the probe');
+   const expectedFloralUrl=origin+'/atlas/atlas-flower-geometry.mjs?v=1';
+   assert.equal(floralEntry,expectedFloralUrl,'renderer uses the versioned floral helper');
+   const floralMesh=await page.evaluate(async url=>{
+    const {buildBractSurface}=await import(url);
+    const mesh=buildBractSurface(6,8);
+    return {vertices:mesh.positions.length/3,triangles:mesh.indices.length/3,tip:mesh.tip};
+   },floralEntry);
+   assert.deepEqual(floralMesh,{vertices:42,triangles:80,tip:41});
+   assert.ok(floralResponses.every(status=>status===200||status===304), 'observed floral responses must be successful: '+JSON.stringify(floralResponses));
    for(const id of ['flower-anatomy','trichomes-resin','root-system']){
     await page.click('[data-plant-focus="'+id+'"]');
     await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
@@ -118,7 +132,7 @@ try {
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
    console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height);
 
-  } finally {await page.close();}
+  } finally {await context.close();}
  }
  const page=await browser.newPage();
  try{
