@@ -24,7 +24,19 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
     scheme:
-      testTargets: [THCLightLabPhysicalTests]
+      testTargets: [THCLightLabPhysicalUITests]
+  THCLightLabPhysicalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PhysicalUITests]
+    dependencies:
+      - target: THCLightLabDiagnostics
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dtfgenetics.lightlab.physicaluitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: THCLightLabDiagnostics
   THCLightLabPhysicalTests:
     type: bundle.unit-test
     platform: iOS
