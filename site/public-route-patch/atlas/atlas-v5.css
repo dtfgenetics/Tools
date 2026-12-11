@@ -285,7 +285,7 @@ img,canvas{max-width:100%}
 .viewer-model-status[data-state="loading"],.viewer-model-status[data-state="fallback"]{color:#ead8a5;border-color:rgba(217,188,115,.42)}
 .viewer-model-status[data-state="error"]{color:#ffd1ca;border-color:rgba(233,140,120,.5)}
 .viewer-reset{
-  position:absolute;z-index:7;right:18px;top:18px;
+  position:absolute;z-index:9;right:18px;top:18px;
   min-height:44px;padding:8px 12px;
   color:#dce7de;cursor:pointer;
   border:1px solid var(--atlas-border);
@@ -293,7 +293,8 @@ img,canvas{max-width:100%}
 }
 .viewer-reset:hover,.viewer-reset:focus-visible{border-color:rgba(159,232,112,.5);outline:2px solid rgba(159,232,112,.16)}
 .plant-tooltip,.plant-anatomy-label{
-  position:absolute;z-index:8;
+  /* Informational overlays must never intercept canvas or reset controls. */
+  position:absolute;z-index:8;pointer-events:none;
   max-width:min(320px,calc(100% - 32px));
   padding:10px 13px;
   border:1px solid rgba(159,232,112,.28);

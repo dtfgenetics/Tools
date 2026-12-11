@@ -8,10 +8,12 @@ const prefix='https://cdn.jsdelivr.net/npm/three@0.180.0/';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
-  const page=await browser.newPage(),errors=[],requests=[];
+  const context=await browser.createBrowserContext();
+  const page=await context.newPage(),errors=[],requests=[];
   try{
    page.on('pageerror',e=>errors.push(e.message));
    await page.setViewport(viewport);
+   await page.setCacheEnabled(false);
    await page.setRequestInterception(true);
    page.on('request',async req=>{
     const url=req.url();
@@ -88,7 +90,62 @@ try {
    assert.equal(await page.$eval('#cell-parts button[data-part="nucleus"]',e=>e.getAttribute('aria-pressed')),'true','faded vacuole cannot steal focused selection');
    assert.deepEqual(errors,[]);
    console.log('Atlas interactive leaf section passed at '+viewport.width+'x'+viewport.height);
-  } finally {await page.close();}
+   // Qualify the actual whole-plant page, not just the detached mesh helper.
+   // Headless audit mode intentionally skips WebGL unless explicitly requested.
+   const floralResponses=[];
+   page.on('response',response=>{
+    if(response.url().startsWith(origin+'/atlas/atlas-flower-geometry.mjs?'))floralResponses.push(response.status());
+   });
+   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+   await page.setViewport({...viewport,hasTouch:viewport.width<500});
+   await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>{
+    const host=document.querySelector('[data-plant-3d]');
+    return host?.dataset.renderState==='ready'&&host.dataset.controlsReady==='true';
+   },{timeout:60000});
+   const state=await page.$eval('[data-plant-3d]',host=>({
+    generation:host.dataset.rendererGeneration,mode:host.dataset.modelMode,
+    width:host.querySelector('canvas')?.width,height:host.querySelector('canvas')?.height
+   }));
+   assert.equal(state.generation,'v4','emergency V3 fallback is not a V4 pass');
+   assert.equal(state.mode,'procedural-pbr');
+   assert.ok(state.width>0&&state.height>0,'whole-plant canvas has a drawing buffer');
+   // Resource timing confirms the renderer requested the exact helper before
+   // the explicit import probe. A cache revalidation (304) is also legitimate.
+   const floralEntry=await page.evaluate(()=>performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname==='/atlas/atlas-flower-geometry.mjs')?.name||null);
+   assert.ok(floralEntry,'renderer requested floral geometry before the probe');
+   const expectedFloralUrl=origin+'/atlas/atlas-flower-geometry.mjs?v=1';
+   assert.equal(floralEntry,expectedFloralUrl,'renderer uses the versioned floral helper');
+   const floralMesh=await page.evaluate(async url=>{
+    const {buildBractSurface}=await import(url);
+    const mesh=buildBractSurface(6,8);
+    return {vertices:mesh.positions.length/3,triangles:mesh.indices.length/3,tip:mesh.tip};
+   },floralEntry);
+   assert.deepEqual(floralMesh,{vertices:42,triangles:80,tip:41});
+   assert.ok(floralResponses.every(status=>status===200||status===304), 'observed floral responses must be successful: '+JSON.stringify(floralResponses));
+   for(const id of ['flower-anatomy','trichomes-resin','root-system']){
+    await page.click('[data-plant-focus="'+id+'"]');
+    await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
+   }
+   // Match a real user-visible tap target; sticky navigation and labels must
+   // not cover the reset control. Scroll into the viewport center first.
+   const reset=await page.$('[data-plant-reset]');
+   assert.ok(reset,'reset control exists');
+   await reset.evaluate(button=>button.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+   const hit=await reset.evaluate(button=>{
+    const r=button.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return {reachable:button===target||button.contains(target),target:target?.className?.toString(),width:r.width,height:r.height};
+   });
+   assert.ok(hit.reachable,'reset control is obscured: '+JSON.stringify(hit));
+   assert.ok(hit.height>=44,'reset control retains a touch-sized target');
+   await reset.click();
+   await page.waitForFunction(()=>document.querySelector('[data-plant-3d]').dataset.plantInspection==='whole',{timeout:10000});
+   assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
+   assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
+   assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
+   console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height);
+
+  } finally {await context.close();}
  }
  const page=await browser.newPage();
  try{
