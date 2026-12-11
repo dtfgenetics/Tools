@@ -88,6 +88,36 @@ try {
    assert.equal(await page.$eval('#cell-parts button[data-part="nucleus"]',e=>e.getAttribute('aria-pressed')),'true','faded vacuole cannot steal focused selection');
    assert.deepEqual(errors,[]);
    console.log('Atlas interactive leaf section passed at '+viewport.width+'x'+viewport.height);
+   // Qualify the actual whole-plant page, not just the detached mesh helper.
+   // Headless audit mode intentionally skips WebGL unless explicitly requested.
+   const floralResponses=[];
+   page.on('response',response=>{
+    if(response.url().startsWith(origin+'/atlas/atlas-flower-geometry.mjs?'))floralResponses.push(response.status());
+   });
+   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+   await page.setViewport({...viewport,hasTouch:viewport.width<500});
+   await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>{
+    const host=document.querySelector('[data-plant-3d]');
+    return host?.dataset.renderState==='ready'&&host.dataset.controlsReady==='true';
+   },{timeout:60000});
+   const state=await page.$eval('[data-plant-3d]',host=>({
+    generation:host.dataset.rendererGeneration,mode:host.dataset.modelMode,
+    width:host.querySelector('canvas')?.width,height:host.querySelector('canvas')?.height
+   }));
+   assert.equal(state.generation,'v4','emergency V3 fallback is not a V4 pass');
+   assert.equal(state.mode,'procedural-pbr');
+   assert.ok(state.width>0&&state.height>0,'whole-plant canvas has a drawing buffer');
+   assert.ok(floralResponses.includes(200),'new floral geometry module was actually loaded');
+   for(const id of ['flower-anatomy','trichomes-resin','root-system']){
+    await page.click('[data-plant-focus="'+id+'"]');
+    await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
+   }
+   await page.click('[data-plant-reset]');
+   await page.waitForFunction(()=>document.querySelector('[data-plant-3d]').dataset.plantInspection==='whole',{timeout:10000});
+   assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
+   console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height);
+
   } finally {await page.close();}
  }
  const page=await browser.newPage();
