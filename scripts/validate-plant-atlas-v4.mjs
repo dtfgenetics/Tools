@@ -16,6 +16,7 @@ const read = (relative) => {
 
 for (const relative of [
   'index.html',
+  '.htaccess',
   'atlas-3d-v4.js',
   'atlas-leaf-geometry.mjs',
   'atlas-3d-bootstrap.js',
@@ -42,6 +43,12 @@ for (const relative of [
 ]) {
   ok(fs.existsSync(path.join(atlasRoot, relative)), `Missing canonical Atlas file: ${relative}`);
 }
+
+// Atlas modules are served from their own directory, not /assets/.
+// Strict module loading must not receive the hosting default text/plain.
+const mimePolicy=read('.htaccess');
+ok(/^\s*AddType\s+application\/javascript\s+\.js\s+\.mjs\s*$/m.test(mimePolicy), 'Atlas requires scoped JavaScript MIME for .mjs imports');
+ok(/^\s*Header set X-Content-Type-Options "nosniff"\s*$/m.test(mimePolicy), 'Atlas MIME policy must preserve nosniff');
 
 const moduleStyles = read('atlas-module-v1.css');
 ok(moduleStyles.includes('THC Living Plant Atlas — Shared Module Design System'), 'Shared Atlas module stylesheet missing release marker');
