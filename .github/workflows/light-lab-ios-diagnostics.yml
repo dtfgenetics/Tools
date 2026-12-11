@@ -5,6 +5,12 @@ on:
       - 'apps/light-lab-ios/**'
       - 'light-engine/ios-signal/**'
       - '.github/workflows/light-lab-ios-diagnostics.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/light-lab-ios/**'
+      - 'light-engine/ios-signal/**'
+      - '.github/workflows/light-lab-ios-diagnostics.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,3 +36,13 @@ jobs:
         run: |
           xcodegen generate --spec project.yml
           xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Compile physical-device XCTest bundle (unsigned, not executed)
+        working-directory: apps/light-lab-ios
+        run: |
+          xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO build-for-testing
+          printf '%s\n' 'Unsigned build only. Requires valid device signing and physical execution. Does not establish hardware acquisition or PPFD accuracy.' > device-build/Build/Products/PHYSICAL_TEST_STATUS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
+          path: apps/light-lab-ios/device-build/Build/Products/
+          if-no-files-found: error

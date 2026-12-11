@@ -1,5 +1,7 @@
 # Android experimental testing package
 
+The same diagnostics build also exports an AndroidJUnitRunner test APK for the real sensor-to-website path. Build success does not run that test. See [physical device execution](../../docs/LIGHT_LAB_PHYSICAL_DEVICE_TESTING.md) for the exact artifact pair, provider execution and evidence requirements.
+
 The diagnostic APK is not a certified light meter or production-signed application.
 No paid features or account are needed to run the app.
 
