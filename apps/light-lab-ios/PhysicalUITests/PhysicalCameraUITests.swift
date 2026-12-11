@@ -10,6 +10,11 @@ import XCTest
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launch()
+        app.tabBars.buttons["More"].tap()
+        let front = app.switches["Front camera"]
+        XCTAssertTrue(front.waitForExistence(timeout: 5))
+        if front.value as? String == "0" { front.tap() }
+        app.tabBars.buttons["Meter"].tap()
         let start = app.buttons["Start measurement"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
         start.tap()
@@ -31,8 +36,12 @@ import XCTest
             guard let value = signal.value as? String else { return false }
             return !value.isEmpty && value != "Unavailable"
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [acquired], timeout: 35), .completed,
-                       "No accepted actual camera window. Inspect illumination and app status.")
+        let outcome = XCTWaiter.wait(for: [acquired], timeout: 35)
+        if outcome != .completed {
+            let failure = XCTAttachment(string: app.debugDescription)
+            failure.name = "actual-camera-ui-at-failure"; failure.lifetime = .keepAlways; add(failure)
+        }
+        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Inspect illumination and the attached app status.")
         let evidence = XCTAttachment(string: "Actual UI camera acquisition. Relative signal: \(signal.value ?? "unavailable"). No injected frames. Absolute PPFD accuracy and calibrated website transfer unverified.")
         evidence.lifetime = .keepAlways; add(evidence)
         let screen = XCTAttachment(screenshot: app.screenshot())
