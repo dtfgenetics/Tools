@@ -108,7 +108,14 @@ struct MeterHome: View {
             do { history = try LocalHistory.load() }
             catch { notice = "Could not load local history: " + error.localizedDescription }
         }
-        .onChange(of: phase) { _, value in if value != .active { camera.stop(); held = nil } }
+        .onChange(of: phase) { _, value in
+            // First-use camera consent temporarily makes the app inactive.
+            // No frames exist yet; keep that request alive until consent returns.
+            // A real background transition must still invalidate the capture.
+            if value == .background || (value == .inactive && !camera.awaitingPermission) {
+                camera.stop(); held = nil
+            }
+        }
         .onChange(of: tab) { _, value in if value != 0 { camera.stop(); held = nil } }
         .onChange(of: camera.running) { _, value in if !value { held = nil;profileSessionConfirmed=false } }
         .onChange(of: camera.report) { _, value in
