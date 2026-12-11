@@ -127,8 +127,21 @@ try {
     await page.click('[data-plant-focus="'+id+'"]');
     await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
    }
-   await page.click('[data-plant-reset]');
+   // Match a real user-visible tap target; sticky navigation and labels must
+   // not cover the reset control. Scroll into the viewport center first.
+   const reset=await page.$('[data-plant-reset]');
+   assert.ok(reset,'reset control exists');
+   await reset.evaluate(button=>button.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+   const hit=await reset.evaluate(button=>{
+    const r=button.getBoundingClientRect(),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return {reachable:button===target||button.contains(target),target:target?.className?.toString(),width:r.width,height:r.height};
+   });
+   assert.ok(hit.reachable,'reset control is obscured: '+JSON.stringify(hit));
+   assert.ok(hit.height>=44,'reset control retains a touch-sized target');
+   await reset.click();
    await page.waitForFunction(()=>document.querySelector('[data-plant-3d]').dataset.plantInspection==='whole',{timeout:10000});
+   assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
+   assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
    console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height);
 
