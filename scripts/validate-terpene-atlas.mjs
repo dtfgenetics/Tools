@@ -151,6 +151,10 @@ for (const claim of evidenceClaims?.compoundEvidence || []) {
   if (!claim.humanEvidenceStatus || !claim.limitations) errors.push(`Evidence claim ${claim.compoundId} must state human evidence and limitations`);
   for (const sourceId of claim.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown evidence source ${sourceId} for ${claim.compoundId}`);
 }
+for (const item of evidenceClaims?.generalEvidence || []) {
+  if (!Array.isArray(item.sources) || !item.sources.length) errors.push(`General evidence ${item.id} requires sources`);
+  for (const sourceId of item.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown general evidence source ${sourceId} for ${item.id}`);
+}
 for (const item of evidenceClaims?.safety || []) for (const sourceId of item.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown safety source ${sourceId} for ${item.id}`);
 for (const factor of factors?.factors || []) {
   if (!factor.id || !factor.title || !factor.category || !factor.summary || !factor.caution) errors.push(`Incomplete profile factor: ${factor?.id || '(unknown)'}`);
