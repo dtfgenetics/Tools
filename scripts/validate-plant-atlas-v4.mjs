@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildLeafletSurface, leafletSurfaceZ } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
 
+import { buildBractSurface } from '../site/public-route-patch/atlas/atlas-flower-geometry.mjs';
+
 const root = process.cwd();
 const atlasRoot = path.join(root, 'site/public-route-patch/atlas');
 const errors = [];
@@ -18,6 +20,7 @@ for (const relative of [
   'index.html',
   'atlas-3d-v4.js',
   'atlas-leaf-geometry.mjs',
+  'atlas-flower-geometry.mjs',
   'atlas-3d-bootstrap.js',
   'atlas-v5.css',
   'atlas-module-v1.css',
@@ -275,6 +278,33 @@ for (const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]) {
   }
   ok(leafletSurfaceZ(length,.5,0)>leafletSurfaceZ(length,.5,1) && p.at(-1)<0 && p[2]===0, 'Leaflet camber, droop and attachment');
 }
+// Closed, consistently oriented bract meshes: each edge is shared twice.
+for(const [rings,sides] of [[6,8],[9,12],[4,6]]){
+  const {positions:p,uvs,indices,tip}=buildBractSurface(rings,sides);
+  const n=p.length/3, edges=new Map();
+  ok(n===(rings-1)*sides+2 && tip===n-1 && indices.length/3===2*sides*(rings-1),'Bract topology and tessellation budget');
+  ok(p.every(Number.isFinite) && uvs.length===n*2 && uvs.every(v=>Number.isFinite(v)&&v>=0&&v<=1),'Bract finite coordinates and UV bounds');
+  ok(p[1]===-.17 && p[tip*3+1]===.17 && p[tip*3+2]===.035,'Bract base and apical stigma attachment');
+  let signedVolume=0;
+  for(let i=0;i<indices.length;i+=3){
+    const ids=indices.slice(i,i+3);
+    ok(ids.every(v=>Number.isInteger(v)&&v>=0&&v<n)&&new Set(ids).size===3,'Bract triangle indices');
+    const [a,b,c]=ids.map(v=>p.slice(v*3,v*3+3));
+    const u=b.map((v,j)=>v-a[j]),v=c.map((v,j)=>v-a[j]);
+    const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+    ok(Math.hypot(...cross)>1e-8,'Bract nondegenerate triangle');
+    signedVolume+=a.reduce((sum,x,j)=>sum+x*cross[j],0)/6;
+    for(let j=0;j<3;j++){
+      const x=ids[j],y=ids[(j+1)%3],key=[Math.min(x,y),Math.max(x,y)].join(':');
+      const e=edges.get(key)||[0,0];e[0]++;e[1]+=x<y?1:-1;edges.set(key,e);
+    }
+  }
+  ok([...edges.values()].every(([count,balance])=>count===2&&balance===0)&&signedVolume>0,'Bract closed manifold with outward winding');
+}
+let invalidBractRejected=false;
+try{buildBractSurface(3,8);}catch(error){invalidBractRejected=error instanceof RangeError;}
+ok(invalidBractRejected,'Reject invalid bract tessellation');
+for(const token of ['buildBractSurface(bractRings, bractSides)','bractSurface.tip * 3','getNormalMatrix(bract.matrix)','addScaledVector(normal, 0.024)','setFromUnitVectors(up, normal)'])ok(renderer.includes(token),'Missing floral attachment wiring: '+token);
 let invalidLeafRejected=false;
 try{buildLeafletSurface(1,0,12);}catch(error){invalidLeafRejected=error instanceof RangeError;}
 ok(invalidLeafRejected,'Reject invalid leaflet dimensions');
