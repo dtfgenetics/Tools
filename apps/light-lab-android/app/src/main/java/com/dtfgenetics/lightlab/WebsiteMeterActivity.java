@@ -2,6 +2,7 @@ package com.dtfgenetics.lightlab;
 
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.content.pm.PackageInfo;
 import android.hardware.*;
 import android.net.Uri;
 import android.os.*;
@@ -33,9 +34,11 @@ public final class WebsiteMeterActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         manager=getSystemService(SensorManager.class);light=manager==null?null:manager.getDefaultSensor(Sensor.TYPE_LIGHT);
-        if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
+        PackageInfo provider=WebViewCompat.getCurrentWebViewPackage(this);
+        if(!WebRuntimeSupport.supported(provider==null?null:provider.versionName)||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)){
             TextView message=new TextView(this);message.setPadding(24,64,24,24);
-            message.setText("Update Android System WebView to connect the phone sensor to Light Lab.");setContentView(message);return;
+            message.setText("Update Android System WebView and Chrome in Google Play, then reopen Light Lab. This phone's web engine cannot run the measurement controls. No light reading has been taken.");setContentView(message);return;
         }
         web=new WebView(this);setContentView(web);
         WebSettings settings=web.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
