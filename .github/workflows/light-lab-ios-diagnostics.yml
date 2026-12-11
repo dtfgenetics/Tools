@@ -41,8 +41,16 @@ jobs:
         run: |
           xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO build-for-testing
           printf '%s\n' 'Unsigned build only. Requires valid device signing and physical execution. Does not establish hardware acquisition or PPFD accuracy.' > device-build/Build/Products/PHYSICAL_TEST_STATUS.txt
+          cd device-build/Build/Products
+          # Archive on macOS: raw artifact upload does not preserve executable
+          # modes or framework symlinks needed for signing/device execution.
+          zip -yr "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
+          unzip -t "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip"
+          (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-physical-tests-unsigned.zip > IOS_DEVICE_TEST_SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
-          path: apps/light-lab-ios/device-build/Build/Products/
+          path: |
+            ${{ runner.temp }}/light-lab-ios-physical-tests-unsigned.zip
+            ${{ runner.temp }}/IOS_DEVICE_TEST_SHA256SUMS
           if-no-files-found: error
