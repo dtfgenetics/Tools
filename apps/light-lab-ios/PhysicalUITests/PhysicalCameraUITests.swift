@@ -31,8 +31,12 @@ import XCTest
             guard let value = signal.value as? String else { return false }
             return !value.isEmpty && value != "Unavailable"
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [acquired], timeout: 35), .completed,
-                       "No accepted actual camera window. Inspect illumination and app status.")
+        let outcome = XCTWaiter.wait(for: [acquired], timeout: 35)
+        if outcome != .completed {
+            let failure = XCTAttachment(string: app.debugDescription)
+            failure.name = "actual-camera-ui-at-failure"; failure.lifetime = .keepAlways; add(failure)
+        }
+        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Inspect illumination and the attached app status.")
         let evidence = XCTAttachment(string: "Actual UI camera acquisition. Relative signal: \(signal.value ?? "unavailable"). No injected frames. Absolute PPFD accuracy and calibrated website transfer unverified.")
         evidence.lifetime = .keepAlways; add(evidence)
         let screen = XCTAttachment(screenshot: app.screenshot())

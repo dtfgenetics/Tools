@@ -12,6 +12,7 @@ import Combine
 final class CameraDiagnostics: ObservableObject {
     @Published var status = "Ready"
     @Published private(set) var running = false
+    @Published private(set) var awaitingPermission = false
     @Published private(set) var report: String?
     private let worker = CameraWorker()
     private var generation = UUID()
@@ -20,10 +21,12 @@ final class CameraDiagnostics: ObservableObject {
         guard !running, (!temporal || (!continuous && !automatic)), seconds.isFinite, seconds > 0, seconds <= 0.25,
               iso.isFinite, iso > 0, iso <= Double(Float.greatestFiniteMagnitude) else { status = "Invalid diagnostic exposure or ISO."; return }
         let token = UUID()
-        generation = token; running = true; report = nil; status = "Requesting camera…"
+        generation = token; awaitingPermission = AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
+        running = true; report = nil; status = "Requesting camera…"
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self = self, self.generation == token, self.running else { return }
+                self.awaitingPermission = false
                 guard granted else { self.status = "Camera permission denied. Enable access in Settings."; self.running = false; return }
                 self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic, temporal: temporal) { [weak self] message, result, finished in
                     DispatchQueue.main.async {
@@ -39,7 +42,7 @@ final class CameraDiagnostics: ObservableObject {
     }
     func stop() {
         guard running else { return }
-        generation = UUID(); running = false; status = "Capture stopped; incomplete series discarded."
+        generation = UUID(); awaitingPermission = false; running = false; status = "Capture stopped; incomplete series discarded."
         worker.stop()
     }
 }
