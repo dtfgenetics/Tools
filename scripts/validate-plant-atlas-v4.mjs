@@ -255,6 +255,16 @@ for (const legacyStylesheet of [
   '/atlas/atlas-anatomy-index-v1.css'
 ]) ok(!index.includes(legacyStylesheet), `Atlas index must not load legacy stylesheet: ${legacyStylesheet}`);
 ok(index.includes('/atlas/atlas-v5.css'), 'Atlas index must load the V5 single-source stylesheet');
+const stylesheetVersion = createHash('sha256').update(atlasCss).digest('hex').slice(0, 16);
+ok(index.includes('/atlas/atlas-v5.css?v=' + stylesheetVersion + '"'), 'Atlas stylesheet must use its content version');
+ok(/\.topbar,\.atlas-shell\{color:var\(--atlas-text\)\}/.test(atlasCss), 'Atlas dark surfaces must not inherit sitewide light-theme ink');
+const fallbackRenderer = read('atlas-3d.js');
+const fallbackVersion = createHash('sha256').update(fallbackRenderer).digest('hex').slice(0, 16);
+const imports = JSON.parse(index.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1] ?? '{}').imports ?? {};
+ok(imports['/atlas/atlas-3d.js'] === '/atlas/atlas-3d.js?v=' + fallbackVersion,
+   'Fallback renderer import must use its content version');
+ok(/renderState = 'ready';\s*if \(modelStatus\) \{\s*modelStatus\.dataset\.state = 'fallback';\s*modelStatus\.textContent = 'Simplified 3D specimen';/.test(fallbackRenderer),
+   'Ready fallback renderer must replace the loading badge without claiming V4');
 ok(atlasCss.includes('THC Living Plant Atlas V5'), 'Atlas V5 stylesheet missing release marker');
 ok(atlasCss.includes('--atlas-accent'), 'Atlas V5 stylesheet missing canonical design tokens');
 ok(atlasCss.includes('@media(max-width:820px)'), 'Atlas V5 stylesheet missing mobile layout contract');
