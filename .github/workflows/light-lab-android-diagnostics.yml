@@ -69,7 +69,13 @@ jobs:
         working-directory: apps/light-lab-android
         run: |
           sdkmanager "platforms;android-35" "build-tools;34.0.0"
-          gradle --no-daemon :app:assembleDebug
+          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Preserve physical-device test APK (build only, not a hardware result)
+        uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-android-physical-test-${{ github.event.pull_request.head.sha || github.sha }}
+          path: apps/light-lab-android/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: thc-light-lab-diagnostics-debug
