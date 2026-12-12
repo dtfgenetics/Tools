@@ -139,7 +139,8 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
  runInNewContext(bounded+'\n'+normalizer,context);
  const draft={rows:3,cols:3,width:4,depth:4,ppfd:'',hours:'',values:[],lightPattern:'variable',schedule:[{ppfd:'',hours:''}]};
  const restored=context.normalizeImportedSurvey(draft);assert.ok(restored);assert.equal(restored.ppfd,'');assert.equal(restored.hours,'');assert.equal(restored.schedule.length,1,'partial schedule must not disappear on import');
- for(const patch of [{ppfd:true},{ppfd:3001},{hours:25},{schedule:[{ppfd:500,hours:25}]}])assert.equal(context.normalizeImportedSurvey({...draft,...patch}),null);
+ for(const patch of [{ppfd:true},{ppfd:3001},{hours:25},{schedule:[{ppfd:500,hours:25}]},{schedule:Array.from({length:13},()=>({ppfd:500,hours:1}))},{schedule:'invalid'}])assert.equal(context.normalizeImportedSurvey({...draft,...patch}),null);
+ assert.ok(html.includes("let schedule=[{ppfd:'',hours:''}]"),'initial schedule must require real inputs, not unlabeled sample readings');
  let diarySave;const entries=[];context.THC={growlens:{addDiaryEntry:entry=>{entries.push(entry);return {ok:true}}}};
  context.$=()=>({addEventListener:(_,fn)=>{diarySave=fn}});
  runInNewContext(html.split('\n').find(line=>line.startsWith("$('saveLightGrowLens').addEventListener")),context);
