@@ -13,8 +13,21 @@ import XCTest
         app.tabBars.buttons["More"].tap()
         let front = app.switches["Front camera"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))
-        if front.value as? String != "1" { front.tap() }
-        XCTAssertEqual(front.value as? String, "1", "Physical front-camera run requires the visible setting to be on.")
+        // SwiftUI may expose the entire Form row as a switch wrapper. Its
+        // center tap hits the label, not the nested native switch (observed
+        // in the physical run). Operate the actual switch and verify state.
+        let nested = front.switches.firstMatch
+        let control = nested.exists ? nested : front
+        if String(describing: control.value ?? "") != "1" {
+            XCTAssertTrue(control.isHittable, "Front camera control is not ready for interaction.")
+            if nested.exists { control.tap() }
+            else { front.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        }
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            String(describing: control.value ?? "") == "1"
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed,
+                       "Front camera did not turn on. Actual switch: \(front.debugDescription)")
         app.tabBars.buttons["Meter"].tap()
         let start = app.buttons["Start measurement"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
