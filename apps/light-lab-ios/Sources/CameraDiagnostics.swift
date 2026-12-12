@@ -264,6 +264,20 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             case .tooDark, .tooBright, .invalid:
                 let decision = shutter.decide(seconds: series.requested.seconds, luma: stats.meanLinearLuma,
                                               clipped: stats.saturatedFraction > 0)
+                // Adjust real sensor gain only after exhausting the shutter range.
+                // Fixed-reference mode has no shutter controller and never enters here.
+                if decision == .tooDark || decision == .tooBright,
+                   let nextISO = AutomaticShutter.nextISO(current: series.requested.iso,
+                       minimum: Double(device.activeFormat.minISO), maximum: Double(device.activeFormat.maxISO),
+                       increase: decision == .tooDark) {
+                    ready = false; exposureSyncTime = nil
+                    lastFrameIssue = "Waiting for automatic sensitivity adjustment."
+                    update?("Adjusting camera sensitivity…", nil, false)
+                    let requested = Exposure(seconds: series.requested.seconds, iso: nextISO)
+                    let current = token
+                    queue.async { self.changeExposure(requested, token: current) }
+                    return
+                }
                 // Invalidate incomplete and previously displayed windows at an unusable setting.
                 self.series = CaptureSeries(target: series.target, requested: series.requested)
                 lastFrameIssue = decision == .tooDark ? "Not enough light. Uncover the camera and point it toward the light." : decision == .tooBright ? "Too much light for this exposure range." : "Invalid camera signal."

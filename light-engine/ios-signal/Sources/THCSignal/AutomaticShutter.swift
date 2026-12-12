@@ -13,6 +13,15 @@ public struct AutomaticShutter: Sendable {
     public enum Decision: Equatable, Sendable {
         case stay, adjust(Double), tooDark, tooBright, invalid
     }
+    /// Bounded hardware sensitivity step after the shutter reaches its limit.
+    /// This changes acquisition, not calibration or the accepted signal floor.
+    public static func nextISO(current: Double, minimum: Double, maximum: Double, increase: Bool) -> Double? {
+        guard current.isFinite, minimum.isFinite, maximum.isFinite,
+              minimum > 0, maximum >= minimum,
+              current >= minimum, current <= maximum else { return nil }
+        let next = increase ? current + min(current, maximum - current) : max(minimum, current / 2)
+        return next != current ? next : nil
+    }
     public func decide(seconds: Double, luma: Double, clipped: Bool) -> Decision {
         guard seconds.isFinite, seconds >= minimum, seconds <= maximum,
               luma.isFinite, luma >= 0, luma <= 1 else { return .invalid }

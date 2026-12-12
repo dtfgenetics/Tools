@@ -1,5 +1,21 @@
 # Physical capture recovery — December 11, 2026
 
+## December 12 physical exposure result
+
+Matrix `8857407992416661208` (`matrix-2hh88yhy9whoo`), execution
+`bs.da187a04386e148c`, ran exact candidate `3dcd27a` on iPhone SE 3/iOS 26.3.
+After 47 seconds the test failed with `No fresh matching frames. Not enough light.
+Uncover the camera and point it toward the light.` This reached the signal check
+after exposure matching; it does not establish a measured PPFD or why illumination
+was insufficient. Browser access has recovered. Billing remains disabled.
+
+Automatic capture now also steps real ISO within the camera's advertised bounds
+when shutter duration alone cannot reach a usable signal. Each step clears the
+displayed report and requires hardware acknowledgment and a fresh matching series.
+Fixed-reference mode, signal floors and exposure tolerance remain unchanged.
+Higher gain can amplify noise; a relative window is not proof of optical accuracy
+or permission to enable absolute PPFD without compatible calibration.
+
 The Spark Firebase project remains on the free plan. No billing was enabled.
 
 ## Android measurement
