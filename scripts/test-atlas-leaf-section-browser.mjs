@@ -6,6 +6,18 @@ const origin=process.env.ATLAS_BROWSER_ORIGIN||'http://127.0.0.1:8765';
 const threeRoot=resolve('node_modules/three');
 const prefix='https://cdn.jsdelivr.net/npm/three@0.180.0/';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+// Touch emulation is a browser-level input check, not physical-device validation.
+async function touchControl(page,selector){
+ const el=await page.waitForSelector(selector,{visible:true,timeout:15000});
+ await el.evaluate(node=>node.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+ const point=await el.evaluate(node=>{
+  const r=node.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  const target=document.elementFromPoint(x,y);
+  return {x,y,reachable:node===target||node.contains(target)};
+ });
+ assert.ok(point.reachable,'Touch control is obscured: '+selector);
+ await page.touchscreen.tap(point.x,point.y);
+}
 try {
  for(const viewport of [{width:1280,height:800},{width:390,height:844}]){
   const context=await browser.createBrowserContext();
@@ -97,7 +109,8 @@ try {
     if(response.url().startsWith(origin+'/atlas/atlas-flower-geometry.mjs?'))floralResponses.push(response.status());
    });
    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
-   await page.setViewport({...viewport,hasTouch:viewport.width<500});
+   const touch=viewport.width<500;
+   await page.setViewport({...viewport,hasTouch:touch,isMobile:touch,deviceScaleFactor:1});
    await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded'});
    await page.waitForFunction(()=>{
     const host=document.querySelector('[data-plant-3d]');
@@ -124,7 +137,9 @@ try {
    assert.deepEqual(floralMesh,{vertices:42,triangles:80,tip:41});
    assert.ok(floralResponses.every(status=>status===200||status===304), 'observed floral responses must be successful: '+JSON.stringify(floralResponses));
    for(const id of ['flower-anatomy','trichomes-resin','root-system']){
-    await page.click('[data-plant-focus="'+id+'"]');
+    const selector='[data-plant-focus="'+id+'"]';
+    if(touch) await touchControl(page,selector);
+    else await page.click(selector);
     await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
    }
    // Match a real user-visible tap target; sticky navigation and labels must
@@ -138,12 +153,26 @@ try {
    });
    assert.ok(hit.reachable,'reset control is obscured: '+JSON.stringify(hit));
    assert.ok(hit.height>=44,'reset control retains a touch-sized target');
-   await reset.click();
+   if(touch) await touchControl(page,'[data-plant-reset]');
+   else await reset.click();
    await page.waitForFunction(()=>document.querySelector('[data-plant-3d]').dataset.plantInspection==='whole',{timeout:10000});
    assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
    assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
-   console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height);
+   console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
+   if(touch){
+    await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
+    await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');
+    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
+    await touchControl(page,'#leaf-3d-launch');
+    await page.waitForSelector('#leaf-3d-host canvas',{visible:true,timeout:15000});
+    await touchControl(page,'#cell-parts button[data-part="nucleus"]');
+    assert.equal(await page.$eval('#cell-parts button[data-part="nucleus"]',e=>e.getAttribute('aria-pressed')),'true');
+    await touchControl(page,'#cell-3d-launch');
+    await page.waitForSelector('#cell-3d-host canvas',{visible:true,timeout:15000});
+    assert.deepEqual(errors,[],'no uncaught errors during touch-emulated inspection');
+    console.log('Touch-emulated leaf and cell inspection passed at 390x844');
+   }
 
   } finally {await context.close();}
  }
