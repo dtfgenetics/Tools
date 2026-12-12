@@ -113,7 +113,7 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
  const math=await import('../site/public-route-patch/assets/thc-light-lab-math-v1.mjs');
  const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
  const source=html.slice(html.indexOf('function reportSummary()'),html.indexOf("$('copySummary').addEventListener"));
- const formatter=html.match(/function surveyDliText\(x\)\{[^\n]+\}/)?.[0]||'';
+ const formatter=[...html.matchAll(/function survey(?:Dli|Hours|Ppfd)Text\(x\)\{[^\n]+\}/g)].map(match=>match[0]).join('\n');
  let fixture={name:'Regression survey',ppfd:'',hours:'12',lightPattern:'constant',values:[],stats:null};
  const captured=[],status={textContent:''};let save;
  const context={...math,snapshot:()=>fixture,stage:{selectedIndex:0,options:[{text:'Growth'}]},method:{selectedIndex:0,options:[{text:'Estimate'}]},
@@ -121,8 +121,9 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
   collectManualCultivationMeasurement:x=>captured.push(x),$:()=>({addEventListener:(_,fn)=>{save=fn}})};
  runInNewContext(formatter+'\n'+source,context);
  assert.doesNotMatch(context.reportSummary(),/DLI: 0\.0 /,'blank PPFD must not become a measured zero in reports');
- fixture={...fixture,ppfd:'700',lightPattern:'variable',schedule:[{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}],scheduleStats:{dli:27.36,total:12,validDay:true}};
+ fixture={...fixture,ppfd:'700',hours:'24',lightPattern:'variable',schedule:[{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}],scheduleStats:{dli:27.36,total:12,validDay:true}};
  const report=context.reportSummary();assert.match(report,/27\.4 mol/);assert.doesNotMatch(report,/30\.2 mol/,'variable schedule must not report steady-light DLI');
+ assert.match(report,/Photoperiod: 12 h scheduled/);assert.doesNotMatch(report,/Photoperiod: 24 h/);
  fixture={...fixture,lightPattern:'constant',ppfd:'-1'};assert.doesNotThrow(()=>context.reportSummary(),'invalid inputs must give a useful report status');
  const handler=html.split('\n').find(line=>line.startsWith("$('saveSession').addEventListener"));
  runInNewContext(handler,context);

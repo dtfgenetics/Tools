@@ -11,7 +11,7 @@ export function calculateSurveyLight({ppfd,hours,lightPattern='constant',schedul
  const p=parseLightValue(ppfd,0,3000),h=parseLightValue(hours,1,24);
  const variable=lightPattern==='variable'?calculateVariableLight(schedule):null;
  return {ppfd:p,hours:h,dli:variable?variable.dli:p!==null&&h!==null?dliFromPpfd(p,h):null,
-  scheduledHours:variable?.hours??null};
+  scheduledHours:variable&&variable.dli!==null?variable.hours:null};
 }
 
 export function calculateStableLight({ppfd,hours,targetDli=null}){
