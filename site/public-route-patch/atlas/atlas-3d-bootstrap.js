@@ -103,7 +103,7 @@ function bindTextInspector(host) {
 async function boot() {
   const host = document.querySelector('[data-plant-3d]');
   bindTextInspector(host);
-  const requestedFocus = new URLSearchParams(location.search).get('focus');
+  const requestedFocus = new URLSearchParams(window.location?.search || '').get('focus');
   if (requestedFocus) window.dispatchEvent(new CustomEvent('plant-atlas:focus', {detail:{id:requestedFocus}}));
 
   // Lighthouse can hang on the real-time WebGL specimen in constrained CI
@@ -116,7 +116,7 @@ async function boot() {
 
   try {
     await import('/atlas/atlas-performance-governor.js');
-    const { bootPlantAtlasV4 } = await import('/atlas/atlas-3d-v4.js?v=4.2.11');
+    const { bootPlantAtlasV4 } = await import('/atlas/atlas-3d-v4.js?v=4.2.12');
     const started = await bootPlantAtlasV4();
     if (started) return;
   } catch (error) {
