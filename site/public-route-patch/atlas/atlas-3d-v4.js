@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.6';
+export const PLANT_ATLAS_V4_VERSION = '4.2.7';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -269,19 +269,24 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     [-1, 4.15, 1.02, -0.16], [1, 4.27, 1.02, 0.16],
     [-1, 4.58, 0.78, 0.11], [1, 4.69, 0.78, -0.11],
   ];
+  // Illustrative radial arrangement, not a measured plant or cultivation target.
+  // Rotate successive pairs around the stem while preserving the authored lengths.
+  const branchRotationAxis = new THREE.Vector3(0, 1, 0);
+  const pairAzimuths = [0, 1.13, 2.26, 0.57, 1.70, 2.83, 0.91];
   const branchEnds = [];
   branchDefs.forEach(([side, y, reach, z], index) => {
     const origin = stemPointAtHeight(y);
-    const end = new THREE.Vector3(side * reach, y + 0.68 + index * 0.012, z);
-    const mid = origin.clone().lerp(end, 0.54).add(new THREE.Vector3(side * 0.07, 0.16, (random() - 0.5) * 0.11));
+    const azimuth = pairAzimuths[Math.floor(index / 2)];
+    const end = origin.clone().add(new THREE.Vector3(side * reach, 0.68 + index * 0.012, z).applyAxisAngle(branchRotationAxis, azimuth));
+    const mid = origin.clone().lerp(end, 0.54).add(new THREE.Vector3(side * 0.07, 0.16, (random() - 0.5) * 0.11).applyAxisAngle(branchRotationAxis, azimuth));
     const branchPoints = [origin, mid, end];
     const branch = tubeBetween(branchPoints, Math.max(0.029, 0.057 - index * 0.0018), stemMaterial, 19, 8, 0.42);
     branch.name = 'LateralBranch';
     branch.userData.attachment = origin.toArray();
     stem.add(branch);
-    const twig = end.clone().add(new THREE.Vector3(side * 0.2, 0.3, z * 0.14));
+    const twig = end.clone().add(new THREE.Vector3(side * 0.2, 0.3, z * 0.14).applyAxisAngle(branchRotationAxis, azimuth));
     stem.add(cylinderBetween(end.clone().lerp(origin, 0.035), twig, 0.021, stemMaterial, 7));
-    branchEnds.push({ end, side, index, y, curve: branch.geometry.parameters.path });
+    branchEnds.push({ end, side, index, y, azimuth, curve: branch.geometry.parameters.path });
   });
   model.add(stem);
 
@@ -305,7 +310,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     return bladeGeometries.get(key);
   };
   const veinPathCache = new Map();
-  function createFanLeaf(attachment, scale, yaw, pitch, roll = 0) {
+  function createFanLeaf(attachment, scale, yaw, pitch, roll = 0, azimuth = 0) {
     const fan = new THREE.Group();
     fan.name = 'FanLeaf';
     const petiole = cylinderBetween([0, -0.38, 0], [0, 0.035, 0], 0.014, stemMaterial, 6);
@@ -322,6 +327,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       const blade = new THREE.Mesh(bladeGeometry(length, width, 12), leafMaterial);
       blade.castShadow = true;
       blade.receiveShadow = true;
+      if (distance === 0) blade.name = 'CentralLeaflet';
       leaflet.add(blade);
       const key = [length, width, 12].join(':');
       if (!veinPathCache.has(key)) {
@@ -354,6 +360,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     fan.add(veins);
     fan.scale.setScalar(scale);
     fan.rotation.set(pitch, yaw, roll);
+    fan.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(branchRotationAxis, azimuth));
     // Transform the petiole's proximal end onto the actual parent axis.
     fan.position.copy(attachment).add(new THREE.Vector3(0, 0.38 * scale, 0).applyQuaternion(fan.quaternion));
     return fan;
@@ -361,12 +368,12 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
 
   const leaves = new THREE.Group();
   leaves.name = 'FanLeaves';
-  branchEnds.forEach(({ curve, side, index }) => {
+  branchEnds.forEach(({ curve, side, index, azimuth }) => {
     const scale = Math.max(0.48, 0.96 - index * 0.034);
-    leaves.add(createFanLeaf(curve.getPointAt(0.88), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06));
-    leaves.add(createFanLeaf(curve.getPointAt(0.56), scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05));
+    leaves.add(createFanLeaf(curve.getPointAt(0.88), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06, azimuth));
+    leaves.add(createFanLeaf(curve.getPointAt(0.56), scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05, azimuth));
     if (!isTouch && index < 10) {
-      leaves.add(createFanLeaf(curve.getPointAt(0.73), scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04));
+      leaves.add(createFanLeaf(curve.getPointAt(0.73), scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04, azimuth));
     }
   });
   [4.72, 4.98, 5.22, 5.43].forEach((y, index) => {
@@ -467,12 +474,12 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const flowers = new THREE.Group();
   flowers.name = 'Flowers';
   const flowerSpecs = [[new THREE.Vector3(0, 5.22, 0), 1.38, 0]];
-  branchEnds.forEach(({ end, side, index }) => {
+  branchEnds.forEach(({ end, side, index, azimuth }) => {
     if (index < 3 && isTouch) return;
     if (index < 2 && !isTouch) return;
     const scale = Math.max(0.5, 0.82 - Math.abs(index - 8) * 0.028);
-    const position = end.clone().add(new THREE.Vector3(side * 0.02, 0.05, 0));
-    flowerSpecs.push([position, scale, side * (0.14 + index * 0.025)]);
+    const position = end.clone().add(new THREE.Vector3(side * 0.02, 0.05, 0).applyAxisAngle(branchRotationAxis, azimuth));
+    flowerSpecs.push([position, scale, azimuth + side * (0.14 + index * 0.025)]);
   });
   flowerSpecs.forEach(([position, scale, twist]) => flowers.add(createFlowerCluster(position, scale, twist)));
   model.add(flowers);
@@ -627,6 +634,7 @@ export async function bootPhotorealAtlas() {
   host.dataset.modelSource = specimen.source;
   if (specimen.mode === 'procedural-pbr') {
     let batches = 0, segments = 0, petioles = 0, branches = 0, maxGap = 0;
+    const azimuthSectors = new Set();
     model.updateMatrixWorld(true);
     const compareAttachment = (object, localPoint) => {
       const expected = model.localToWorld(new THREE.Vector3().fromArray(object.userData.attachment));
@@ -645,6 +653,10 @@ export async function bootPhotorealAtlas() {
         const center = new THREE.Vector3();
         for (let i = 0; i < radial; i += 1) center.add(new THREE.Vector3().fromBufferAttribute(positions, i));
         compareAttachment(object, center.divideScalar(radial));
+        const axis = object.geometry.parameters.path;
+        const delta = axis.getPointAt(1).sub(axis.getPointAt(0));
+        const angle = (Math.atan2(delta.z, delta.x) + Math.PI * 2) % (Math.PI * 2);
+        azimuthSectors.add(Math.floor(angle / (Math.PI / 4)));
       }
       if (object.name === 'FanLeafVeins' && object.isLineSegments) {
         batches += 1;
@@ -656,6 +668,7 @@ export async function bootPhotorealAtlas() {
     host.dataset.specimenAttachedPetioles = String(petioles);
     host.dataset.specimenAttachedBranches = String(branches);
     host.dataset.specimenMaxAttachmentGap = String(maxGap);
+    host.dataset.specimenAzimuthSectors = String(azimuthSectors.size);
   }
 
   const ground = new THREE.Mesh(
@@ -694,7 +707,7 @@ export async function bootPhotorealAtlas() {
     const verticalFov = THREE.MathUtils.degToRad(camera.fov);
     const horizontalFov = 2 * Math.atan(Math.tan(verticalFov * 0.5) * safeAspect);
     const fitHeight = size.y / (2 * Math.tan(verticalFov * 0.5));
-    const fitWidth = size.x / (2 * Math.tan(horizontalFov * 0.5));
+    const fitWidth = Math.hypot(size.x, size.z) / (2 * Math.tan(horizontalFov * 0.5));
     const distance = Math.max(fitHeight, fitWidth, sphere.radius * 1.75) * 1.16;
     return homeTarget.clone().add(homeDirection.clone().multiplyScalar(distance));
   };
@@ -728,13 +741,34 @@ export async function bootPhotorealAtlas() {
   const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false });
   const semantic = new Map();
   const hitVolumes = [];
+  const proceduralAnchors = new Map();
+  if (specimen.mode === 'procedural-pbr') {
+    const fanLeaves = model.getObjectByName('FanLeaves')?.children || [];
+    const nodes = model.getObjectByName('Nodes')?.children || [];
+    const flowers = model.getObjectByName('Flowers')?.children || [];
+    const select = (items, count) => Array.from({length: Math.min(items.length, count)}, (_, i) =>
+      items[Math.floor(i * items.length / Math.min(items.length, count))]);
+    const pointAtCenter = object => object.getWorldPosition(new THREE.Vector3());
+    const representativeFans = select(fanLeaves, 4);
+    proceduralAnchors.set('nodes-branching', select(nodes, 3).map(pointAtCenter));
+    proceduralAnchors.set('leaf-module', representativeFans.map(fan => {
+      const blade = fan.getObjectByName('CentralLeaflet');
+      const p = blade.geometry.getAttribute('position');
+      return blade.localToWorld(new THREE.Vector3().fromBufferAttribute(p, 35));
+    }));
+    proceduralAnchors.set('petiole', select(fanLeaves, 2).map(fan =>
+      pointAtCenter(fan.getObjectByName('FanLeafPetiole'))));
+    proceduralAnchors.set('flower-anatomy', select(flowers, 3).map(flower =>
+      new THREE.Box3().setFromObject(flower).getCenter(new THREE.Vector3())));
+    host.dataset.specimenGeometryAnchoredSystems = String(proceduralAnchors.size);
+  }
   hotspots.forEach((meta) => {
     const group = new THREE.Group();
     group.userData.meta = meta;
     group.userData.anchors = [];
     const anchors = Array.isArray(meta.anchors) && meta.anchors.length ? meta.anchors : [[0.5, 0.5, 0.5]];
-    anchors.forEach((anchorValue) => {
-      const point = normalizedPoint(bounds, anchorValue);
+    const points = proceduralAnchors.get(meta.id) || anchors.map(anchorValue => normalizedPoint(bounds, anchorValue));
+    points.forEach((point) => {
       group.userData.anchors.push(point);
       const radius = Math.max(0.055, size.y * Number(meta.radius || 0.075));
       const hit = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), hitMaterial.clone());
