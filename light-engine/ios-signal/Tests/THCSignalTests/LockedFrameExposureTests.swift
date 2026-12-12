@@ -18,13 +18,29 @@ final class LockedFrameExposureTests: XCTestCase {
         XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
             frame: frame, timestamp: 11, appliedAt: 10, custom: false))
         XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
-            frame: Exposure(seconds: 0.1, iso: 2000), timestamp: 11, appliedAt: 10, custom: true))
+            frame: Exposure(seconds: .nan, iso: 2000), timestamp: 11, appliedAt: 10, custom: true))
         XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
             frame: Exposure(seconds: 1.0 / 30, iso: .nan), timestamp: 11, appliedAt: 10, custom: true))
         XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: Exposure(seconds: .infinity, iso: 1824),
             frame: frame, timestamp: 11, appliedAt: 10, custom: true))
         XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
             frame: frame, timestamp: .infinity, appliedAt: 10, custom: true))
+    }
+
+    func testObservedNominalDurationDoesNotReplaceSynchronizedDeviceDuration() throws {
+        // Actual physical matrix 6887383336400794243; not a PPFD calibration.
+        let requested = Exposure(seconds: 0.153824, iso: 19)
+        let locked = Exposure(seconds: 0.153996, iso: 19)
+        let nominal = Exposure(seconds: 1.0 / 6, iso: 20)
+        let resolved = try XCTUnwrap(LockedFrameExposure.resolve(requested: requested, locked: locked,
+            frame: nominal, timestamp: 11, appliedAt: 10, custom: true))
+        XCTAssertEqual(resolved, locked)
+        XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
+            frame: nominal, timestamp: 9, appliedAt: 10, custom: true))
+        XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: nominal,
+            frame: nominal, timestamp: 11, appliedAt: 10, custom: true))
+        XCTAssertNil(LockedFrameExposure.resolve(requested: requested, locked: locked,
+            frame: Exposure(seconds: 0, iso: 20), timestamp: 11, appliedAt: 10, custom: true))
     }
 
     func testDeviceLockSeriesCannotEnterLegacyCalibration() {

@@ -32,7 +32,7 @@ final class AutomaticShutterTests: XCTestCase {
             XCTAssertNil(control.retryLockedDuration(requested: requested, locked: invalidLock,
                 frame: frame, timestamp: 11, appliedAt: 10, custom: true, attempt: 0))
         }
-        for invalidFrame in [Exposure(seconds: .nan, iso: 20), Exposure(seconds: 0.04, iso: 20),
+        for invalidFrame in [Exposure(seconds: .nan, iso: 20), Exposure(seconds: 0, iso: 20),
                              Exposure(seconds: 1.0 / 13, iso: .nan)] {
             XCTAssertNil(control.retryLockedDuration(requested: requested, locked: locked,
                 frame: invalidFrame, timestamp: 11, appliedAt: 10, custom: true, attempt: 0))
