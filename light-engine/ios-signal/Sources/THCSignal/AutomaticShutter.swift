@@ -20,6 +20,19 @@ public struct AutomaticShutter: Sendable {
               slowestFrameDuration.isFinite, slowestFrameDuration > 0 else { return nil }
         return min(0.25, formatMaximum, slowestFrameDuration)
     }
+    /// Request an acknowledged hardware duration again; this never accepts a frame.
+    /// A new acknowledgment and the unchanged matching checks are still required.
+    public func retryLockedDuration(requested: Exposure, locked: Exposure, frame: Exposure,
+                                    timestamp: Double, appliedAt: Double, custom: Bool, attempt: Int) -> Exposure? {
+        guard attempt >= 0, attempt < 2,
+              requested.seconds.isFinite, requested.seconds >= minimum, requested.seconds <= maximum,
+              locked.seconds.isFinite, locked.seconds >= minimum, locked.seconds <= maximum,
+              !exposureMatches(requested: requested, reported: locked, tolerance: 0.02),
+              LockedFrameExposure.resolve(requested: Exposure(seconds: locked.seconds, iso: requested.iso),
+                  locked: locked, frame: frame, timestamp: timestamp, appliedAt: appliedAt, custom: custom) != nil
+        else { return nil }
+        return Exposure(seconds: locked.seconds, iso: requested.iso)
+    }
     /// Bounded hardware sensitivity step after the shutter reaches its limit.
     /// This changes acquisition, not calibration or the accepted signal floor.
     public static func nextISO(current: Double, minimum: Double, maximum: Double, increase: Bool) -> Double? {

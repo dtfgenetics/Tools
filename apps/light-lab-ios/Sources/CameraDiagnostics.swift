@@ -60,6 +60,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var continuous = false
     private var temporal = false
     private var shutter: AutomaticShutter?
+    private var durationRetries = 0
     private var exposureSyncTime: CMTime?
     private var exifEvidence: [ExposureEvidence] = []
     private var startedAt = DispatchTime.now()
@@ -174,7 +175,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func cleanup() {
         token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1; shutter = nil
-        exposureSyncTime = nil
+        exposureSyncTime = nil; durationRetries = 0
         exifEvidence = []
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
@@ -224,6 +225,18 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             custom: device.exposureMode == .custom)
         guard let measuredExposure = resolved,
               exposureMatches(requested: series.requested, reported: measuredExposure, tolerance: 0.02) else {
+            if let retry = shutter?.retryLockedDuration(requested: series.requested,
+                locked: Exposure(seconds: device.exposureDuration.seconds, iso: Double(device.iso)),
+                frame: frameExposure, timestamp: timestamp, appliedAt: synchronized.seconds,
+                custom: device.exposureMode == .custom, attempt: durationRetries) {
+                durationRetries += 1
+                ready = false; exposureSyncTime = nil
+                lastFrameIssue = "Waiting for the supported camera duration to settle."
+                update?("Adjusting to supported camera exposure…", nil, false)
+                let current = token
+                queue.async { self.changeExposure(retry, token: current, durationRetry: true) }
+                return
+            }
             // Inspect only allowlisted numeric sensitivity tags. Never include the
             // full EXIF dictionary, which can contain unrelated/private metadata.
             let sensitivity = [kCGImagePropertyExifSensitivityType, kCGImagePropertyExifISOSpeed,
@@ -334,11 +347,12 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
     }
 
-    private func changeExposure(_ exposure: Exposure, token current: UUID) {
+    private func changeExposure(_ exposure: Exposure, token current: UUID, durationRetry: Bool = false) {
         guard token == current, let device = device, let previous = series,
               let next = CaptureSeries(target: previous.target, requested: exposure) else { return }
         do {
             try device.lockForConfiguration()
+            if !durationRetry { durationRetries = 0 }
             series = next
             exifEvidence = []
             device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
