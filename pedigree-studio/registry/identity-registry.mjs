@@ -138,3 +138,27 @@ export function previewBuilderBackup(legacy,backup,makeId){
  const next=withIdentityIds(records,makeId,base.records);
  return {records:next.records,results,added:incoming.size,conflicts:results.filter(r=>r.disposition==='existing-conflict').length};
 }
+
+// The legacy editor remains the write boundary; all traversal uses the validated ID graph.
+// Do not collapse repeated ancestors: each branch is an independent pedigree position.
+export function buildIdentityGraph(records){
+ const entries=Object.entries(records);let index=0;
+ const registry=migrateStudioRecords(records,()=>entries[index++][1].identityId);
+ const {byId,byName}=indexOf(registry);
+ return {byId,byName,records};
+}
+export function ancestryByIdentity(graph,name,reported,sourceOnly,isTrusted,depth=5){
+ if(!Number.isInteger(depth)||depth<1||depth>10)fail('Invalid ancestry depth');
+ const {byId,byName,records}=graph;
+ let prev=[{id:byName.get(key(name))??null,name,marked:false,source:'',branch:''}],rings=[];
+ for(let k=0;k<depth;k++){
+  prev=prev.flatMap(p=>{
+   const node=byId.get(p.id),r=node?records[node.name]:null;
+   const trusted=!!node&&isTrusted(node.name,r);
+   const allowed=!!node&&r.status!=='unknown'&&(r.status!=='reported'||reported)&&(!sourceOnly||trusted);
+   return (allowed?node.parents:[null,null]).map((id,i)=>({id,name:byId.get(id)?.name??'',marked:p.marked||!!(allowed&&!trusted),source:p.name,branch:p.branch+(i?'R':'L'),status:r?.status||'unknown'}));
+  });
+  rings.push(prev);
+ }
+ return rings;
+}
