@@ -118,10 +118,15 @@ try {
    },{timeout:60000});
    const state=await page.$eval('[data-plant-3d]',host=>({
     generation:host.dataset.rendererGeneration,mode:host.dataset.modelMode,
+    tier:host.dataset.qualityTier,veinBatches:Number(host.dataset.specimenVeinBatches),veinSegments:Number(host.dataset.specimenVeinSegments),
     width:host.querySelector('canvas')?.width,height:host.querySelector('canvas')?.height
    }));
    assert.equal(state.generation,'v4','emergency V3 fallback is not a V4 pass');
    assert.equal(state.mode,'procedural-pbr');
+   const expectedFans=state.tier==='mobile'?32:42;
+   assert.equal(state.veinBatches,expectedFans,'one vein batch per fan leaf');
+   assert.equal(state.veinSegments,expectedFans*396,'all original vein segments retained');
+   console.log('Vein batches '+state.veinBatches+', retained segments '+state.veinSegments+' at '+viewport.width+'x'+viewport.height);
    assert.ok(state.width>0&&state.height>0,'whole-plant canvas has a drawing buffer');
    // Resource timing confirms the renderer requested the exact helper before
    // the explicit import probe. A cache revalidation (304) is also legitimate.
@@ -159,7 +164,7 @@ try {
    assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
    assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
-   console.log('Whole-plant V4.2.3 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
+   console.log('Whole-plant V4.2.4 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
    if(touch){
     await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
     await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');
