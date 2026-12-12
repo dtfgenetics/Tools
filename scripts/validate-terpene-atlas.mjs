@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
 
 const root = process.cwd();
 const sourceRoot = path.join(root, 'site/public-route-patch/terpene-atlas');
@@ -11,6 +12,7 @@ const requiredFiles = [
   'index.html',
   'terpene-atlas-v1.css',
   'terpene-atlas-v1.js',
+  'terpene-search-v1.mjs',
   'data/terpene-schema-v1.json',
   'data/sources-v1.json',
   'data/terpene-catalog-v1.json',
@@ -151,6 +153,10 @@ for (const claim of evidenceClaims?.compoundEvidence || []) {
   if (!claim.humanEvidenceStatus || !claim.limitations) errors.push(`Evidence claim ${claim.compoundId} must state human evidence and limitations`);
   for (const sourceId of claim.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown evidence source ${sourceId} for ${claim.compoundId}`);
 }
+for (const item of evidenceClaims?.generalEvidence || []) {
+  if (!Array.isArray(item.sources) || !item.sources.length) errors.push(`General evidence ${item.id} requires sources`);
+  for (const sourceId of item.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown general evidence source ${sourceId} for ${item.id}`);
+}
 for (const item of evidenceClaims?.safety || []) for (const sourceId of item.sources || []) if (!sourceIds.has(sourceId)) errors.push(`Unknown safety source ${sourceId} for ${item.id}`);
 for (const factor of factors?.factors || []) {
   if (!factor.id || !factor.title || !factor.category || !factor.summary || !factor.caution) errors.push(`Incomplete profile factor: ${factor?.id || '(unknown)'}`);
@@ -169,6 +175,27 @@ for (const token of ['terpene-catalog-v1.json','sources-v1.json','population-sum
   if (!runtime.includes(token)) errors.push(`Terpene Atlas runtime missing contract: ${token}`);
 }
 
+
+// Search regressions are run by the existing canonical Atlas validation gate.
+if (catalog?.compounds) {
+  const idx=buildTerpeneSearchIndex(catalog.compounds);
+  const tests=[
+    ["Greek prefix",()=>searchTerpenes(idx,{query:"α‑pinene"})[0]?.id==="alpha-pinene"],
+    ["ASCII prefix",()=>searchTerpenes(idx,{query:"beta pinene"})[0]?.id==="beta-pinene"],
+    ["Formula subscript",()=>searchTerpenes(idx,{query:"C₁₀H₁₆"}).length>0&&searchTerpenes(idx,{query:"C₁₀H₁₆"}).every(x=>x.formula==="C10H16")],
+    ["CID",()=>searchTerpenes(idx,{query:"PubChem CID 31253"})[0]?.id==="beta-myrcene"],
+    ["InChIKey",()=>searchTerpenes(idx,{query:"XMGQYMWWDOXHJM-JTQLQIEISA-N"})[0]?.id==="d-limonene"],
+    ["Multiple fields",()=>searchTerpenes(idx,{query:"pine monoterpene"}).some(x=>x.id==="alpha-pinene")],
+    ["No cross-isomer inference",()=>!searchTerpenes(idx,{query:"alpha pinene"}).some(x=>x.id==="beta-pinene")],
+    ["Reported includes both scope",()=>searchTerpenes(idx,{scope:"cannabis-reported"}).some(x=>x.scope==="both")&&searchTerpenes(idx,{scope:"cannabis-reported"}).every(x=>x.cannabisOccurrence==="reported")],
+    ["Combined filter",()=>searchTerpenes(idx,{query:"pine",family:"sesquiterpene"}).every(x=>x.class==="sesquiterpene")],
+    ["Empty query",()=>searchTerpenes(idx).length===idx.length],
+    ["No results",()=>searchTerpenes(idx,{query:"zzzzunmatched"}).length===0],
+    ["Accent fold",()=>normalizeTerpeneQuery("LÍNALÔÔL")==="linalool"],
+    ["CID exactness",()=>searchTerpenes(idx,{query:"3125"}).every(x=>x.pubchemCid===3125)]
+  ];
+  for (const [name,check] of tests) if(!check()) errors.push(`Terpene search regression: ${name}`);
+}
 
 if (errors.length) {
   console.error(`Terpene Atlas validation failed with ${errors.length} issue(s):`);
