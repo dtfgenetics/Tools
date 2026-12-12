@@ -10,6 +10,7 @@ on:
       - 'scripts/test_terpene_assets.py'
       - 'scripts/terpene-catalog-structure-check.py'
       - 'site/public-route-patch/terpene-atlas/data/terpene-catalog-v1.json'
+      - 'site/public-route-patch/terpene-atlas/molecules/**'
       - '.github/workflows/terpene-identity-checks.yml'
   workflow_dispatch:
     inputs:
