@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {calculateStableLight,calculateVariableLight,dliRangeForMap,calculateSurveyLight,parseLightValue} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t,`${a} != ${b}`);
+const moduleUrl=new URL('../site/public-route-patch/assets/thc-light-lab-math-v1.mjs',import.meta.url);
+const version=createHash('sha256').update(readFileSync(moduleUrl)).digest('hex').slice(0,16);
+assert.ok(readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8').includes('/assets/thc-light-lab-math-v1.mjs?v='+version),'New page must not load an older cached math module');
 const stable=calculateStableLight({ppfd:700,hours:12,targetDli:30.24});
 near(stable.dli,30.24);near(stable.requiredPpfd,700);
 const variable=calculateVariableLight([{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}]);
