@@ -509,14 +509,14 @@ function initPrivateStorage(){
  if(!configNode)return;
  const host=$('privateStoragePanel'),status=$('privateState');
  host.hidden=false;
- let config,revision=null,hasPrevious=false,busy=false;
+ let config,revision=null,hasPrevious=false,busy=false,recoveryRequired=false;
  try{
   config=JSON.parse(configNode.textContent);
   const endpoint=new URL(config.endpoint,location.href);
   if(!privateOwnerId||endpoint.origin!==location.origin||!config.nonce||!['http:','https:'].includes(endpoint.protocol))throw Error('Invalid private storage configuration');
   config.endpoint=endpoint.href;
  }catch(e){status.textContent=e.message;return;}
- function controls(){ $('privateLoad').disabled=busy;$('privateSave').disabled=busy||revision===null;$('privatePrevious').disabled=busy||!hasPrevious; }
+ function controls(){ $('privateLoad').disabled=busy;$('privateSave').disabled=busy||revision===null||recoveryRequired;$('privatePrevious').disabled=busy||!hasPrevious; }
  async function request(method,body,previous=false){
   const url=new URL(config.endpoint);
   if(previous){
@@ -526,8 +526,12 @@ function initPrivateStorage(){
   const response=await fetch(url.href,{method,credentials:'same-origin',cache:'no-store',redirect:'error',headers:{'X-WP-Nonce':config.nonce,'Accept':'application/json',...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   const result=await response.json();
   if(!response.ok){
-   if(response.status===409){revision=null;hasPrevious=false;throw Error('Account revision changed. Export a local backup before loading the current account project.');}
+   if(response.status===409){revision=null;hasPrevious=false;recoveryRequired=false;throw Error('Account revision changed. Export a local backup before loading the current account project.');}
    if(response.status===401||response.status===403){revision=null;hasPrevious=false;throw Error('Account session expired or access denied. Reopen Studio from WordPress.');}
+   if(method==='GET'&&!previous&&result.code==='dtf_pedigree_invalid_storage'&&Number.isSafeInteger(result.data?.currentRevision)){
+    revision=result.data.currentRevision;hasPrevious=!!result.data.hasPrevious;recoveryRequired=true;
+   }
+   if(method==='PUT'&&response.status===503){revision=null;hasPrevious=false;recoveryRequired=false;}
    throw Error(result.message||'Private storage request failed');
   }
   if(!Number.isSafeInteger(result.revision)||result.revision<0)throw Error('Invalid server revision');
@@ -544,14 +548,14 @@ function initPrivateStorage(){
    if(!confirm('Replace local project with account revision '+result.revision+'? Imported card approvals will require review.')){revision=null;hasPrevious=false;return;}
    if(!restoreProject(result.project)){revision=null;hasPrevious=false;return;}
   }
-  revision=result.revision;hasPrevious=!!result.hasPrevious;
+  revision=result.revision;hasPrevious=!!result.hasPrevious;recoveryRequired=false;
   status.textContent=result.project?'Loaded account revision '+revision+'.':'No account project exists. Save to create revision 1.';
  });
  $('privateSave').onclick=task(async()=>{
   if(revision===null)return;
   if(!confirm('Save current private project to your WordPress account?'))return;
   const project=projectSnapshot(),result=await request('PUT',{expectedRevision:revision,project});
-  hasPrevious=hasPrevious||!!(result.changed&&revision>0);revision=result.revision;
+  hasPrevious=typeof result.hasPrevious==='boolean'?result.hasPrevious:hasPrevious||!!(result.changed&&revision>0);revision=result.revision;
   status.textContent=result.changed?'Account project saved at revision '+revision+'.':'Account project unchanged at revision '+revision+'.';
  });
  $('privatePrevious').onclick=task(async()=>{
@@ -561,7 +565,8 @@ function initPrivateStorage(){
   if(!guardDraft()||JSON.stringify(projectSnapshot().records)!==before){revision=null;hasPrevious=false;throw Error('Local records changed while recovering. No project applied.');}
   if(!Number.isSafeInteger(result.currentRevision)||result.currentRevision!==revision){revision=null;hasPrevious=false;throw Error('Account revision changed. Load the latest revision before recovery.');}
   validateProject(result.project);
-  if(restoreProject(result.project))status.textContent='Previous revision restored locally. Save explicitly to publish a new private account revision.';
+  if(result.integrityVerified===false&&!confirm('This older backup predates integrity hashes. It passed structural validation only. Recover it locally?'))return;
+  if(restoreProject(result.project)){recoveryRequired=false;status.textContent='Previous revision restored locally. Save explicitly to publish a new private account revision.';}
  });
  status.textContent='Private storage connected. Load account revision before saving.';
  controls();
