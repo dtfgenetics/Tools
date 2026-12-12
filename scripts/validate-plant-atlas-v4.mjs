@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildLeafletSurface, leafletSurfaceZ } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
+import { buildLeafletSurface, leafletSurfaceZ, sampleLeafletSurface } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
 
 import { buildBractSurface } from '../site/public-route-patch/atlas/atlas-flower-geometry.mjs';
 
@@ -295,6 +295,33 @@ for (const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]) {
   }
   ok(leafletSurfaceZ(length,.5,0)>leafletSurfaceZ(length,.5,1) && p.at(-1)<0 && p[2]===0, 'Leaflet camber, droop and attachment');
 }
+// Vein samples must lie on the actual triangulated blade, including the serrated perimeter.
+for(const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]){
+  const surface=buildLeafletSurface(length,width,teeth),p=surface.positions;
+  for(let i=0;i<=100;i++){
+    const t=i/100;
+    for(const u of [-1,-.75,-.36,0,.36,.75,1]){
+      const point=sampleLeafletSurface(surface,t,u);
+      ok(point.every(Number.isFinite)&&Math.abs(point[1]-length*t)<1e-9,'Finite leaflet sample at requested longitudinal position');
+      let onMesh=false;
+      for(let k=0;k<surface.indices.length;k+=3){
+        const [a,b,c]=surface.indices.slice(k,k+3).map(j=>p.slice(j*3,j*3+3));
+        const e=b.map((x,j)=>x-a[j]),f=c.map((x,j)=>x-a[j]),q=point.map((x,j)=>x-a[j]);
+        const dot=(x,y)=>x.reduce((sum,z,j)=>sum+z*y[j],0);
+        const ee=dot(e,e),ef=dot(e,f),ff=dot(f,f),qe=dot(q,e),qf=dot(q,f),det=ee*ff-ef*ef;
+        const v=(qe*ff-qf*ef)/det,w=(qf*ee-qe*ef)/det;
+        const residual=q.map((x,j)=>x-v*e[j]-w*f[j]);
+        if(v>=-1e-8&&w>=-1e-8&&v+w<=1+1e-8&&Math.hypot(...residual)<1e-8){onMesh=true;break;}
+      }
+      ok(onMesh,'Leaflet sample conforms to an actual mesh triangle');
+    }
+  }
+}
+for(const [t,u] of [[-.1,0],[1.1,0],[.5,1.1],[NaN,0]]){
+  let rejected=false;try{sampleLeafletSurface(buildLeafletSurface(1,.2,12),t,u);}catch(error){rejected=error instanceof RangeError;}
+  ok(rejected,'Reject invalid vein sampling coordinates');
+}
+ok(renderer.includes('sampleLeafletSurface(surface, t, u)')&&renderer.includes('veinPathCache'),'Renderer uses cached surface-conforming vein paths');
 // Closed, consistently oriented bract meshes: each edge is shared twice.
 for(const [rings,sides] of [[6,8],[9,12],[4,6]]){
   const {positions:p,uvs,indices,tip}=buildBractSurface(rings,sides);
