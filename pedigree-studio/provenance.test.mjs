@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const html=fs.readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const js=html.split('<script>')[1].split('</script>')[0];
+new vm.Script(js);
+const prefix=js.slice(0,js.indexOf('const $=id'));
+const ancestry=js.match(/^function ancestry\(.*$/m)[0];
+const context=vm.createContext({URL});
+vm.runInContext(prefix+'\nlet db=JSON.parse(JSON.stringify(seed));\n'+ancestry,context);
+const r=vm.runInContext(`(()=>{const results=[];const check=(n,b)=>{if(!b)throw Error(n);results.push(n)};const original=db['Blue Mango F1'];check('founding record trusted',confirmedFor('Blue Mango F1',original));check('reversed roles rejected',!confirmedFor('Blue Mango F1',{...original,parents:[...original.parents].reverse()}));check('fabricated confirmation rejected',!confirmedFor('Blue Mango F1',{...original,parents:['Cali Orange','Somango XXL']}));check('unknown record confirmation rejected',!confirmedFor('New line',original));for(const [name,record] of Object.entries(db).filter(([n,r])=>r.cultivar)){const rings=ancestry(name,false,true);check(name+' structure',rings.map(r=>r.length).join(',')==='2,4,8,16,32');check(name+' immediate parents',rings[0].every(r=>r.name));}db['Blue Mango F1']={...original,parents:['Cali Orange','Somango XXL']};check('edited cross excluded',ancestry('Blue Mango F1',false,true)[0].every(x=>!x.name));check('edited cross marked in proof',ancestry('Blue Mango F1',false,false)[0].every(x=>x.name&&x.marked));check('descendant propagates uncertainty',ancestry('Blue Mango F2',false,true)[1].every(x=>!x.name));return results})()`,context);
+assert.equal(r.length,49);
+console.log(r.length+' pedigree provenance and geometry checks passed');
