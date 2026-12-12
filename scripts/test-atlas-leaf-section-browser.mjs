@@ -122,7 +122,7 @@ try {
    },{timeout:60000});
    const state=await page.$eval('[data-plant-3d]',host=>({
     generation:host.dataset.rendererGeneration,mode:host.dataset.modelMode,
-    tier:host.dataset.qualityTier,veinBatches:Number(host.dataset.specimenVeinBatches),veinSegments:Number(host.dataset.specimenVeinSegments),
+    tier:host.dataset.qualityTier,veinBatches:Number(host.dataset.specimenVeinBatches),veinSegments:Number(host.dataset.specimenVeinSegments),leafletCount:Number(host.dataset.specimenLeafletCount),leafletVariety:JSON.parse(host.dataset.specimenLeafletVariety),
     petioles:Number(host.dataset.specimenAttachedPetioles),branches:Number(host.dataset.specimenAttachedBranches),attachmentGap:Number(host.dataset.specimenMaxAttachmentGap),
     azimuthSectors:Number(host.dataset.specimenAzimuthSectors),geometryAnchoredSystems:Number(host.dataset.specimenGeometryAnchoredSystems),
     contextualSystems:Number(host.dataset.specimenContextAnchoredSystems),anchorCoordinatesFinite:host.dataset.specimenAnchorCoordinatesFinite,
@@ -134,7 +134,9 @@ try {
    assert.equal(state.mode,'procedural-pbr');
    const expectedFans=state.tier==='mobile'?32:42;
    assert.equal(state.veinBatches,expectedFans,'one vein batch per fan leaf');
-   assert.equal(state.veinSegments,expectedFans*396,'all original vein segments retained');
+   assert.deepEqual(state.leafletVariety,[3,5,7,9],'botanically plausible varied compound leaves');
+   assert.equal(state.leafletCount,state.tier==='mobile'?196:268,'expected modeled leaflet count');
+   assert.equal(state.veinSegments,state.leafletCount*44,'all modeled leaflet vein segments retained');
    assert.equal(state.petioles,expectedFans,'all fan petioles attached');
    assert.equal(state.branches,14,'all lateral branches attached');
    assert.equal(state.azimuthSectors,8,'branches occupy every 45-degree sector');
@@ -176,6 +178,20 @@ try {
     else await page.click(selector);
     await page.waitForFunction(value=>document.querySelector('[data-plant-3d]').dataset.plantInspection===value,{timeout:10000},id);
    }
+   // Exercise the real selection-to-tissue journey, then return with selection restored.
+   if(touch)await touchControl(page,'[data-plant-focus="leaf-module"]');else await page.click('[data-plant-focus="leaf-module"]');
+   await page.waitForSelector('[data-atlas-deeper]:not([hidden])',{visible:true});
+   const deeper=await page.$eval('[data-atlas-deeper]',a=>a.href);
+   assert.equal(new URL(deeper).searchParams.get('from'),'leaf-module');
+   if(touch)await touchControl(page,'[data-atlas-deeper]');else await page.click('[data-atlas-deeper]');
+   await page.waitForSelector('#leaf-tissue-controls button[data-tissue="palisade"]',{visible:true});
+   assert.equal(new URL(page.url()).searchParams.get('level'),'tissue');
+   assert.match(await page.$eval('#scale-context',e=>e.textContent),/Leaf tissue view/);
+   if(touch)await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');else await page.click('#leaf-tissue-controls button[data-tissue="palisade"]');
+   assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
+   if(touch)await touchControl(page,'#return-to-plant');else await page.click('#return-to-plant');
+   await page.waitForFunction(()=>document.querySelector('[data-plant-3d]')?.dataset.plantInspection==='leaf-module',{timeout:20000});
+   console.log('Whole plant → leaf tissue → restored plant selection passed at '+viewport.width+'x'+viewport.height);
    // Match a real user-visible tap target; sticky navigation and labels must
    // not cover the reset control. Scroll into the viewport center first.
    const reset=await page.$('[data-plant-reset]');
@@ -193,7 +209,7 @@ try {
    assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
    assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
-   console.log('Whole-plant V4.2.10 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
+   console.log('Whole-plant V4.2.11 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
    if(touch){
     await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
     await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');
