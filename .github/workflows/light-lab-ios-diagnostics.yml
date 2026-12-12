@@ -66,14 +66,14 @@ jobs:
           zip -yr "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
           unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
             ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
