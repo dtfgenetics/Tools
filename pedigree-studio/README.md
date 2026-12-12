@@ -15,7 +15,11 @@ The current source is deliberately outside site/public-route-patch. A subsequent
 
 ## Registry migration and privacy increment
 
-- `registry/identity-registry.mjs` migrates legacy names to caller-provided permanent IDs, preserves ordered parents and repeated ancestors, rejects conflicting aliases/cycles, and stages Builder rows without granting evidence trust. The migration is not yet connected to browser storage or the renderer; do not treat the new registry as authoritative until transactional persistence, evidence migration, and UI integration pass.
+- `registry/identity-registry.mjs` migrates legacy names to caller-provided permanent IDs, preserves ordered parents and repeated ancestors, rejects conflicting aliases/cycles, and stages Builder rows without granting evidence trust. Permanent IDs are now written alongside existing records in the standalone browser project. The Existing Builder integration panel previews a version 2 JSON backup, resolves documented aliases, preserves existing crosses, and commits new unreviewed draft lines only after a successful storage write. The renderer still uses legacy name keys; the registry is not yet a shared authoritative database.
 - Existing Builder A/B records keep seed/pollen order; conflicting legacy rows remain visible for correction. Deletion and clearing now require successful storage writes.
 - Selected artwork archives exclude full project backups, private notes and unselected cultivar names. Keep private backups separate; the selected ancestry itself is still disclosed in the artwork manifest.
 - Run `node pedigree-studio/integration.test.mjs` and `node pedigree-studio/registry/identity-registry.test.mjs` in addition to the provenance test. Native browser and physical-print qualification are still required.
+
+### Using the staged Studio
+
+Open `pedigree-studio/index.html` in a modern browser. No build or external script is needed. In the existing Builder, use Backup JSON; in Studio, open Existing Builder integration and preview that file. Confirm Save new draft lines to import only new non-conflicting records. Existing conflicting rows remain excluded. To retain stable IDs across devices use Save full project and Restore project. Initial ID migration can invalidate old artwork approvals. Imported crosses are not certified by import; reviewed-only output excludes new draft crosses. Browser storage is device/origin-specific; do not expose the private project backup. Full browser, physical print, authenticated review, and public integration qualification remain pending.
