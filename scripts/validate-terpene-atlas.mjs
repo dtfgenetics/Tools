@@ -13,6 +13,8 @@ const requiredFiles = [
   'terpene-atlas-v1.css',
   'terpene-atlas-v1.js',
   'terpene-search-v1.mjs',
+  'terpene-model-viewer-v1.mjs',
+  'data/terpene-models-v1.json',
   'data/terpene-schema-v1.json',
   'data/sources-v1.json',
   'data/terpene-catalog-v1.json',
@@ -171,7 +173,7 @@ for (const token of ['/terpene-atlas/terpene-atlas-v1.css','/terpene-atlas/terpe
 }
 
 const runtime = fs.existsSync(path.join(sourceRoot,'terpene-atlas-v1.js')) ? fs.readFileSync(path.join(sourceRoot,'terpene-atlas-v1.js'),'utf8') : '';
-for (const token of ['terpene-catalog-v1.json','sources-v1.json','population-summary-v1.json','sample-profiles-v1.json','row-level profiles unavailable in current source','renderWheel','renderFactors','renderEvidenceSafety','renderPopulation','renderImportedProfile','showCompound','catalogState','scopeBoundary',"URLSearchParams(location.search).get('compound')",'history.replaceState','renderSources','renderCompare','syncCompareUrl','Formula-derived molar mass','Formula-derived DBE','formulaDerivedProperties','calculated from molecular formula','Measured population','No PubChem CID assigned','identity resolution and occurrence evidence','Atlas population context','Population context is descriptive','never converts laboratory units','canComparePopulation',"params.get('compareA')","params.get('compareB')",'data-copy-compare','data-result-count','downloadableCompoundRecord','downloadCompoundRecord','data-download-compound','Structure & identifiers','No structure authority resolved.','rest/pug/compound/cid/','PubChem CID','InChIKey','cache:\'no-store\'']) {
+for (const token of ['terpene-catalog-v1.json','sources-v1.json','population-summary-v1.json','sample-profiles-v1.json','row-level profiles unavailable in current source','renderWheel','renderFactors','renderEvidenceSafety','renderPopulation','renderImportedProfile','showCompound','catalogState','scopeBoundary',"URLSearchParams(location.search).get('compound')",'history.replaceState','renderSources','renderCompare','syncCompareUrl','Formula-derived molar mass','Formula-derived DBE','formulaDerivedProperties','calculated from molecular formula','Measured population','No PubChem CID assigned','identity resolution and occurrence evidence','Atlas population context','Population context is descriptive','never converts laboratory units','canComparePopulation',"params.get('compareA')","params.get('compareB')",'data-copy-compare','data-result-count','downloadableCompoundRecord','downloadCompoundRecord','data-download-compound','bindMolecularViewer','data-model-viewer','Structure & identifiers','No structure authority resolved.','rest/pug/compound/cid/','PubChem CID','InChIKey','cache:\'no-store\'']) {
   if (!runtime.includes(token)) errors.push(`Terpene Atlas runtime missing contract: ${token}`);
 }
 
