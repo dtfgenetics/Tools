@@ -26,3 +26,35 @@ A successful test proves that this iPhone can supply accepted camera data; it do
 Device-farm rooms/racks have no declared reference PPFD or diffuser setup. Device execution alone cannot certify absolute light measurement. Preserve raw evidence and compare against a traceable PAR reference at several intensities and with held-out observations before approving a supported model/setup. Keep acquisition, PPFD accuracy and DLI calculation results separate.
 
 References: [Firebase Test Lab](https://firebase.google.com/docs/test-lab/), [iOS XCTest preparation](https://firebase.google.com/docs/test-lab/ios/run-xctest), [quotas and pricing](https://firebase.google.com/docs/test-lab/usage-quotas-pricing).
+# Free-only operation
+
+The project owner requires completely free tools. This is a hard constraint for
+Light Lab development, validation and measurement integrations:
+
+- Keep Firebase on Spark with billing disabled. Do not activate Google Cloud
+  free trials, add payment details, upgrade to Blaze, or migrate tests to a paid
+  device platform. A billing signup page is not required for this workflow.
+- Use only the existing Spark no-cost physical-test quota. If unavailable or
+  exhausted, stop submissions and wait for reset; do not create replacement
+  projects/accounts to evade limits. Preserve pending and failed run evidence.
+- Prefer local Node/Python/Swift tests and existing Android/iOS developer tools.
+  Software may be free while physical phones, a Mac, app-store distribution or
+  reference instruments are not; do not describe these as free acquisitions.
+- Standard GitHub-hosted runners are free for this public repository. Larger
+  runners and artifact/cache overages are excluded. Verify remaining no-cost
+  storage before generating additional cloud artifacts; free compute does not
+  establish free storage. Retain already downloaded test candidates locally.
+- No paid SDKs, measurement APIs, subscriptions, paid device labs or purchased
+  calibration profiles. Preserve open-source licenses and provenance.
+- Never label simulation, darkness/noise, unpaired published measurements, or
+  uncalibrated camera signals as verified absolute PPFD. DLI calculation does
+  not validate its PPFD input. Use existing compatible reference data only when
+  its acquisition setup and reuse license actually match.
+
+Verified December 12, 2026: `dtfgenetics/Tools` is public. Firebase documents
+five physical and ten virtual test runs per day on Spark. Platform allowances
+may change; recheck the official terms before relying on a quota.
+
+Sources: [Firebase no-cost quotas](https://firebase.google.com/docs/test-lab/usage-quotas-pricing)
+and [GitHub Actions compute and storage billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
