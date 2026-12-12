@@ -57,4 +57,3 @@ may change; recheck the official terms before relying on a quota.
 
 Sources: [Firebase no-cost quotas](https://firebase.google.com/docs/test-lab/usage-quotas-pricing)
 and [GitHub Actions compute and storage billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
-

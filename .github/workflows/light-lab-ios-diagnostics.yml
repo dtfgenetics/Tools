@@ -12,6 +12,11 @@ on:
       - 'light-engine/ios-signal/**'
       - '.github/workflows/light-lab-ios-diagnostics.yml'
   workflow_dispatch:
+    inputs:
+      upload_free_quota_artifacts:
+        description: 'Upload archives only after verifying available no-cost artifact storage'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -67,15 +72,19 @@ jobs:
           unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
           path: |
             ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
             ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
           path: |
             ${{ runner.temp }}/light-lab-ios-physical-tests-unsigned.zip
             ${{ runner.temp }}/IOS_DEVICE_TEST_SHA256SUMS
