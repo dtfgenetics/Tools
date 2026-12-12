@@ -29,7 +29,7 @@ jobs:
           node scripts/test-light-lab-offline-inventory.mjs
           node scripts/build-light-lab-offline-inventory.mjs > "$RUNNER_TEMP/light-lab-offline-inventory.json"
           node -e 'const x=require(process.argv[1]); console.log(x.assets.length+" static files; "+x.totalBytes+" bytes")' "$RUNNER_TEMP/light-lab-offline-inventory.json"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: light-lab-offline-inventory-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/light-lab-offline-inventory.json
