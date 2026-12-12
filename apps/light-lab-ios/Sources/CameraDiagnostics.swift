@@ -60,6 +60,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var continuous = false
     private var temporal = false
     private var shutter: AutomaticShutter?
+    private var exposureNegotiator: ExposureLockNegotiator?
+    private var exposureSyncTime: CMTime?
     private var startedAt = DispatchTime.now()
     private var lastWindowAt = DispatchTime.now()
     private var lastTimestamp = -1.0
@@ -119,6 +121,9 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                         self.finish("Automatic exposure unavailable on this camera."); return
                     }
                     self.shutter = controller
+                    self.exposureNegotiator = ExposureLockNegotiator(
+                        minimum: Exposure(seconds: controller.minimum, iso: Double(format.minISO)),
+                        maximum: Exposure(seconds: controller.maximum, iso: Double(format.maxISO)))
                     selected.seconds = min(controller.maximum, max(controller.minimum, exposure.seconds))
                     selected.iso = Double(format.minISO)
                 }
@@ -142,8 +147,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 }
                 device.setWhiteBalanceModeLocked(with: .init(redGain: 1, greenGain: 1, blueGain: 1), completionHandler: nil)
                 device.setExposureModeCustom(duration: CMTime(seconds: selected.seconds, preferredTimescale: 1_000_000_000),
-                                             iso: Float(selected.iso)) { _ in
-                    self.queue.async { if self.token == current { self.ready = true } }
+                                             iso: Float(selected.iso)) { syncTime in
+                    self.queue.async { self.exposureApplied(syncTime, token: current) }
                 }
                 device.unlockForConfiguration()
                 self.update?("Collecting matching frames…", nil, false)
@@ -171,6 +176,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func cleanup() {
         token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1; shutter = nil
+        exposureNegotiator = nil; exposureSyncTime = nil
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
         output = nil; session = nil; device = nil; series = nil; update = nil
@@ -189,6 +195,18 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA else {
             rejectFrame("Camera did not provide the required BGRA video format."); return
         }
+        // The completion timestamp is on the input device clock; video PTS is
+        // on the session clock. Never negotiate from an older in-flight frame.
+        let presentation = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+        guard let applied = exposureSyncTime, let inputClock = connection.inputPorts.first?.clock,
+              let sessionClock = session?.synchronizationClock else {
+            rejectFrame("Camera exposure synchronization unavailable."); return
+        }
+        let synchronized = CMSyncConvertTime(applied, from: inputClock, to: sessionClock)
+        guard synchronized.seconds.isFinite, presentation.seconds.isFinite,
+              CMTimeCompare(presentation, synchronized) >= 0 else {
+            rejectFrame("Waiting for a frame with the applied exposure."); return
+        }
         guard
               let attachments = CMCopyDictionaryOfAttachments(allocator: nil, target: sampleBuffer,
                    attachmentMode: kCMAttachmentMode_ShouldPropagate) as? [String: Any],
@@ -196,13 +214,24 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
               let seconds = (exif[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue,
               let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
         else { rejectFrame("Per-frame exposure time or ISO metadata unavailable."); return }
-        let presentation = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let timestamp = presentation.seconds
         guard timestamp.isFinite, timestamp > lastTimestamp else {
             rejectFrame("Camera frame timestamp is invalid or repeated."); return
         }
         guard exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02) else {
-            rejectFrame("Frame exposure or ISO does not match the locked setting."); return
+            let reported = Exposure(seconds: seconds, iso: iso)
+            if device.exposureMode == .custom, var negotiator = exposureNegotiator {
+                let correction = negotiator.correction(requested: series.requested, reported: reported)
+                exposureNegotiator = negotiator
+                if let correction = correction {
+                    ready = false; exposureSyncTime = nil
+                    update?("Matching camera-reported exposure settings…", nil, false)
+                    let current = token
+                    queue.async { self.changeExposure(correction, token: current) }
+                    return
+                }
+            }
+            rejectFrame("Exposure mismatch: requested \(series.requested.seconds)s / ISO \(series.requested.iso), frame \(seconds)s / ISO \(iso), device \(device.exposureDuration.seconds)s / ISO \(device.iso)."); return
         }
         guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
             rejectFrame("Camera frame could not be read."); return
@@ -290,13 +319,19 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             try device.lockForConfiguration()
             series = next
             device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
-                                         iso: Float(exposure.iso)) { _ in
+                                         iso: Float(exposure.iso)) { syncTime in
                 self.queue.async {
-                    if self.token == current { self.ready = true }
+                    self.exposureApplied(syncTime, token: current)
                 }
             }
             device.unlockForConfiguration()
         } catch { finish("Unable to adjust exposure: " + error.localizedDescription) }
+    }
+
+    private func exposureApplied(_ time: CMTime, token current: UUID) {
+        guard token == current else { return }
+        guard time.seconds.isFinite else { finish("Camera did not report an exposure synchronization time."); return }
+        exposureSyncTime = time; ready = true
     }
 
     private struct Export: Encodable {
