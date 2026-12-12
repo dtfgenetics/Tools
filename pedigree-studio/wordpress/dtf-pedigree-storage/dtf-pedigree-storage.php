@@ -9,7 +9,7 @@ if (!defined('ABSPATH')) { exit; }
 
 const DTF_PEDIGREE_NS = 'dtf-pedigree/v1';
 const DTF_PEDIGREE_MAX_BYTES = 8388608;
-const DTF_PEDIGREE_DB_SCHEMA = 1;
+const DTF_PEDIGREE_DB_SCHEMA = 2;
 const DTF_PEDIGREE_SCHEMA_OPTION = 'dtf_pedigree_db_schema';
 
 function dtf_pedigree_table(): string {
@@ -25,7 +25,7 @@ function dtf_pedigree_verify_schema(): bool {
     $columns = $wpdb->get_results("SHOW COLUMNS FROM `$table`", ARRAY_A);
     if (!is_array($columns) || $wpdb->last_error !== '') { return false; }
     $by_name = array_column($columns, null, 'Field');
-    $expected = ['owner_id'=>'bigint','revision'=>'bigint','payload'=>'longtext','payload_hash'=>'char(64)','previous_payload'=>'longtext','updated_at'=>'datetime'];
+    $expected = ['owner_id'=>'bigint','revision'=>'bigint','payload'=>'longtext','payload_hash'=>'char(64)','previous_payload'=>'longtext','previous_revision'=>'bigint','previous_hash'=>'char(64)','updated_at'=>'datetime'];
     foreach ($expected as $name => $type) {
         if (!isset($by_name[$name]) || strpos(strtolower($by_name[$name]['Type']), $type) !== 0) { return false; }
     }
@@ -48,6 +48,8 @@ function dtf_pedigree_install(): void {
         payload longtext NOT NULL,
         payload_hash char(64) NOT NULL,
         previous_payload longtext NULL,
+        previous_revision bigint(20) unsigned NULL,
+        previous_hash char(64) NULL,
         updated_at datetime NOT NULL,
         PRIMARY KEY  (owner_id)
     ) $charset;");
@@ -152,7 +154,7 @@ function dtf_pedigree_response(array $payload, int $status = 200): WP_REST_Respo
 function dtf_pedigree_read_row(int $owner) {
     global $wpdb;
     $table = dtf_pedigree_table();
-    $row = $wpdb->get_row($wpdb->prepare("SELECT revision, payload, payload_hash, previous_payload, updated_at FROM $table WHERE owner_id = %d", $owner), ARRAY_A);
+    $row = $wpdb->get_row($wpdb->prepare("SELECT revision, payload, payload_hash, previous_payload, previous_revision, previous_hash, updated_at FROM $table WHERE owner_id = %d", $owner), ARRAY_A);
     if ($wpdb->last_error !== '') { return dtf_pedigree_error('storage_unavailable', 'Private storage is unavailable.', 503); }
     return $row;
 }
@@ -179,8 +181,11 @@ function dtf_pedigree_previous(WP_REST_Request $request) {
     if (is_wp_error($row)) { return $row; }
     if (!$row || $row['previous_payload'] === null) { return dtf_pedigree_error('no_previous', 'No previous revision is available.', 404); }
     $project = json_decode($row['previous_payload']);
-    if (!dtf_pedigree_validate($project)) { return dtf_pedigree_error('invalid_storage', 'Previous project needs recovery.', 503); }
-    return dtf_pedigree_response(['revision' => (int)$row['revision'] - 1, 'currentRevision' => (int)$row['revision'], 'project' => $project]);
+    if (!dtf_pedigree_validate($project) || ($row['previous_hash'] !== null && !hash_equals($row['previous_hash'], dtf_pedigree_hash($project)))) {
+        return dtf_pedigree_error('invalid_storage', 'Previous project failed validation. Use an offline backup.', 503);
+    }
+    // Pre-upgrade snapshots have no stored hash. Do not claim that they were verified.
+    return dtf_pedigree_response(['revision' => (int)($row['previous_revision'] ?? ((int)$row['revision'] - 1)), 'currentRevision' => (int)$row['revision'], 'project' => $project, 'integrityVerified' => $row['previous_hash'] !== null]);
 }
 function dtf_pedigree_put(WP_REST_Request $request) {
     global $wpdb;
@@ -219,7 +224,7 @@ function dtf_pedigree_put(WP_REST_Request $request) {
     } else {
         // On recovery, preserve the last known valid backup rather than copying
         // the corrupt current payload into the recovery slot.
-        $backup_assignment = is_wp_error($verified) ? '' : 'previous_payload = payload, ';
+        $backup_assignment = is_wp_error($verified) ? 'previous_revision = COALESCE(previous_revision, revision - 1), ' : 'previous_payload = payload, previous_revision = revision, previous_hash = payload_hash, ';
         $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET ${backup_assignment}payload = %s, payload_hash = %s, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND revision = %d", $payload, $hash, $now, $owner, $revision));
     }
     if ($changed === false) {
