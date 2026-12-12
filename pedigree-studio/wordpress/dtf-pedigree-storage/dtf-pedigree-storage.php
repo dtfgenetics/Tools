@@ -204,15 +204,10 @@ function dtf_pedigree_put(WP_REST_Request $request) {
     if (is_wp_error($row)) { return $row; }
     $current = $row ? (int)$row['revision'] : 0;
     if ($revision !== $current) { return dtf_pedigree_error('revision_conflict', 'Another save changed this project. Reload or export a backup before resolving.', 409, ['currentRevision' => $current]); }
-    if ($row) {
-        $verified = dtf_pedigree_verified_payload($row);
-        // A deliberate recovery may replace damaged current data, but never
-        // acknowledge an unchanged save when its actual stored bytes are invalid.
-        if (is_wp_error($verified) && hash_equals((string)$row['payload_hash'], $hash)) {
-            return $verified;
-        }
-    }
-    if ($row && hash_equals($row['payload_hash'], $hash)) {
+    $verified = $row ? dtf_pedigree_verified_payload($row) : null;
+    // A matching hash is not a no-op when the stored bytes are damaged.
+    // A valid backup of that same content must be able to repair the row.
+    if ($row && !is_wp_error($verified) && hash_equals($row['payload_hash'], $hash)) {
         return dtf_pedigree_response(['revision' => $current, 'changed' => false]);
     }
     $table = dtf_pedigree_table(); $now = gmdate('Y-m-d H:i:s');
