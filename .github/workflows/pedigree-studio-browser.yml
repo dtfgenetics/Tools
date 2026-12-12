@@ -32,7 +32,9 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps ${{ matrix.browser }}
       - name: Run production acceptance
-        run: python pedigree-studio/browser_acceptance.py --engine ${{ matrix.browser }} --output "${{ runner.temp }}/pedigree-proofs"
+        run: |
+          python pedigree-studio/browser_acceptance.py --engine ${{ matrix.browser }} --output "${{ runner.temp }}/pedigree-proofs"
+          cp pedigree-studio/index.html "${{ runner.temp }}/pedigree-proofs/index.html"
       - name: Save generated print proofs
         if: always()
         uses: actions/upload-artifact@v4
