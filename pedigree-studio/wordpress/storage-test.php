@@ -22,6 +22,8 @@ function is_user_logged_in() { return $GLOBALS['owner'] > 0; }
 function current_user_can($cap) { return $cap === 'manage_options' && $GLOBALS['admin']; }
 function get_current_user_id() { return $GLOBALS['owner']; }
 function is_wp_error($value) { return $value instanceof WP_Error; }
+function get_option($name,$default=false) { return $GLOBALS['options'][$name] ?? $default; }
+$GLOBALS['options']=[];
 class TestDB {
     public $prefix = 'wp_';
     public $last_error = '';
@@ -30,6 +32,13 @@ class TestDB {
     public $fail = false;
     public $race = false;
     public $suppression = false;
+    public $corrupt_after_write = false;
+    public $schema_ok = true;
+    public function get_results($sql,$mode) {
+        $this->last_error='';
+        if (strpos($sql,'SHOW INDEX')===0) return [['Column_name'=>$this->schema_ok?'owner_id':'revision','Non_unique'=>0]];
+        return array_map(fn($name,$type)=>['Field'=>$name,'Type'=>$type], ['owner_id','revision','payload','payload_hash','previous_payload','updated_at'], ['bigint(20) unsigned','bigint(20) unsigned','longtext','char(64)','longtext','datetime']);
+    }
     public function prepare($sql, ...$args) { return [$sql, $args]; }
     public function suppress_errors($value) { $prior = $this->suppression; $this->suppression = $value; return $prior; }
     public function get_row($query, $mode) { $this->last_error = ''; return $this->rows[$query[1][0]] ?? null; }
@@ -46,7 +55,7 @@ class TestDB {
         if ($this->race) { $this->race = false; $this->rows[$owner]['revision']++; }
         if ($this->rows[$owner]['revision'] !== $expected) { return 0; }
         $prior = $this->rows[$owner];
-        $this->rows[$owner] = ['revision'=>$expected+1,'payload'=>$payload,'payload_hash'=>$hash,'previous_payload'=>$prior['payload'],'updated_at'=>$now];
+        $this->rows[$owner] = ['revision'=>$expected+1,'payload'=>$this->corrupt_after_write?'{}':$payload,'payload_hash'=>$hash,'previous_payload'=>$prior['payload'],'updated_at'=>$now];
         return 1;
     }
 }
@@ -66,12 +75,20 @@ check(dtf_pedigree_permission()->data['status'] === 401, 'anonymous rejected');
 $GLOBALS['owner']=11;
 check(dtf_pedigree_permission()->data['status'] === 403, 'nonadmin rejected');
 $GLOBALS['admin']=true;
+check(dtf_pedigree_permission()->data['status']===503,'missing schema blocks authenticated access');
+check(dtf_pedigree_verify_schema(),'expected columns and owner primary key verified');
+$wpdb->schema_ok=false;
+check(!dtf_pedigree_verify_schema(),'incorrect primary key rejected');
+$wpdb->schema_ok=true;
+$GLOBALS['options'][DTF_PEDIGREE_SCHEMA_OPTION]=DTF_PEDIGREE_DB_SCHEMA+1;
+check(!dtf_pedigree_schema_ready(),'newer schema does not pass readiness');
+$GLOBALS['options'][DTF_PEDIGREE_SCHEMA_OPTION]=DTF_PEDIGREE_DB_SCHEMA;
 check(dtf_pedigree_permission()===true, 'admin accepted');
 $p=fixture();
 check(dtf_pedigree_validate($p),'fixture valid');
 check(dtf_pedigree_get(new WP_REST_Request())->data['revision']===0,'empty account');
 $r=save_fixture($p,0);
-check($r->data['revision']===1 && $r->data['changed'], 'first save');
+check($r->data['revision']===1 && $r->data['changed'] && $r->data['verified'], 'first save read-back verified');
 check(isset($wpdb->rows[11])&&!isset($wpdb->rows[999]),'request owner ignored');
 check(strpos($r->headers['Cache-Control'],'no-store')!==false,'private cache headers');
 $p->exportedAt='different timestamp';
@@ -104,4 +121,14 @@ $wpdb->race=true;
 check(save_fixture($p,2)->data['status']===409,'atomic compare and swap rejected concurrent writer');
 check(dtf_pedigree_get(new WP_REST_Request())->data['project']->records->C->note==='new note','race preserved payload');
 check(dtf_pedigree_put(new WP_REST_Request(str_repeat('x',DTF_PEDIGREE_MAX_BYTES+1)))->data['status']===413,'oversize rejected');
+$p->records->C->note='corrupt save';
+$wpdb->corrupt_after_write=true;
+check(save_fixture($p,3)->data['status']===503,'post-write content mismatch never acknowledges success');
+check(dtf_pedigree_get(new WP_REST_Request())->data['status']===503,'corrupt payload rejected on load');
+check(save_fixture($p,4)->data['status']===503,'same hash cannot hide corrupt payload');
+check(dtf_pedigree_previous(new WP_REST_Request())->data['project']->records->C->note==='new note','prior valid payload recoverable');
+$wpdb->corrupt_after_write=false;
+$p->records->C->note='recovered';
+check(save_fixture($p,4)->data['verified']===true,'explicit recovery write verified');
+check(dtf_pedigree_get(new WP_REST_Request())->data['project']->records->C->note==='recovered','recovery content matches');
 echo "$count private-storage contract checks passed.\n";
