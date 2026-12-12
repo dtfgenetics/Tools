@@ -85,3 +85,56 @@ export function stageBuilderRow(registry,row){
  else if(!r.roles&&r.parents.every(Boolean)&&JSON.stringify([...r.parents].sort())!==JSON.stringify([left,right].sort()))disposition='parent-conflict';
  return {identityId:id,parents:[left,right],roles:true,disposition,sourceRecordId:typeof row.id==='string'?row.id:null,trust:'unreviewed'};
 }
+
+// Preserve IDs in the existing record payload so the same project backup restores them.
+export function withIdentityIds(legacy,makeId,previous={}){
+ const entries=Object.entries(legacy);
+ const registry=migrateStudioRecords(legacy,()=>{
+  const [name,record]=entries.shift();
+  return record.identityId??(Object.hasOwn(previous,name)?previous[name].identityId:undefined)??makeId();
+ });
+ const result=structuredClone(legacy);
+ for(const r of registry.records)result[r.name].identityId=r.id;
+ return {records:result,registry};
+}
+const studioName=n=>validName(n)&&n.length<=100&&n.split(/\s+/).length<=12&&!/ {2,}|[^\S ]/u.test(n)&&!['__proto__','constructor','prototype','(Blank)'].includes(n);
+// Builder's actual JSON backup envelope: schema, version, records.
+// Existing records are immutable here. New lines remain drafts, never trusted.
+export function previewBuilderBackup(legacy,backup,makeId){
+ if(!backup||backup.schema!=='dtf-breeder-pedigree'||backup.version!==2||!Array.isArray(backup.records)||backup.records.length>1000)fail('Unsupported Builder backup (expected version 2)');
+ const base=withIdentityIds(legacy,makeId),records=structuredClone(base.records);
+ const lookup=new Map();
+ for(const r of base.registry.records)for(const n of [r.name,...r.aliases])lookup.set(key(n),r.name);
+ const incoming=new Map(),results=[];
+ for(const row of backup.records){
+  if(!row||![row.child,row.a,row.b].every(studioName))fail('Invalid Builder line or parent name');
+  const child=lookup.get(key(row.child))??row.child;
+  const left=lookup.get(key(row.b))??row.b,right=lookup.get(key(row.a))??row.a;
+  if(key(child)===key(left)||key(child)===key(right))fail('Self-parenting: '+child);
+  if(Object.hasOwn(records,child)){
+   const r=records[child],pair=[left,right];
+   const same=r.roles?JSON.stringify(r.parents)===JSON.stringify(pair):JSON.stringify([...r.parents].sort())===JSON.stringify([...pair].sort());
+   results.push({name:child,parents:pair,disposition:same?'existing-preserved':'existing-conflict'});
+   continue;
+  }
+  const k=key(child),prior=incoming.get(k);
+  if(prior){
+   if(JSON.stringify(prior.parents)!==JSON.stringify([left,right]))fail('Conflicting incoming parentage: '+child);
+   continue;
+  }
+  incoming.set(k,{name:child,parents:[left,right]});
+  lookup.set(k,child);
+  results.push({name:child,parents:[left,right],disposition:'new-draft'});
+ }
+ // Resolve all incoming references after collecting the lines, including forward references.
+ for(const item of incoming.values()){
+  const parents=item.parents.map(n=>lookup.get(key(n))??n);
+  for(const n of parents)if(!Object.hasOwn(records,n)&&!incoming.has(key(n))){
+   Object.defineProperty(records,n,{value:{parents:['',''],status:'unknown',note:'Unresolved parent from Builder import.',roles:false,cultivar:false},enumerable:true,writable:true,configurable:true});
+   lookup.set(key(n),n);
+  }
+  Object.defineProperty(records,item.name,{value:{parents:parents.map(n=>lookup.get(key(n))??n),status:'reported',note:'Imported Builder record; line-level parent roles require review.',roles:true,cultivar:true},enumerable:true,writable:true,configurable:true});
+ }
+ const next=withIdentityIds(records,makeId,base.records);
+ return {records:next.records,results,added:incoming.size,conflicts:results.filter(r=>r.disposition==='existing-conflict').length};
+}
