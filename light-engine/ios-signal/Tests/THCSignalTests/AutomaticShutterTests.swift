@@ -2,6 +2,17 @@ import XCTest
 @testable import THCSignal
 
 final class AutomaticShutterTests: XCTestCase {
+    func testSupportedSlowCaptureDoesNotStopAtCurrentThirtyFPS() throws {
+        let maximum = try XCTUnwrap(AutomaticShutter.captureMaximum(formatMaximum: 0.5, slowestFrameDuration: 0.5))
+        XCTAssertEqual(maximum, 0.25)
+        let control = try XCTUnwrap(AutomaticShutter(minimum: 0.000013, maximum: maximum))
+        XCTAssertEqual(control.decide(seconds: 1.0 / 30, luma: 0.001, clipped: false), .adjust(2.0 / 30))
+        XCTAssertEqual(control.decide(seconds: 0.25, luma: 0.001, clipped: false), .tooDark)
+        XCTAssertEqual(AutomaticShutter.captureMaximum(formatMaximum: 0.12, slowestFrameDuration: 0.5), 0.12)
+        XCTAssertEqual(AutomaticShutter.captureMaximum(formatMaximum: 0.5, slowestFrameDuration: 0.1), 0.1)
+        XCTAssertNil(AutomaticShutter.captureMaximum(formatMaximum: .nan, slowestFrameDuration: 0.5))
+        XCTAssertNil(AutomaticShutter.captureMaximum(formatMaximum: 0.5, slowestFrameDuration: 0))
+    }
     func testSensitivityStepsStopAtHardwareBounds() {
         // Synthetic acquisition contract; no claim about observed light or accuracy.
         XCTAssertEqual(AutomaticShutter.nextISO(current: 20, minimum: 19, maximum: 1824, increase: true), 40)

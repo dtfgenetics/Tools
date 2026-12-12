@@ -114,10 +114,11 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 let format = device.activeFormat
                 var selected = exposure
                 if automatic {
-                    let videoLimit = device.activeVideoMaxFrameDuration.seconds
-                    let maximum = min(0.25, format.maxExposureDuration.seconds,
-                                      videoLimit.isFinite && videoLimit > 0 ? videoLimit : 0.25)
-                    guard let controller = AutomaticShutter(minimum: format.minExposureDuration.seconds, maximum: maximum) else {
+                    let slowestFrame = format.videoSupportedFrameRateRanges.map { $0.maxFrameDuration.seconds }
+                        .filter { $0.isFinite && $0 > 0 }.max() ?? 0
+                    guard let maximum = AutomaticShutter.captureMaximum(formatMaximum: format.maxExposureDuration.seconds,
+                                                                         slowestFrameDuration: slowestFrame),
+                          let controller = AutomaticShutter(minimum: format.minExposureDuration.seconds, maximum: maximum) else {
                         self.finish("Automatic exposure unavailable on this camera."); return
                     }
                     self.shutter = controller

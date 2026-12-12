@@ -13,6 +13,13 @@ public struct AutomaticShutter: Sendable {
     public enum Decision: Equatable, Sendable {
         case stay, adjust(Double), tooDark, tooBright, invalid
     }
+    /// The current frame interval is not the slowest supported interval. Custom
+    /// exposure may slow video delivery; retain the 250 ms diagnostic ceiling.
+    public static func captureMaximum(formatMaximum: Double, slowestFrameDuration: Double) -> Double? {
+        guard formatMaximum.isFinite, formatMaximum > 0,
+              slowestFrameDuration.isFinite, slowestFrameDuration > 0 else { return nil }
+        return min(0.25, formatMaximum, slowestFrameDuration)
+    }
     /// Bounded hardware sensitivity step after the shutter reaches its limit.
     /// This changes acquisition, not calibration or the accepted signal floor.
     public static func nextISO(current: Double, minimum: Double, maximum: Double, increase: Bool) -> Double? {
