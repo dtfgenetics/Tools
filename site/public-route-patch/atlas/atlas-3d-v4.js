@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.9';
+export const PLANT_ATLAS_V4_VERSION = '4.2.10';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -319,7 +319,9 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     new THREE.Vector3(0, 5.72, 0.015),
   ];
   const stemAxis = new THREE.CatmullRomCurve3(stemPoints);
-  stem.add(tubeBetween(stemPoints, 0.098, stemMaterial, 42, 12, 0.38));
+  const mainStem = tubeBetween(stemPoints, 0.098, stemMaterial, 42, 12, 0.38);
+  mainStem.name = 'MainStem';
+  stem.add(mainStem);
   // The main stem has monotonically increasing height. Locate junctions on its
   // actual curved centerline rather than projecting them onto a straight axis.
   const stemPointAtHeight = (y) => {
@@ -477,6 +479,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       const angle = i * 2.399963229728653;
       const envelope = 0.205 * (1 - t * 0.5);
       const bract = new THREE.Mesh(bractGeometry, flowerMaterial);
+      bract.name = 'FloralBract';
       bract.position.set(Math.cos(angle) * envelope * (0.72 + random() * 0.5), t * 0.84, Math.sin(angle) * envelope * (0.72 + random() * 0.5));
       const s = (0.8 + random() * 0.38) * (1 - t * 0.2);
       bract.scale.set(s * 0.86, s * 1.28, s * 0.94);
@@ -492,13 +495,16 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
           const length = side < 0 ? 0.145 : 0.195;
           const mid = apex.clone().add(new THREE.Vector3(side * 0.027, length * 0.54, 0.012));
           const tip = apex.clone().add(new THREE.Vector3(side * 0.075, length, 0.035));
-          cluster.add(tubeBetween([apex, mid, tip], 0.006, stigmaMaterial, 6, 4, 0.35));
+          const stigma = tubeBetween([apex, mid, tip], 0.006, stigmaMaterial, 6, 4, 0.35);
+          stigma.name = 'StigmaBranch';
+          cluster.add(stigma);
         }
       }
     }
     const sugarCount = isTouch ? 7 : 10;
     for (let i = 0; i < sugarCount; i += 1) {
       const sugar = new THREE.Mesh(bladeGeometry(0.43, 0.082, 7), sugarLeafMaterial);
+      sugar.name = 'SugarLeaf';
       const angle = (i / sugarCount) * Math.PI * 2 + 0.28;
       sugar.position.set(Math.cos(angle) * 0.11, 0.16 + (i % 4) * 0.16, Math.sin(angle) * 0.11);
       sugar.rotation.set(-0.72 + (i % 2) * 0.13, angle, (i % 2 ? 1 : -1) * 0.14);
@@ -530,9 +536,11 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
         }
       }
       const stalk = new THREE.Mesh(stalkGeometry, trichomeMaterial);
+      stalk.name = 'TrichomeStalk';
       stalk.position.copy(base).addScaledVector(normal, 0.024);
       stalk.quaternion.setFromUnitVectors(up, normal);
       const head = new THREE.Mesh(headGeometry, trichomeMaterial);
+      head.name = 'TrichomeHead';
       head.position.copy(base).addScaledVector(normal, 0.057);
       trichomes.add(stalk, head);
     }
@@ -827,6 +835,7 @@ export async function bootPhotorealAtlas() {
   const semantic = new Map();
   const hitVolumes = [];
   const proceduralAnchors = new Map();
+  const contextualAnchors = new Map();
   if (specimen.mode === 'procedural-pbr') {
     const fanLeaves = model.getObjectByName('FanLeaves')?.children || [];
     const nodes = model.getObjectByName('Nodes')?.children || [];
@@ -855,14 +864,72 @@ export async function bootPhotorealAtlas() {
       pointAtCenter(fan.getObjectByName('FanLeafPetiole'))));
     proceduralAnchors.set('flower-anatomy', select(flowers, 3).map(flower =>
       new THREE.Box3().setFromObject(flower).getCenter(new THREE.Vector3())));
+    // Visible structures have explicit geometry targets; internal or microscopic
+    // structures use nearby visible anatomy as a context, not a false mesh claim.
+    const stemMesh = model.getObjectByName('MainStem');
+    const stemPoint = t => rootPoint(stemMesh, t);
+    const vertexPoint = (mesh, index) => mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), index));
+    const centralBlades = representativeFans.map(fan => fan.getObjectByName('CentralLeaflet'));
+    const sampleBlades = select(centralBlades, 2);
+    const apicalFlower = flowers[0];
+    const parts = name => {
+      const found = [];
+      apicalFlower.traverse(object => { if (object.name === name) found.push(object); });
+      return found;
+    };
+    const bracts = parts('FloralBract');
+    const sugars = parts('SugarLeaf');
+    const stigmas = parts('StigmaBranch');
+    const heads = parts('TrichomeHead');
+    const stalks = parts('TrichomeStalk');
+    proceduralAnchors.set('stem-vascular', [stemPoint(0.35), stemPoint(0.62)]);
+    // Internode locations between actual neighboring node heights, using the stem curve.
+    const axis = stemMesh.geometry.parameters.path;
+    const pointAtHeight = y => {
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 32; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (axis.getPoint(mid).y < y) lo = mid;
+        else hi = mid;
+      }
+      return stemMesh.localToWorld(axis.getPoint((lo + hi) / 2));
+    };
+    const betweenNodes = i => pointAtHeight((nodes[i].position.y + nodes[i + 1].position.y) / 2);
+    proceduralAnchors.set('internode', [betweenNodes(3), betweenNodes(9)]);
+    proceduralAnchors.set('leaflet', sampleBlades.map(blade => vertexPoint(blade, 35)));
+    proceduralAnchors.set('leaf-margin', sampleBlades.map(blade => vertexPoint(blade, 34)));
+    proceduralAnchors.set('leaf-blade', sampleBlades.map(blade => vertexPoint(blade, 35).lerp(vertexPoint(blade, 36), 0.45)));
+    proceduralAnchors.set('leaf-venation', select(representativeFans, 2).map(fan => vertexPoint(fan.getObjectByName('FanLeafVeins'), 10)));
+    proceduralAnchors.set('bract', select(bracts, 2).map(mesh => vertexPoint(mesh, 5)));
+    proceduralAnchors.set('sugar-leaf', select(sugars, 2).map(mesh => vertexPoint(mesh, 20)));
+    proceduralAnchors.set('stigma', [rootPoint(stigmas[0], 0.7)]);
+    proceduralAnchors.set('trichomes-resin', [pointAtCenter(heads[0])]);
+    proceduralAnchors.set('capitate-stalked-trichome', [pointAtCenter(stalks[0]).lerp(pointAtCenter(heads[0]), 0.5)]);
+    proceduralAnchors.set('trichome-gland-head', [pointAtCenter(heads[0])]);
+    proceduralAnchors.set('trichome-stalk', [pointAtCenter(stalks[0])]);
+    contextualAnchors.set('apical-meristem', [stemPoint(1)]);
+    contextualAnchors.set('axillary-bud', select(nodes, 2).map(pointAtCenter));
+    contextualAnchors.set('xylem-pathway', [stemPoint(0.45)]);
+    contextualAnchors.set('phloem-pathway', [stemPoint(0.60)]);
+    contextualAnchors.set('stomatal-surface', [vertexPoint(sampleBlades[0], 36)]);
+    contextualAnchors.set('preflower-site', [pointAtCenter(nodes[10])]);
+    contextualAnchors.set('reproductive-biology', [pointAtCenter(bracts[0])]);
+    contextualAnchors.set('pistillate-flower', [rootPoint(stigmas[0], 0.2)]);
+    contextualAnchors.set('ovary-ovule', [pointAtCenter(bracts[0])]);
+    contextualAnchors.set('inflorescence-axis', [pointAtCenter(apicalFlower)]);
+    const allAnchors = [...proceduralAnchors.values(), ...contextualAnchors.values()].flat();
     host.dataset.specimenGeometryAnchoredSystems = String(proceduralAnchors.size);
+    host.dataset.specimenContextAnchoredSystems = String(contextualAnchors.size);
+    host.dataset.specimenAnchorCoordinatesFinite = String(allAnchors.every(point =>
+      [point.x, point.y, point.z].every(Number.isFinite) && bounds.containsPoint(point)));
   }
   hotspots.forEach((meta) => {
     const group = new THREE.Group();
     group.userData.meta = meta;
     group.userData.anchors = [];
     const anchors = Array.isArray(meta.anchors) && meta.anchors.length ? meta.anchors : [[0.5, 0.5, 0.5]];
-    const points = proceduralAnchors.get(meta.id) || anchors.map(anchorValue => normalizedPoint(bounds, anchorValue));
+    group.userData.contextOnly = contextualAnchors.has(meta.id);
+    const points = proceduralAnchors.get(meta.id) || contextualAnchors.get(meta.id) || anchors.map(anchorValue => normalizedPoint(bounds, anchorValue));
     points.forEach((point) => {
       group.userData.anchors.push(point);
       const radius = Math.max(0.055, size.y * Number(meta.radius || 0.075));
@@ -917,20 +984,21 @@ export async function bootPhotorealAtlas() {
   function describe(group, mode = 'hover') {
     const meta = group?.userData?.meta;
     if (!meta) return;
+    const contextOnly = group.userData.contextOnly === true;
     if (tooltip) {
-      tooltip.innerHTML = `<strong>${escapeHTML(meta.label)}</strong><span>${mode === 'selected' ? 'Selected · zoomed for inspection' : 'Click to inspect this structure'}</span>`;
+      tooltip.innerHTML = `<strong>${escapeHTML(meta.label)}</strong><span>${contextOnly ? 'Location context · detail in module' : mode === 'selected' ? 'Selected · zoomed for inspection' : 'Click to inspect this structure'}</span>`;
       tooltip.hidden = false;
     }
     if (inspector && inspectorKicker && inspectorTitle && inspectorCopy && inspectorLink) {
       inspectorKicker.textContent = mode === 'selected' ? 'Selected structure' : '3D plant structure';
       inspectorTitle.textContent = meta.label;
-      inspectorCopy.textContent = meta.copy;
+      inspectorCopy.textContent = meta.copy + (contextOnly ? ' This whole-plant marker shows the anatomical region; the structure itself is not separately modeled. Open the module for detail.' : '');
       inspectorLink.href = meta.route;
       inspectorLink.textContent = `Open ${meta.label} module →`;
       inspector.classList.add('active');
     }
     if (mode === 'selected') {
-      anatomyLabel.innerHTML = `<strong>${escapeHTML(meta.label)}</strong><span>${escapeHTML(meta.detail || 'Living plant anatomy')}</span>`;
+      anatomyLabel.innerHTML = `<strong>${escapeHTML(meta.label)}</strong><span>${escapeHTML(contextOnly ? 'Location context · detail in module' : meta.detail || 'Living plant anatomy')}</span>`;
       anatomyLabel.hidden = false;
     }
   }
@@ -938,7 +1006,8 @@ export async function bootPhotorealAtlas() {
   function labelAnchor(group) {
     const anchors = group?.userData?.anchors || [];
     if (!anchors.length) return center.clone();
-    return anchors.reduce((sum, point) => sum.add(point), new THREE.Vector3()).multiplyScalar(1 / anchors.length);
+    // Focus a representative structure, not the empty space between dispersed organs.
+    return (group.userData.activeAnchor || anchors[0]).clone();
   }
 
   function updateAnatomyLabel() {
@@ -978,6 +1047,8 @@ export async function bootPhotorealAtlas() {
     const group = semantic.get(id);
     if (!group) return;
     selected = group;
+    group.userData.activeAnchor = group.userData.anchors.reduce((nearest, point) =>
+      point.distanceToSquared(camera.position) < nearest.distanceToSquared(camera.position) ? point : nearest, group.userData.anchors[0]);
     hovered = null;
     controls.autoRotate = false;
     refreshHighlights();
