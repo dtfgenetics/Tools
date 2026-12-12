@@ -364,6 +364,8 @@ for (const token of [
   'stemPointAtHeight',
   'curve: branch.geometry.parameters.path',
   'specimenMaxAttachmentGap',
+  'specimenAzimuthSectors',
+  'proceduralAnchors',
   'procedural-pbr',
   'webglcontextlost',
   'IntersectionObserver',
