@@ -5,6 +5,8 @@ on:
       - 'scripts/terpene-identity-*.mjs'
       - 'scripts/terpene-structure-validate.py'
       - 'scripts/test_terpene_structure.py'
+      - 'scripts/terpene-structure-assets.py'
+      - 'scripts/test_terpene_assets.py'
       - '.github/workflows/terpene-identity-checks.yml'
   workflow_dispatch:
     inputs:
@@ -33,12 +35,16 @@ jobs:
       - run: python -m pip install 'rdkit==2025.9.4'
       - run: node --test scripts/terpene-identity-core.test.mjs
       - run: python -m unittest discover -s scripts -p test_terpene_structure.py
+      - run: python -m unittest discover -s scripts -p test_terpene_assets.py
       - name: Acquire review-only candidates
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
         run: node scripts/terpene-identity-ingest.mjs --fetch "${RUNNER_TEMP}/terpene-review"
       - name: Validate acquired structures
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
         run: python scripts/terpene-structure-validate.py "${RUNNER_TEMP}/terpene-review/identity-candidates.json" "${RUNNER_TEMP}/terpene-review/validated-structures.json"
+      - name: Generate review-only molecular assets
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
+        run: python scripts/terpene-structure-assets.py "${RUNNER_TEMP}/terpene-review/validated-structures.json" "${RUNNER_TEMP}/terpene-review/assets"
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
         with:
