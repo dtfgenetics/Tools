@@ -164,7 +164,7 @@ try {
    assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
    assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
-   console.log('Whole-plant V4.2.4 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
+   console.log('Whole-plant V4.2.5 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
    if(touch){
     await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
     await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');
