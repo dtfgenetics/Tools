@@ -259,7 +259,7 @@ return {withIdentityIds,previewBuilderBackup,buildIdentityGraph,ancestryByIdenti
 })();
 // END GENERATED IDENTITY REGISTRY
 // Hosted projects never reuse the standalone browser storage namespace.
-const privateConfigNode=document.getElementById('dtf-private-config');
+const privateConfigNode=typeof document==='undefined'?null:document.getElementById('dtf-private-config');
 let privateOwnerId=null;
 try{if(privateConfigNode){const value=JSON.parse(privateConfigNode.textContent).ownerId;if(Number.isSafeInteger(value)&&value>0)privateOwnerId=value;}}catch{}
 function scopedKey(key){return privateConfigNode?'dtf-hosted-account-'+(privateOwnerId??'invalid')+':'+key:key;}
