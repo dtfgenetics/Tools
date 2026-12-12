@@ -37,7 +37,7 @@ class TestDB {
     public function get_results($sql,$mode) {
         $this->last_error='';
         if (strpos($sql,'SHOW INDEX')===0) return [['Column_name'=>$this->schema_ok?'owner_id':'revision','Non_unique'=>0]];
-        return array_map(fn($name,$type)=>['Field'=>$name,'Type'=>$type], ['owner_id','revision','payload','payload_hash','previous_payload','updated_at'], ['bigint(20) unsigned','bigint(20) unsigned','longtext','char(64)','longtext','datetime']);
+        return array_map(fn($name,$type)=>['Field'=>$name,'Type'=>$type], ['owner_id','revision','payload','payload_hash','previous_payload','previous_revision','previous_hash','updated_at'], ['bigint(20) unsigned','bigint(20) unsigned','longtext','char(64)','longtext','bigint(20) unsigned','char(64)','datetime']);
     }
     public function prepare($sql, ...$args) { return [$sql, $args]; }
     public function suppress_errors($value) { $prior = $this->suppression; $this->suppression = $value; return $prior; }
@@ -48,14 +48,15 @@ class TestDB {
         if (strpos($sql, 'INSERT INTO') === 0) {
             [$owner,$payload,$hash,$now] = $args;
             if (isset($this->rows[$owner])) { $this->last_error = 'duplicate key'; return false; }
-            $this->rows[$owner] = ['revision'=>1,'payload'=>$payload,'payload_hash'=>$hash,'previous_payload'=>null,'updated_at'=>$now];
+            $this->rows[$owner] = ['revision'=>1,'payload'=>$payload,'payload_hash'=>$hash,'previous_payload'=>null,'previous_revision'=>null,'previous_hash'=>null,'updated_at'=>$now];
             return 1;
         }
         [$payload,$hash,$now,$owner,$expected] = $args;
         if ($this->race) { $this->race = false; $this->rows[$owner]['revision']++; }
         if ($this->rows[$owner]['revision'] !== $expected) { return 0; }
         $prior = $this->rows[$owner];
-        $this->rows[$owner] = ['revision'=>$expected+1,'payload'=>$this->corrupt_after_write?'{}':$payload,'payload_hash'=>$hash,'previous_payload'=>$prior['payload'],'updated_at'=>$now];
+        $keep = strpos($sql,'previous_payload = payload,')===false;
+        $this->rows[$owner] = ['revision'=>$expected+1,'payload'=>$this->corrupt_after_write?'{}':$payload,'payload_hash'=>$hash,'previous_payload'=>$keep?$prior['previous_payload']:$prior['payload'],'previous_revision'=>$keep?($prior['previous_revision']??($expected-1)):$expected,'previous_hash'=>$keep?$prior['previous_hash']:$prior['payload_hash'],'updated_at'=>$now];
         return 1;
     }
 }
@@ -131,4 +132,9 @@ $wpdb->corrupt_after_write=false;
 $p->records->C->note='recovered';
 check(save_fixture($p,4)->data['verified']===true,'explicit recovery write verified');
 check(dtf_pedigree_get(new WP_REST_Request())->data['project']->records->C->note==='recovered','recovery content matches');
+$previous=dtf_pedigree_previous(new WP_REST_Request());
+check($previous->data['revision']===3 && $previous->data['integrityVerified']===true,'recovery preserves actual prior revision and hash');
+check($previous->data['project']->records->C->note==='new note','recovery does not replace backup with corrupt data');
+$wpdb->rows[11]['previous_payload']=json_encode(fixture());
+check(dtf_pedigree_previous(new WP_REST_Request())->data['status']===503,'previous hash mismatch rejected');
 echo "$count private-storage contract checks passed.\n";
