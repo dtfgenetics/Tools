@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.5';
+export const PLANT_ATLAS_V4_VERSION = '4.2.6';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -239,13 +239,26 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
 
   const stem = new THREE.Group();
   stem.name = 'StemAndBranches';
-  stem.add(tubeBetween([
+  const stemPoints = [
     new THREE.Vector3(0, 0, 0),
     new THREE.Vector3(0.035, 1.5, -0.02),
     new THREE.Vector3(-0.025, 3.15, 0.025),
     new THREE.Vector3(0.025, 4.75, -0.01),
     new THREE.Vector3(0, 5.72, 0.015),
-  ], 0.098, stemMaterial, 42, 12, 0.38));
+  ];
+  const stemAxis = new THREE.CatmullRomCurve3(stemPoints);
+  stem.add(tubeBetween(stemPoints, 0.098, stemMaterial, 42, 12, 0.38));
+  // The main stem has monotonically increasing height. Locate junctions on its
+  // actual curved centerline rather than projecting them onto a straight axis.
+  const stemPointAtHeight = (y) => {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 32; i += 1) {
+      const mid = (lo + hi) * 0.5;
+      if (stemAxis.getPoint(mid).y < y) lo = mid;
+      else hi = mid;
+    }
+    return stemAxis.getPoint((lo + hi) * 0.5);
+  };
 
   const branchDefs = [
     [-1, 1.35, 1.72, 0.28], [1, 1.48, 1.76, -0.24],
@@ -258,13 +271,17 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   ];
   const branchEnds = [];
   branchDefs.forEach(([side, y, reach, z], index) => {
-    const origin = new THREE.Vector3(0, y, 0);
+    const origin = stemPointAtHeight(y);
     const end = new THREE.Vector3(side * reach, y + 0.68 + index * 0.012, z);
     const mid = origin.clone().lerp(end, 0.54).add(new THREE.Vector3(side * 0.07, 0.16, (random() - 0.5) * 0.11));
-    stem.add(tubeBetween([origin, mid, end], Math.max(0.029, 0.057 - index * 0.0018), stemMaterial, 19, 8, 0.42));
+    const branchPoints = [origin, mid, end];
+    const branch = tubeBetween(branchPoints, Math.max(0.029, 0.057 - index * 0.0018), stemMaterial, 19, 8, 0.42);
+    branch.name = 'LateralBranch';
+    branch.userData.attachment = origin.toArray();
+    stem.add(branch);
     const twig = end.clone().add(new THREE.Vector3(side * 0.2, 0.3, z * 0.14));
     stem.add(cylinderBetween(end.clone().lerp(origin, 0.035), twig, 0.021, stemMaterial, 7));
-    branchEnds.push({ end, side, index, y });
+    branchEnds.push({ end, side, index, y, curve: branch.geometry.parameters.path });
   });
   model.add(stem);
 
@@ -272,7 +289,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   nodes.name = 'Nodes';
   branchDefs.forEach(([, y], index) => {
     const node = new THREE.Mesh(new THREE.SphereGeometry(0.095 + (index < 5 ? 0.012 : 0), 14, 9), stemMaterial);
-    node.position.set(0, y, 0);
+    node.position.copy(stemPointAtHeight(y));
     node.scale.set(1.2, 0.72, 1.08);
     node.castShadow = true;
     nodes.add(node);
@@ -288,10 +305,13 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     return bladeGeometries.get(key);
   };
   const veinPathCache = new Map();
-  function createFanLeaf(position, scale, yaw, pitch, roll = 0) {
+  function createFanLeaf(attachment, scale, yaw, pitch, roll = 0) {
     const fan = new THREE.Group();
     fan.name = 'FanLeaf';
-    fan.add(cylinderBetween([0, -0.38, 0], [0, 0.035, 0], 0.014, stemMaterial, 6));
+    const petiole = cylinderBetween([0, -0.38, 0], [0, 0.035, 0], 0.014, stemMaterial, 6);
+    petiole.name = 'FanLeafPetiole';
+    petiole.userData.attachment = attachment.toArray();
+    fan.add(petiole);
     const veinSegments = [];
     const angles = [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2];
     angles.forEach((angle, index) => {
@@ -332,32 +352,26 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     const veins = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(veinSegments), veinMaterial);
     veins.name = 'FanLeafVeins';
     fan.add(veins);
-    fan.position.copy(position);
     fan.scale.setScalar(scale);
     fan.rotation.set(pitch, yaw, roll);
+    // Transform the petiole's proximal end onto the actual parent axis.
+    fan.position.copy(attachment).add(new THREE.Vector3(0, 0.38 * scale, 0).applyQuaternion(fan.quaternion));
     return fan;
   }
 
   const leaves = new THREE.Group();
   leaves.name = 'FanLeaves';
-  branchEnds.forEach(({ end, side, index, y }) => {
+  branchEnds.forEach(({ curve, side, index }) => {
     const scale = Math.max(0.48, 0.96 - index * 0.034);
-    leaves.add(createFanLeaf(end.clone().add(new THREE.Vector3(side * 0.04, 0.015, 0)), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06));
-
-    const inner = end.clone().multiplyScalar(0.6);
-    inner.y = y + 0.4;
-    leaves.add(createFanLeaf(inner, scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05));
-
+    leaves.add(createFanLeaf(curve.getPointAt(0.88), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06));
+    leaves.add(createFanLeaf(curve.getPointAt(0.56), scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05));
     if (!isTouch && index < 10) {
-      const middle = end.clone().multiplyScalar(0.8);
-      middle.y = y + 0.55;
-      middle.z += side * 0.12;
-      leaves.add(createFanLeaf(middle, scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04));
+      leaves.add(createFanLeaf(curve.getPointAt(0.73), scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04));
     }
   });
   [4.72, 4.98, 5.22, 5.43].forEach((y, index) => {
     const scale = 0.62 - index * 0.08;
-    leaves.add(createFanLeaf(new THREE.Vector3(index % 2 ? 0.12 : -0.12, y, index % 2 ? -0.08 : 0.08), scale, index % 2 ? 1.5 : -1.5, -0.38, index % 2 ? 0.05 : -0.05));
+    leaves.add(createFanLeaf(stemPointAtHeight(y), scale, index % 2 ? 1.5 : -1.5, -0.38, index % 2 ? 0.05 : -0.05));
   });
   model.add(leaves);
 
@@ -612,8 +626,26 @@ export async function bootPhotorealAtlas() {
   host.dataset.modelMode = specimen.mode;
   host.dataset.modelSource = specimen.source;
   if (specimen.mode === 'procedural-pbr') {
-    let batches = 0, segments = 0;
+    let batches = 0, segments = 0, petioles = 0, branches = 0, maxGap = 0;
+    model.updateMatrixWorld(true);
+    const compareAttachment = (object, localPoint) => {
+      const expected = model.localToWorld(new THREE.Vector3().fromArray(object.userData.attachment));
+      maxGap = Math.max(maxGap, expected.distanceTo(object.localToWorld(localPoint)));
+    };
     model.traverse(object => {
+      if (object.name === 'FanLeafPetiole') {
+        petioles += 1;
+        compareAttachment(object, new THREE.Vector3(0, -object.geometry.parameters.height / 2, 0));
+      }
+      if (object.name === 'LateralBranch') {
+        branches += 1;
+        // The first tube ring has a duplicated seam vertex; average only unique vertices.
+        const positions = object.geometry.getAttribute('position');
+        const radial = object.geometry.parameters.radialSegments;
+        const center = new THREE.Vector3();
+        for (let i = 0; i < radial; i += 1) center.add(new THREE.Vector3().fromBufferAttribute(positions, i));
+        compareAttachment(object, center.divideScalar(radial));
+      }
       if (object.name === 'FanLeafVeins' && object.isLineSegments) {
         batches += 1;
         segments += object.geometry.getAttribute('position').count / 2;
@@ -621,6 +653,9 @@ export async function bootPhotorealAtlas() {
     });
     host.dataset.specimenVeinBatches = String(batches);
     host.dataset.specimenVeinSegments = String(segments);
+    host.dataset.specimenAttachedPetioles = String(petioles);
+    host.dataset.specimenAttachedBranches = String(branches);
+    host.dataset.specimenMaxAttachmentGap = String(maxGap);
   }
 
   const ground = new THREE.Mesh(
