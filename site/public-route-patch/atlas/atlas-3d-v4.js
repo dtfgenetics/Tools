@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.8';
+export const PLANT_ATLAS_V4_VERSION = '4.2.9';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -74,7 +74,38 @@ function createCanvasTexture(draw, width = 256, height = 256) {
   return texture;
 }
 
-function buildProceduralTextures() {
+// Grayscale relief is non-color data. These deterministic patterns suggest
+// epidermal texture and longitudinal ridges, not measured microanatomy.
+function createReliefTexture(kind, size) {
+  const texture = createCanvasTexture((ctx, w, h) => {
+    const image = ctx.createImageData(w, h);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const u = (x + 0.5) / w, v = (y + 0.5) / h;
+        const wave = (a, b, phase = 0) => Math.sin(2 * Math.PI * (a * u + b * v) + phase);
+        // TubeGeometry uses longitudinal U and circumferential V.
+        let relief;
+        if (kind === 'stem') relief = 0.5 + 0.15 * wave(1, 12) + 0.035 * wave(9, 19);
+        else if (kind === 'root') relief = 0.5 + 0.10 * wave(2, 8) + 0.065 * wave(7, 17) * wave(19, 5);
+        else if (kind === 'leaf') relief = 0.5 + 0.045 * wave(15, 17) * wave(23, -11) + 0.10 * Math.exp(-Math.pow((u - 0.5) * 35, 2));
+        else relief = 0.5 + 0.08 * wave(7, 13) * wave(11, -7) + 0.035 * wave(19, 23);
+        const value = Math.round(255 * THREE.MathUtils.clamp(relief, 0, 1));
+        const k = 4 * (y * w + x);
+        image.data[k] = image.data[k + 1] = image.data[k + 2] = value;
+        image.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }, size, size);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.name = 'AtlasRelief:' + kind;
+  if (kind === 'leaf' || kind === 'flower') {
+    texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return texture;
+}
+
+function buildProceduralTextures(isTouch) {
   const random = createSeededRandom(0x51eed);
   const leaf = createCanvasTexture((ctx, w, h) => {
     const gradient = ctx.createLinearGradient(0, h, w, 0);
@@ -135,7 +166,12 @@ function buildProceduralTextures() {
     ctx.fillStyle = '#eef0d6';
     for (let i = 0; i < 720; i += 1) ctx.fillRect(random() * w, random() * h, 1, 1);
   });
-  return { leaf, stem, root, flower };
+  const reliefSize = isTouch ? 64 : 128;
+  return { leaf, stem, root, flower,
+    leafRelief: createReliefTexture('leaf', reliefSize),
+    stemRelief: createReliefTexture('stem', reliefSize),
+    rootRelief: createReliefTexture('root', reliefSize),
+    flowerRelief: createReliefTexture('flower', reliefSize) };
 }
 
 function serratedLeafletGeometry(length = 1, width = 0.2, teeth = 10) {
@@ -185,12 +221,12 @@ function cylinderBetween(a, b, radius, material, radialSegments = 10) {
 }
 
 function buildProceduralSpecimen({ renderer, isTouch }) {
-  const textures = buildProceduralTextures();
+  const textures = buildProceduralTextures(isTouch);
   const random = createSeededRandom(0xc4aab15);
-  const rootMaterial = new THREE.MeshStandardMaterial({ map: textures.root, color: 0xe1d0b6, roughness: 0.93, metalness: 0 });
-  const stemMaterial = new THREE.MeshStandardMaterial({ map: textures.stem, color: 0x758d58, roughness: 0.76, metalness: 0 });
-  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, color: 0xb0c7a0, roughness: 0.73, metalness: 0, clearcoat: 0.035, side: THREE.DoubleSide });
-  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, color: 0xb5c4a0, roughness: 0.78, metalness: 0, clearcoat: 0.07 });
+  const rootMaterial = new THREE.MeshStandardMaterial({ map: textures.root, bumpMap: textures.rootRelief, bumpScale: 0.016, color: 0xe1d0b6, roughness: 0.93, metalness: 0 });
+  const stemMaterial = new THREE.MeshStandardMaterial({ map: textures.stem, bumpMap: textures.stemRelief, bumpScale: 0.018, color: 0x758d58, roughness: 0.76, metalness: 0 });
+  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, bumpMap: textures.leafRelief, bumpScale: 0.008, color: 0xb0c7a0, roughness: 0.73, metalness: 0, clearcoat: 0.035, side: THREE.DoubleSide });
+  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, bumpMap: textures.flowerRelief, bumpScale: 0.010, color: 0xb5c4a0, roughness: 0.78, metalness: 0, clearcoat: 0.07 });
   const sugarLeafMaterial = leafMaterial.clone();
   sugarLeafMaterial.color.setHex(0xb2c49b);
   sugarLeafMaterial.roughness = 0.65;
@@ -671,6 +707,7 @@ export async function bootPhotorealAtlas() {
   if (specimen.mode === 'procedural-pbr') {
     let batches = 0, segments = 0, petioles = 0, branches = 0, maxGap = 0;
     let lateralRoots = 0, fineRoots = 0, thirdOrderRoots = 0;
+    const reliefTextures = new Set();
     const azimuthSectors = new Set();
     model.updateMatrixWorld(true);
     const compareAttachment = (object, localPoint) => {
@@ -678,6 +715,7 @@ export async function bootPhotorealAtlas() {
       maxGap = Math.max(maxGap, expected.distanceTo(object.localToWorld(localPoint)));
     };
     model.traverse(object => {
+      if (object.material?.bumpMap?.name.startsWith('AtlasRelief:')) reliefTextures.add(object.material.bumpMap);
       if (object.name === 'LateralRoot') lateralRoots += 1;
       if (object.name === 'FineRoot') fineRoots += 1;
       if (object.name === 'ThirdOrderRoot') thirdOrderRoots += 1;
@@ -713,6 +751,9 @@ export async function bootPhotorealAtlas() {
     host.dataset.specimenFineRoots = String(fineRoots);
     host.dataset.specimenThirdOrderRoots = String(thirdOrderRoots);
     host.dataset.specimenRootAttachmentGap = String(model.userData.rootAttachmentGap);
+    host.dataset.specimenReliefMaps = String(reliefTextures.size);
+    host.dataset.specimenReliefTexels = String([...reliefTextures].reduce((sum, texture) => sum + texture.image.width * texture.image.height, 0));
+    host.dataset.specimenReliefLinear = String([...reliefTextures].every(texture => texture.colorSpace === THREE.NoColorSpace));
   }
 
   const ground = new THREE.Mesh(
@@ -1147,6 +1188,7 @@ export async function bootPhotorealAtlas() {
     pmrem.dispose();
     const disposedGeometry = new Set();
     const disposedMaterial = new Set();
+    const disposedTexture = new Set();
     scene.traverse((object) => {
       if (object.geometry && !disposedGeometry.has(object.geometry)) {
         disposedGeometry.add(object.geometry);
@@ -1156,7 +1198,12 @@ export async function bootPhotorealAtlas() {
       list.filter(Boolean).forEach((material) => {
         if (disposedMaterial.has(material)) return;
         disposedMaterial.add(material);
-        for (const value of Object.values(material)) if (value?.isTexture) value.dispose?.();
+        for (const value of Object.values(material)) {
+          if (value?.isTexture && !disposedTexture.has(value)) {
+            disposedTexture.add(value);
+            value.dispose?.();
+          }
+        }
         material.dispose?.();
       });
     });

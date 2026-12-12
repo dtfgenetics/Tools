@@ -122,6 +122,7 @@ try {
     petioles:Number(host.dataset.specimenAttachedPetioles),branches:Number(host.dataset.specimenAttachedBranches),attachmentGap:Number(host.dataset.specimenMaxAttachmentGap),
     azimuthSectors:Number(host.dataset.specimenAzimuthSectors),geometryAnchoredSystems:Number(host.dataset.specimenGeometryAnchoredSystems),
     lateralRoots:Number(host.dataset.specimenLateralRoots),fineRoots:Number(host.dataset.specimenFineRoots),thirdOrderRoots:Number(host.dataset.specimenThirdOrderRoots),rootAttachmentGap:Number(host.dataset.specimenRootAttachmentGap),
+    reliefMaps:Number(host.dataset.specimenReliefMaps),reliefTexels:Number(host.dataset.specimenReliefTexels),reliefLinear:host.dataset.specimenReliefLinear,
     width:host.querySelector('canvas')?.width,height:host.querySelector('canvas')?.height
    }));
    assert.equal(state.generation,'v4','emergency V3 fallback is not a V4 pass');
@@ -133,6 +134,10 @@ try {
    assert.equal(state.branches,14,'all lateral branches attached');
    assert.equal(state.azimuthSectors,8,'branches occupy every 45-degree sector');
    assert.equal(state.geometryAnchoredSystems,9,'nine inspection targets use actual specimen geometry');
+   assert.equal(state.reliefMaps,4,'four shared botanical relief maps');
+   assert.equal(state.reliefTexels,4*(state.tier==='mobile'?64:128)**2,'bounded texture budget');
+   assert.equal(state.reliefLinear,'true','relief maps use non-color data');
+   console.log('Botanical relief maps '+state.reliefMaps+', total texels '+state.reliefTexels+', linear data '+state.reliefLinear);
    const expectedLateralRoots=state.tier==='mobile'?14:22;
    const expectedFineRoots=expectedLateralRoots*(state.tier==='mobile'?4:6);
    assert.equal(state.lateralRoots,expectedLateralRoots,'lateral root count preserved');
@@ -181,7 +186,7 @@ try {
    assert.equal(await page.$eval('[data-plant-3d]',host=>host.dataset.isolation),'off','reset clears isolation');
    assert.equal(await page.$eval('[data-plant-anatomy-label]',label=>label.hidden),true,'reset hides selected anatomy label');
    assert.deepEqual(errors,[],'no uncaught errors in leaf, cell or whole-plant rendering');
-   console.log('Whole-plant V4.2.8 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
+   console.log('Whole-plant V4.2.9 rendering and floral focus passed at '+viewport.width+'x'+viewport.height+(touch?' with touch input':' with mouse input'));
    if(touch){
     await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
     await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');
