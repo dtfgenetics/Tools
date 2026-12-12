@@ -88,6 +88,10 @@ try {
    await page.click('#cell-3d-launch');
    await page.waitForSelector('#cell-3d-host canvas',{visible:true,timeout:15000});
    await page.evaluate(()=>document.querySelector('#cell-3d-host canvas').scrollIntoView({block:'center'}));
+   const detail=await page.$eval('#cell-3d-host',host=>({counts:JSON.parse(host.dataset.cellDetailCounts),fit:host.dataset.cellInitialFit}));
+   assert.deepEqual(detail.counts,{nucleolus:1,thylakoid:24,cristae:2},'schematic organelle interiors present');
+   assert.equal(detail.fit,'true','all eight model bounds corners initially fit the camera');
+   console.log('Cell interior geometry: '+JSON.stringify(detail.counts)+'; fitted camera '+detail.fit);
    const cell=await page.$('#cell-3d-host canvas'),cb=await cell.boundingBox();
    assert.ok(cb.width>100&&cb.height>100);
    await page.mouse.click(cb.x+cb.width/2,cb.y+cb.height/2);
