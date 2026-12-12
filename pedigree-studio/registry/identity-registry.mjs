@@ -162,3 +162,19 @@ export function ancestryByIdentity(graph,name,reported,sourceOnly,isTrusted,dept
  }
  return rings;
 }
+
+// Validate legacy and ID-bearing inputs before replacing the active project.
+// Temporary IDs for pre-migration records are never persisted or exposed.
+export function validateIdentityRecords(records){
+ const entries=Object.entries(records),used=new Set(entries.map(([,r])=>r.identityId).filter(id=>id!=null));let index=0,serial=0;
+ return migrateStudioRecords(records,()=>{
+  const r=entries[index++][1];
+  if(r.identityId!=null)return r.identityId;
+  let id;do{id='migration-check-'+(++serial);}while(used.has(id));
+  used.add(id);return id;
+ });
+}
+export function canonicalIdentityName(graph,name){
+ const id=graph.byName.get(key(name));
+ return graph.byId.get(id)?.name??null;
+}
