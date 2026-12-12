@@ -365,6 +365,8 @@ for (const token of [
   'curve: branch.geometry.parameters.path',
   'specimenMaxAttachmentGap',
   'specimenAzimuthSectors',
+  'ThirdOrderRoot',
+  'specimenRootAttachmentGap',
   'proceduralAnchors',
   'procedural-pbr',
   'webglcontextlost',
