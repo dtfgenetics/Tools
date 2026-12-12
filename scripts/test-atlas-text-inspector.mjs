@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const atlas = new URL('../site/public-route-patch/atlas/', import.meta.url);
 const source = readFileSync(new URL('atlas-3d-bootstrap.js', atlas), 'utf8');
 const hotspots = JSON.parse(readFileSync(new URL('data/hotspots-v4.json', atlas), 'utf8'));
-function fixture({ read = async () => ({ ok: true, json: async () => hotspots }) } = {}) {
+function fixture({ search = '', read = async () => ({ ok: true, json: async () => hotspots }) } = {}) {
   const stub = () => Object.assign(new EventTarget(), {
     dataset: {}, classList: { add() {} }, textContent: '',
     getAttribute(name) { return this[name] ?? null; },
@@ -29,19 +29,23 @@ function fixture({ read = async () => ({ ok: true, json: async () => hotspots })
     '[data-inspector-kicker]': kicker, '[data-inspector-link]': link
   };
   const window = new EventTarget();
+  window.location = { search };
+  const selections = [];
+  window.addEventListener('plant-atlas:selection', event => selections.push(event.detail.id));
+  class CustomEvent extends Event { constructor(type, options = {}) { super(type, options); this.detail = options.detail; } }
   let requests = 0;
   vm.runInNewContext(source, {
     document: { querySelector: selector => selectors[selector] ?? null, querySelectorAll: () => [root, leaf] },
     navigator: { userAgent: 'HeadlessChrome', webdriver: true },
     window,
-    URLSearchParams,
+    URLSearchParams, CustomEvent,
     fetch: async url => {
       assert.equal(url, '/atlas/data/hotspots-v4.json');
       requests++;
       return read();
     }
   });
-  return { host, fallback, root, leaf, title, copy, kicker, link, reset, window, requests: () => requests };
+  return { host, fallback, root, leaf, title, copy, kicker, link, reset, window, selections, requests: () => requests };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
@@ -234,4 +238,24 @@ test('Atlas graphics loss pauses rendering and restores controls only after a su
   listeners.get('webglcontextrestored')();
   assert.equal(renders, 2, 'ignore duplicate restoration events');
   assert.ok(rendererSource.includes('if (!active || disposed || contextLost) return;'));
+});
+
+test('text mode publishes only resolved selections and reset clears scale navigation', async () => {
+  const f=fixture();
+  f.leaf.dispatchEvent(new Event('click'));
+  await flush();
+  assert.deepEqual(f.selections,['leaf-module']);
+  f.window.dispatchEvent(Object.assign(new Event('plant-atlas:focus'),{detail:{id:'not-a-structure'}}));
+  await flush();
+  assert.deepEqual(f.selections,['leaf-module']);
+  f.reset.dispatchEvent(new Event('click'));
+  assert.deepEqual(f.selections,['leaf-module','whole']);
+});
+test('return links restore the selected structure without WebGL',async()=>{
+  const f=fixture({search:'?focus=leaf-module'});
+  await flush();
+  assert.equal(f.fallback.hidden,false);
+  assert.equal(f.title.textContent,'Fan leaves');
+  assert.deepEqual(f.selections,['leaf-module']);
+  assert.equal(f.requests(),1);
 });
