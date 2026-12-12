@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.10';
+export const PLANT_ATLAS_V4_VERSION = '4.2.12';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -384,7 +384,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     return bladeGeometries.get(key);
   };
   const veinPathCache = new Map();
-  function createFanLeaf(attachment, scale, yaw, pitch, roll = 0, azimuth = 0) {
+  function createFanLeaf(attachment, scale, yaw, pitch, roll = 0, azimuth = 0, leafletCount = 7) {
     const fan = new THREE.Group();
     fan.name = 'FanLeaf';
     const petiole = cylinderBetween([0, -0.38, 0], [0, 0.035, 0], 0.014, stemMaterial, 6);
@@ -392,11 +392,16 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     petiole.userData.attachment = attachment.toArray();
     fan.add(petiole);
     const veinSegments = [];
-    const angles = [-1.2, -0.9, -0.6, -0.3, 0, 0.3, 0.6, 0.9, 1.2];
+    // Cannabis foliage is palmately compound with variable odd leaflet counts.
+    // Kew Plants of the World Online, Flora Zambesiaca: 3–7(11) leaflets;
+    // CFIA Biology of Cannabis sativa: 3–13. These are illustrative forms.
+    const half = (leafletCount - 1) / 2;
+    fan.userData.leafletCount = leafletCount;
+    const angles = Array.from({length:leafletCount}, (_, i) => (i-half) * (leafletCount===3?.52:leafletCount===5?.42:leafletCount===7?.36:.30));
     angles.forEach((angle, index) => {
-      const distance = Math.abs(index - 4);
-      const length = 1.16 - distance * 0.095;
-      const width = 0.225 - distance * 0.012;
+      const distance = Math.abs(index - half);
+      const length = 1.16 - distance * 0.125;
+      const width = 0.165 - distance * 0.012;
       const leaflet = new THREE.Group();
       const blade = new THREE.Mesh(bladeGeometry(length, width, 12), leafMaterial);
       blade.castShadow = true;
@@ -444,15 +449,16 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   leaves.name = 'FanLeaves';
   branchEnds.forEach(({ curve, side, index, azimuth }) => {
     const scale = Math.max(0.48, 0.96 - index * 0.034);
-    leaves.add(createFanLeaf(curve.getPointAt(0.88), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06, azimuth));
-    leaves.add(createFanLeaf(curve.getPointAt(0.56), scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05, azimuth));
+    const count = [9,7,7,9,7,7,7,7,5,7,5,5,5,3][index];
+    leaves.add(createFanLeaf(curve.getPointAt(0.88), scale, side < 0 ? -1.05 : 1.05, -0.52 + (random() - 0.5) * 0.14, side * -0.06, azimuth, count));
+    leaves.add(createFanLeaf(curve.getPointAt(0.56), scale * 0.78, side < 0 ? -0.76 : 0.76, -0.45 + (random() - 0.5) * 0.1, side * 0.05, azimuth, count));
     if (!isTouch && index < 10) {
-      leaves.add(createFanLeaf(curve.getPointAt(0.73), scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04, azimuth));
+      leaves.add(createFanLeaf(curve.getPointAt(0.73), scale * 0.68, side < 0 ? -1.45 : 1.45, -0.34 + (random() - 0.5) * 0.12, side * -0.04, azimuth, count));
     }
   });
   [4.72, 4.98, 5.22, 5.43].forEach((y, index) => {
     const scale = 0.62 - index * 0.08;
-    leaves.add(createFanLeaf(stemPointAtHeight(y), scale, index % 2 ? 1.5 : -1.5, -0.38, index % 2 ? 0.05 : -0.05));
+    leaves.add(createFanLeaf(stemPointAtHeight(y), scale, index % 2 ? 1.5 : -1.5, -0.38, index % 2 ? 0.05 : -0.05, 0, index<2?5:3));
   });
   model.add(leaves);
 
@@ -717,12 +723,19 @@ export async function bootPhotorealAtlas() {
     let lateralRoots = 0, fineRoots = 0, thirdOrderRoots = 0;
     const reliefTextures = new Set();
     const azimuthSectors = new Set();
+    const leafletCounts = new Map();
+    let totalLeaflets = 0;
     model.updateMatrixWorld(true);
     const compareAttachment = (object, localPoint) => {
       const expected = model.localToWorld(new THREE.Vector3().fromArray(object.userData.attachment));
       maxGap = Math.max(maxGap, expected.distanceTo(object.localToWorld(localPoint)));
     };
     model.traverse(object => {
+      if (object.name === 'FanLeaf') {
+        const count = object.userData.leafletCount;
+        totalLeaflets += count;
+        leafletCounts.set(count, (leafletCounts.get(count)||0)+1);
+      }
       if (object.material?.bumpMap?.name.startsWith('AtlasRelief:')) reliefTextures.add(object.material.bumpMap);
       if (object.name === 'LateralRoot') lateralRoots += 1;
       if (object.name === 'FineRoot') fineRoots += 1;
@@ -749,6 +762,8 @@ export async function bootPhotorealAtlas() {
         segments += object.geometry.getAttribute('position').count / 2;
       }
     });
+    host.dataset.specimenLeafletCount = String(totalLeaflets);
+    host.dataset.specimenLeafletVariety = JSON.stringify([...leafletCounts.keys()].sort((a,b)=>a-b));
     host.dataset.specimenVeinBatches = String(batches);
     host.dataset.specimenVeinSegments = String(segments);
     host.dataset.specimenAttachedPetioles = String(petioles);
@@ -979,6 +994,7 @@ export async function bootPhotorealAtlas() {
     host.dataset.plantInspection = id;
     host.dataset.rootCutaway = id.startsWith('root') ? 'active' : 'resting';
     host.dataset.isolation = group ? 'active' : 'off';
+    window.dispatchEvent(new CustomEvent('plant-atlas:selection', {detail:{id}}));
   }
 
   function describe(group, mode = 'hover') {
@@ -1198,6 +1214,8 @@ export async function bootPhotorealAtlas() {
   host.dataset.controlsReady = 'true';
   host.dataset.renderState = 'ready';
   setStatus(`${specimen.label} · ${qualityTier} quality`, 'ready');
+  const requestedFocus = new URLSearchParams(location.search).get('focus');
+  if (requestedFocus && semantic.has(requestedFocus)) focusSystem(requestedFocus);
 
   let contextLost = false;
   canvas.addEventListener('webglcontextlost', (event) => {

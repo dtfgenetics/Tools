@@ -372,6 +372,8 @@ for (const token of [
   'specimenReliefTexels',
   'disposedTexture',
   'proceduralAnchors',
+  'specimenLeafletVariety',
+  'plant-atlas:selection',
   'contextualAnchors',
   'specimenAnchorCoordinatesFinite',
   'Location context · detail in module',
