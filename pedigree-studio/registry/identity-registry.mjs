@@ -82,6 +82,6 @@ export function stageBuilderRow(registry,row){
  if(ids.some(v=>v===null))disposition='unresolved-identity';
  else if(id===left||id===right)disposition='self-parenting';
  else if(r.roles&&(r.parents[0]!==left||r.parents[1]!==right))disposition='ordered-parent-conflict';
- else if(!r.roles&&r.parents.every(Boolean)&&!r.parents.every(p=>p===left||p===right))disposition='parent-conflict';
+ else if(!r.roles&&r.parents.every(Boolean)&&JSON.stringify([...r.parents].sort())!==JSON.stringify([left,right].sort()))disposition='parent-conflict';
  return {identityId:id,parents:[left,right],roles:true,disposition,sourceRecordId:typeof row.id==='string'?row.id:null,trust:'unreviewed'};
 }
