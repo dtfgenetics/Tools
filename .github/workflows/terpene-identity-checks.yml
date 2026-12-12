@@ -1,6 +1,7 @@
 name: Terpene chemical identity checks
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - 'scripts/terpene-identity-*.mjs'
       - 'scripts/terpene-structure-validate.py'
@@ -37,16 +38,16 @@ jobs:
       - run: python -m unittest discover -s scripts -p test_terpene_structure.py
       - run: python -m unittest discover -s scripts -p test_terpene_assets.py
       - name: Acquire review-only candidates
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.acquire) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'terpene-acquire-review' && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: node scripts/terpene-identity-ingest.mjs --fetch "${RUNNER_TEMP}/terpene-review"
       - name: Validate acquired structures
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.acquire) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'terpene-acquire-review' && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: python scripts/terpene-structure-validate.py "${RUNNER_TEMP}/terpene-review/identity-candidates.json" "${RUNNER_TEMP}/terpene-review/validated-structures.json"
       - name: Generate review-only molecular assets
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.acquire) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'terpene-acquire-review' && github.event.pull_request.head.repo.full_name == github.repository) }}
         run: python scripts/terpene-structure-assets.py "${RUNNER_TEMP}/terpene-review/validated-structures.json" "${RUNNER_TEMP}/terpene-review/assets"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.acquire }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.acquire) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'terpene-acquire-review' && github.event.pull_request.head.repo.full_name == github.repository) }}
         with:
           name: terpene-identity-review
           path: ${{ runner.temp }}/terpene-review/
