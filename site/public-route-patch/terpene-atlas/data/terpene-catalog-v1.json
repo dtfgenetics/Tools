@@ -63,7 +63,15 @@
       "identitySource": "pubchem",
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "enantiomer",
-      "stereochemistry": "(R) / D / (+)-limonene"
+      "stereochemistry": "(R) / D / (+)-limonene",
+      "canonicalSmiles": "C=C(C)[C@H]1CC=C(C)CC1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alpha-pinene",
@@ -156,7 +164,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "constitutional identity",
       "stereochemistry": "not stereogenic",
-      "isomerGroup": "terpinene-family"
+      "isomerGroup": "terpinene-family",
+      "canonicalSmiles": "CC1=CCC(=C(C)C)CC1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "linalool",
@@ -219,7 +235,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified β-caryophyllene",
       "stereochemistry": "(-)-trans / (E)-β-caryophyllene",
-      "isomerGroup": "caryophyllene"
+      "isomerGroup": "caryophyllene",
+      "canonicalSmiles": "C=C1CC/C=C(\\C)CC[C@@H]2[C@@H]1CC2(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alpha-humulene",
@@ -251,7 +275,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "(1E,4E,8E)-α-humulene",
       "stereochemistry": "(1E,4E,8E)",
-      "isomerGroup": "humulene"
+      "isomerGroup": "humulene",
+      "canonicalSmiles": "C/C1=C\\CC/C(C)=C/CC(C)(C)/C=C/C1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alpha-bisabolol",
@@ -368,7 +400,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified guaiol",
       "stereochemistry": "(-)-guaiol",
-      "isomerGroup": "guaiol"
+      "isomerGroup": "guaiol",
+      "canonicalSmiles": "C[C@H]1CC[C@@H](C(C)(C)O)CC2=C1CC[C@@H]2C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "camphene",
@@ -430,7 +470,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "constitutional identity",
       "stereochemistry": "not stereogenic",
-      "isomerGroup": "terpinene-family"
+      "isomerGroup": "terpinene-family",
+      "canonicalSmiles": "CC1=CC=C(C(C)C)CC1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "gamma-terpinene",
@@ -461,7 +509,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "constitutional identity",
       "stereochemistry": "not stereogenic",
-      "isomerGroup": "terpinene-family"
+      "isomerGroup": "terpinene-family",
+      "canonicalSmiles": "CC1=CCC(C(C)C)=CC1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "sabinene",
@@ -678,7 +734,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "geometric isomer",
       "stereochemistry": "(2E)-geraniol",
-      "isomerGroup": "geraniol-nerol"
+      "isomerGroup": "geraniol-nerol",
+      "canonicalSmiles": "CC(C)=CCC/C(C)=C/CO",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "citronellol",
@@ -739,7 +803,15 @@
       "analyteResolution": "constitutional identity",
       "stereochemistry": "not stereogenic",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "Cc1ccc(C(C)C)cc1O",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "carvone",
@@ -936,7 +1008,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified caryophyllene oxide",
       "stereochemistry": "PubChem resolved structure",
-      "isomerGroup": "caryophyllene"
+      "isomerGroup": "caryophyllene",
+      "canonicalSmiles": "C=C1CC[C@H]2O[C@]2(C)CC[C@@H]2[C@@H]1CC2(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "germacrene-b",
@@ -997,7 +1077,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified β-eudesmol",
       "stereochemistry": "PubChem resolved structure",
-      "isomerGroup": "eudesmol"
+      "isomerGroup": "eudesmol",
+      "canonicalSmiles": "C=C1CCC[C@]2(C)CC[C@@H](C(C)(C)O)C[C@@H]12",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "gamma-eudesmol",
@@ -1027,7 +1115,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified γ-eudesmol",
       "stereochemistry": "(+)-γ-eudesmol",
-      "isomerGroup": "eudesmol"
+      "isomerGroup": "eudesmol",
+      "canonicalSmiles": "CC1=C2C[C@H](C(C)(C)O)CC[C@@]2(C)CCC1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "phytol",
@@ -1111,7 +1207,15 @@
       "analyteResolution": "named natural-product stereostructure",
       "stereochemistry": "specified in PubChem record",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "C[C@H]1C(=O)CC[C@@H]2[C@]1(C)CC[C@H]1[C@@]2(C)CC[C@@]2(C)[C@@H]3CC(C)(C)CC[C@]3(C)CC[C@]12C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "epifriedelanol",
@@ -1140,7 +1244,15 @@
       "analyteResolution": "named natural-product stereostructure",
       "stereochemistry": "specified in PubChem record",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "C[C@H]1[C@@H](O)CC[C@@H]2[C@]1(C)CC[C@H]1[C@@]2(C)CC[C@@]2(C)[C@@H]3CC(C)(C)CC[C@]3(C)CC[C@]12C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "beta-amyrin",
@@ -1169,7 +1281,15 @@
       "analyteResolution": "named natural-product stereostructure",
       "stereochemistry": "specified in PubChem record",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "CC1(C)CC[C@]2(C)CC[C@]3(C)C(=CC[C@@H]4[C@@]5(C)CC[C@H](O)C(C)(C)[C@@H]5CC[C@]43C)[C@@H]2C1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "squalene",
@@ -1198,7 +1318,15 @@
       "analyteResolution": "canonical squalene structure",
       "stereochemistry": "defined alkene geometry in PubChem record",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "CC(C)=CCC/C(C)=C/CC/C(C)=C/CC/C=C(\\C)CC/C=C(\\C)CCC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "dihydroactinidiolide",
@@ -1300,7 +1428,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "1,8-cineole / eucalyptol",
       "stereochemistry": "not stereochemically distinguished in parent record",
-      "isomerGroup": "cineole"
+      "isomerGroup": "cineole",
+      "canonicalSmiles": "CC12CCC(CC1)C(C)(C)O2",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "p-cymene",
@@ -1327,7 +1463,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "constitutional identity",
       "stereochemistry": "not stereogenic",
-      "isomerGroup": "cymene"
+      "isomerGroup": "cymene",
+      "canonicalSmiles": "Cc1ccc(C(C)C)cc1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "fenchone",
@@ -1456,7 +1600,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "geometric isomer",
       "stereochemistry": "(2Z)-nerol",
-      "isomerGroup": "geraniol-nerol"
+      "isomerGroup": "geraniol-nerol",
+      "canonicalSmiles": "CC(C)=CCC/C(C)=C\\CO",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "geranyl-acetate",
@@ -1481,7 +1633,15 @@
       "analyteResolution": "geranyl (E) acetate identity",
       "stereochemistry": "(2E) geranyl geometry",
       "identitySource": "pubchem",
-      "identityVerifiedOn": "2026-09-27"
+      "identityVerifiedOn": "2026-09-27",
+      "canonicalSmiles": "CC(=O)OC/C=C(\\C)CCC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alpha-cubebene",
@@ -1838,7 +1998,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "geometric isomer",
       "stereochemistry": "(6E) / trans-β-farnesene",
-      "isomerGroup": "beta-farnesene"
+      "isomerGroup": "beta-farnesene",
+      "canonicalSmiles": "C=CC(=C)CC/C=C(\\C)CCC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alloaromadendrene",
@@ -2073,7 +2241,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified valencene",
       "stereochemistry": "PubChem resolved structure",
-      "isomerGroup": "valencene"
+      "isomerGroup": "valencene",
+      "canonicalSmiles": "C=C(C)[C@@H]1CCC2=CCC[C@@H](C)[C@]2(C)C1",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "beta-selinene",
@@ -2308,7 +2484,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "geometric isomer",
       "stereochemistry": "trans / (6E)",
-      "isomerGroup": "nerolidol"
+      "isomerGroup": "nerolidol",
+      "canonicalSmiles": "C=CC(C)(O)CC/C=C(\\C)CCC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "globulol",
@@ -2353,7 +2537,15 @@
       "identityVerifiedOn": "2026-09-27",
       "analyteResolution": "stereochemically specified α-eudesmol",
       "stereochemistry": "PubChem resolved structure",
-      "isomerGroup": "eudesmol"
+      "isomerGroup": "eudesmol",
+      "canonicalSmiles": "CC1=CCC[C@]2(C)CC[C@@H](C(C)(C)O)C[C@@H]12",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "hinesol",
@@ -2444,7 +2636,15 @@
       "identityStatus": "verified",
       "identitySource": "pubchem",
       "identityVerifiedOn": "2026-09-27",
-      "analyteResolution": "geometric isomer"
+      "analyteResolution": "geometric isomer",
+      "canonicalSmiles": "C=C/C(C)=C\\CC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "trans-beta-ocimene",
@@ -2478,7 +2678,15 @@
       "identityStatus": "verified",
       "identitySource": "pubchem",
       "identityVerifiedOn": "2026-09-27",
-      "analyteResolution": "geometric isomer"
+      "analyteResolution": "geometric isomer",
+      "canonicalSmiles": "C=C/C(C)=C/CC=C(C)C",
+      "structureValidation": {
+        "source": "pubchem",
+        "retrievedAt": "2026-12-12T19:06:17.291Z",
+        "engine": "RDKit 2025.09.4",
+        "workflowRun": 49014002961,
+        "reportSha256": "ff59ef51b46cd2a80719c9302fdae5c35914f4853290592a5237a50dc0ed3195"
+      }
     },
     {
       "id": "alpha-thujene",
