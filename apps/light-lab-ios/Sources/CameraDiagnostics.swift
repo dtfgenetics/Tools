@@ -60,8 +60,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var continuous = false
     private var temporal = false
     private var shutter: AutomaticShutter?
-    private var exposureNegotiator: ExposureLockNegotiator?
     private var exposureSyncTime: CMTime?
+    private var exifEvidence: [ExposureEvidence] = []
     private var startedAt = DispatchTime.now()
     private var lastWindowAt = DispatchTime.now()
     private var lastTimestamp = -1.0
@@ -121,9 +121,6 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                         self.finish("Automatic exposure unavailable on this camera."); return
                     }
                     self.shutter = controller
-                    self.exposureNegotiator = ExposureLockNegotiator(
-                        minimum: Exposure(seconds: controller.minimum, iso: Double(format.minISO)),
-                        maximum: Exposure(seconds: controller.maximum, iso: Double(format.maxISO)))
                     selected.seconds = min(controller.maximum, max(controller.minimum, exposure.seconds))
                     selected.iso = Double(format.minISO)
                 }
@@ -176,7 +173,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func cleanup() {
         token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1; shutter = nil
-        exposureNegotiator = nil; exposureSyncTime = nil
+        exposureSyncTime = nil
+        exifEvidence = []
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
         output = nil; session = nil; device = nil; series = nil; update = nil
@@ -218,19 +216,13 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         guard timestamp.isFinite, timestamp > lastTimestamp else {
             rejectFrame("Camera frame timestamp is invalid or repeated."); return
         }
-        guard exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02) else {
-            let reported = Exposure(seconds: seconds, iso: iso)
-            if device.exposureMode == .custom, var negotiator = exposureNegotiator {
-                let correction = negotiator.correction(requested: series.requested, reported: reported)
-                exposureNegotiator = negotiator
-                if let correction = correction {
-                    ready = false; exposureSyncTime = nil
-                    update?("Matching camera-reported exposure settings…", nil, false)
-                    let current = token
-                    queue.async { self.changeExposure(correction, token: current) }
-                    return
-                }
-            }
+        let frameExposure = Exposure(seconds: seconds, iso: iso)
+        let resolved = shutter == nil ? frameExposure : LockedFrameExposure.resolve(
+            requested: series.requested, locked: Exposure(seconds: device.exposureDuration.seconds, iso: Double(device.iso)),
+            frame: frameExposure, timestamp: timestamp, appliedAt: synchronized.seconds,
+            custom: device.exposureMode == .custom)
+        guard let measuredExposure = resolved,
+              exposureMatches(requested: series.requested, reported: measuredExposure, tolerance: 0.02) else {
             // Inspect only allowlisted numeric sensitivity tags. Never include the
             // full EXIF dictionary, which can contain unrelated/private metadata.
             let sensitivity = [kCGImagePropertyExifSensitivityType, kCGImagePropertyExifISOSpeed,
@@ -296,8 +288,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             case .stay: break
             }
         }
-        guard let result = SignalDiagnostics.signal(stats: stats, exposure: Exposure(seconds: seconds, iso: iso)),
-              series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: seconds, iso: iso,
+        guard let result = SignalDiagnostics.signal(stats: stats, exposure: measuredExposure),
+              series.append(CaptureSample(timestampSeconds: timestamp, exposureSeconds: measuredExposure.seconds, iso: measuredExposure.iso,
                                           relativeSignal: result.relativeSignal)) else {
             // Fixed-setting reference mode must not retain a previous estimate through an invalid frame.
             self.series = CaptureSeries(target: series.target, requested: series.requested)
@@ -306,6 +298,10 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             return
         }
         self.series = series
+        if shutter != nil {
+            if series.samples.count == 1 { exifEvidence = [] }
+            exifEvidence.append(ExposureEvidence(timestampSeconds: timestamp, exifSeconds: seconds, exifISO: iso))
+        }
         lastFrameIssue = "Incomplete matching frame window: \(series.samples.count) of \(series.target)."
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
@@ -313,10 +309,11 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             if !continuous { update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false) }
             return
         }
-        let envelope = Export(schema: temporal ? "thc-light-ios-temporal-series@1" : "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
+        let envelope = Export(schema: temporal ? "thc-light-ios-temporal-series@1" : shutter != nil ? "thc-light-ios-locked-bgra-series@1" : "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
                               os: ProcessInfo.processInfo.operatingSystemVersionString,
                               camera: device.position == .front ? "front" : "back", width: width, height: height,
-                              samples: series.samples)
+                              samples: series.samples, exposureBasis: shutter != nil ? "synchronized-device-lock@1" : "frame-exif@1",
+                              exifEvidence: shutter != nil ? exifEvidence : [])
         let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let json = (try? encoder.encode(envelope)).flatMap { String(data: $0, encoding: .utf8) }
         if continuous, let json = json, let next = CaptureSeries(target: series.target, requested: series.requested) {
@@ -342,6 +339,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         do {
             try device.lockForConfiguration()
             series = next
+            exifEvidence = []
             device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
                                          iso: Float(exposure.iso)) { syncTime in
                 self.queue.async {
@@ -362,6 +360,11 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         let schema: String, status: String, hardware: String, os: String, camera: String
         let width: Int, height: Int
         let samples: [CaptureSample]
+        let exposureBasis: String
+        let exifEvidence: [ExposureEvidence]
+    }
+    private struct ExposureEvidence: Encodable {
+        let timestampSeconds: Double, exifSeconds: Double, exifISO: Double
     }
     private static func hardwareModel() -> String {
         var size = 0
