@@ -220,7 +220,7 @@ add_action('admin_post_dtf_pedigree_studio', function () {
     if (!is_readable($path)) { wp_die('The qualified Studio application bundle is missing.', '', ['response' => 503]); }
     $html = file_get_contents($path);
     if (!is_string($html) || substr_count($html, '<script>') !== 1) { wp_die('Invalid Studio bundle.', '', ['response' => 503]); }
-    $config = wp_json_encode(['endpoint' => rest_url(DTF_PEDIGREE_NS . '/project'), 'nonce' => wp_create_nonce('wp_rest')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    $config = wp_json_encode(['endpoint' => rest_url(DTF_PEDIGREE_NS . '/project'), 'nonce' => wp_create_nonce('wp_rest'), 'ownerId' => get_current_user_id()], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     nocache_headers();
     header('Content-Type: text/html; charset=UTF-8');
     header('Cache-Control: private, no-store, max-age=0');
