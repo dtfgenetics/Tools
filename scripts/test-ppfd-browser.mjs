@@ -154,13 +154,16 @@ try{
  assert.match(await page.$eval('#scheduleDli',el=>el.textContent),/^27\.4\b/,
    'Three-block schedule should integrate 300×1 + 700×10 + 300×1 PPFD-hours');
  await page.select('#lightPattern','variable');
+ assert.match(await page.$eval('#readingOut',el=>el.textContent),/27\.4.*DLI.*schedule/,
+   'Primary readout and DLI card must use the same selected schedule');
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
 
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'27.4',
    'Variable light model must use schedule rather than stable PPFD input');
  await page.click('#clearSchedule');
- assert.equal(await page.$eval('#dliValue',el=>el.textContent),'invalid',
+ assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—',
    'An incomplete variable schedule must not show a stale previous DLI');
+ assert.match(await page.$eval('#dliCaution',el=>el.textContent),/Complete every schedule block/);
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.select('#lightPattern','constant');
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6');
