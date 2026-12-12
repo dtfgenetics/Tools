@@ -3,7 +3,7 @@
 #coverage table{border-collapse:collapse;width:100%;table-layout:fixed}#coverage th,#coverage td{text-align:left;padding:6px 4px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}#coverage th:first-child{width:48%}#coverage button,#researchQueue button{font-size:12px;padding:3px 6px;max-width:100%;overflow-wrap:anywhere;text-align:left}#coverage tr[data-selected="true"]{background:#f2f3f0}#researchQueue ul{padding-left:18px}#researchQueue li{margin:7px 0}
 #productionBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:12px;margin-bottom:10px;background:#fff;border:1px solid #ddd;border-radius:8px}#productionBar .buttons{margin:0}#productionBar button{font-size:13px}#cardPosition{font-size:12px;color:#555}#proofPanel{margin-top:12px}#proofImage{display:block;width:100%;height:auto;border:1px solid #ddd}#proofPanel[hidden],#proofImage[hidden]{display:none}button:disabled{cursor:not-allowed;opacity:.5}
 #queueList{max-height:260px;overflow:auto;border:1px solid #ddd;border-radius:5px;padding:6px}#queueList label{margin:4px 0;font-size:12px;align-items:flex-start}#queueList input{flex:none}#queueList span{overflow-wrap:anywhere}#queueList small{display:block;color:#555}#queueState{margin:8px 0}
-</style><header><h1>DTF Genetics · Pedigree Studio</h1><p>Botanical Heritage / production studio 19.0</p></header><main><aside><section class="panel"><h2>Chart settings</h2><label for="cultivar">Cultivar</label><select id="cultivar"></select><label for="mode">Layout</label><select id="mode"><option value="single">Individual card</option><option value="four">Four-card print sheet</option></select><div id="sheetOptions" hidden><label>Four positions (top left to bottom right)</label><div class="sheetselect" id="sheetChoices"></div><button id="fillSheet" style="margin-top:8px">Fill all four with selected cultivar</button></div><label class="check"><input type="checkbox" id="reported">Include reported historical crosses *</label><label class="check"><input type="checkbox" id="sourceOnly" checked>Only user-confirmed or previously reviewed historical crosses</label><label class="check"><input type="checkbox" id="leaves" checked>Botanical corner artwork</label><label class="check"><input type="checkbox" id="scallops" checked>Fine scalloped rings</label><label class="check"><input type="checkbox" id="strict" checked>Require minimum 7 pt for ancestry exports</label><div class="buttons"><button class="primary" id="png">Save PNG</button><button id="svg">Save SVG</button><button id="print">Print four-up</button><button id="batch">Export all print sheets (SVG)</button><button id="package" class="primary">Build selected artwork package</button><button id="cancelPackage" hidden>Cancel package</button><div id="packageState" class="small" role="status" aria-live="polite"></div></div><details id="queuePanel" open><summary>Production queue</summary><p class="small">Select cards to export. Records with unresolved immediate parents cannot be selected. Historical gaps remain visible on otherwise valid cards.</p><div class="buttons"><button id="queueAll">Select eligible</button><button id="queueCurrent">Current card only</button><button id="queueClear">Clear</button></div><div id="queueList" role="group" aria-label="Cards to produce"></div><p id="queueState" class="small" role="status"></p></details><p class="small">Print landscape, 100% scale. Minimum 7 pt is enforced by default; turn it off only for proofing. The four-up sheet has a single shared cut line in each direction, no internal gutters.</p></section><section class="panel"><h2>Genetic record editor</h2><label for="record">Record</label><select id="record"></select><label for="left">Left parent (father when known)</label><input id="left" list="names"><label for="right">Right parent (mother when known)</label><input id="right" list="names"><datalist id="names"></datalist><label for="confidence">Evidence status</label><select id="confidence"><option value="confirmed">User confirmed</option><option value="supported">Previously researched</option><option value="reported">Reported / uncertain</option><option value="unknown">Unresolved</option></select><label class="check"><input id="roles" type="checkbox">Parental roles established</label><label for="note">Evidence / notes</label><textarea id="note" rows="3"></textarea><label for="sourceUrl">Historical evidence URL (HTTPS)</label><input id="sourceUrl" type="url" placeholder="https://…"><p id="sourceState" class="small"></p><div class="buttons"><button id="save" class="primary">Save record</button><button id="add">New record</button><button id="discard" disabled>Discard unsaved edits</button></div><div id="error" role="alert"></div><p id="draftState" class="small" role="status"></p><p id="storageState" class="small" role="status"></p><details><summary>Database management</summary><div class="buttons"><button id="export">Export records</button><button id="import">Import records</button><button id="reset">Restore initial records</button></div><input type="file" id="importFile" accept="application/json" hidden><p class="small">Changes are stored in this browser when storage is available. Export a backup before clearing browser data.</p></details><details open><summary>Project backup &amp; recovery</summary><div class="buttons"><button id="projectExport">Save full project</button><button id="projectImport">Restore project</button><button id="projectUndo" disabled>Undo last restore</button></div><input type="file" id="projectFile" accept="application/json" hidden><p id="projectState" class="small" role="status"></p><p class="small">Includes lineage, chart settings, four-card selections and review records. Restored approvals are archived for reference and require a new review. Keep an offline copy.</p></details></section></aside><section><div class="no-print"><div class="stats" id="stats"></div><div class="status" id="status" role="status"></div></div><section id="productionBar" class="no-print" aria-label="Card production"><div><strong id="productionTitle">Card production</strong><div id="cardPosition"></div></div><div class="buttons"><button id="previousCard">Previous</button><button id="nextCard">Next</button><button id="repeatCard">Four copies</button><button id="makeProof" class="primary">View print image</button></div></section><div id="art" class="preview"></div><section class="panel no-print" id="proofPanel" hidden><h2>Actual PNG proof</h2><p class="small" id="proofState" role="status"></p><img id="proofImage" alt="Rasterized pedigree print proof" hidden><div class="buttons"><button id="closeProof">Close image proof</button></div><p class="small">This is the same 300 DPI raster pipeline used for PNG export. A proof does not constitute approval or physical print testing.</p></section><section class="panel no-print" style="margin-top:14px"><h2>Evidence and audit</h2><section aria-label="Card revision review" style="margin-bottom:14px"><h2>Card revision review</h2><div id="reviewState" class="status" role="status"></div><label class="check"><input type="checkbox" id="requireReview">Require current card approval for production exports</label><div class="buttons"><button id="approve">Approve displayed card(s)</button><button id="revoke">Clear displayed approvals</button><button id="reviewLog">Export approval log</button></div><p id="reviewStorage" class="small"></p><p class="small">Approval records your review of this exact artwork and its current evidence; it does not certify historical ancestry or physical print quality. Changes to a card invalidate its approval.</p></section><div id="readability" class="status" style="margin-bottom:12px"></div><section class="status" style="margin-bottom:12px"><strong>Lineage research updates</strong><p class="small" id="researchState"></p><button id="applyResearch">Apply reviewed Bubblelicious update</button><p id="researchMessage" class="small" role="status"></p><button id="addEditions">Add missing Blue Mango print editions</button><p id="editionState" class="small" role="status"></p></section><details open><summary>Collection coverage &amp; research queue</summary><p class="small">Counts describe recorded ancestor positions, not genetic percentages. Missing branches are counted at the first unresolved relationship, not repeated for every downstream empty box.</p><div id="coverage" class="small"></div><div id="researchQueue" class="small"></div></details><div id="evidence" class="small"></div><details open><summary>Inspect ancestral positions</summary><p class="small">Select any chart cell or choose a position below to inspect its source relationship.</p><label for="inspectCard">Card</label><select id="inspectCard"></select><label for="inspectSlot">Ancestral position</label><select id="inspectSlot"></select><div id="slotInfo" class="status" aria-live="polite"></div><button id="editSource">Edit relationship source</button></details></section></section></main>
+</style><header><h1>DTF Genetics · Pedigree Studio</h1><p>Botanical Heritage / production studio 19.0</p></header><main><aside><section class="panel"><h2>Chart settings</h2><label for="cultivar">Cultivar</label><select id="cultivar"></select><label for="mode">Layout</label><select id="mode"><option value="single">Individual card</option><option value="four">Four-card print sheet</option></select><div id="sheetOptions" hidden><label>Four positions (top left to bottom right)</label><div class="sheetselect" id="sheetChoices"></div><button id="fillSheet" style="margin-top:8px">Fill all four with selected cultivar</button></div><label class="check"><input type="checkbox" id="reported">Include reported historical crosses *</label><label class="check"><input type="checkbox" id="sourceOnly" checked>Only user-confirmed or previously reviewed historical crosses</label><label class="check"><input type="checkbox" id="leaves" checked>Botanical corner artwork</label><label class="check"><input type="checkbox" id="scallops" checked>Fine scalloped rings</label><label class="check"><input type="checkbox" id="strict" checked>Require minimum 7 pt for ancestry exports</label><div class="buttons"><button class="primary" id="png">Save PNG</button><button id="svg">Save SVG</button><button id="print">Print four-up</button><button id="batch">Export all print sheets (SVG)</button><button id="package" class="primary">Build selected artwork package</button><button id="cancelPackage" hidden>Cancel package</button><div id="packageState" class="small" role="status" aria-live="polite"></div></div><details id="queuePanel" open><summary>Production queue</summary><p class="small">Select cards to export. Records with unresolved immediate parents cannot be selected. Historical gaps remain visible on otherwise valid cards.</p><div class="buttons"><button id="queueAll">Select eligible</button><button id="queueCurrent">Current card only</button><button id="queueClear">Clear</button></div><div id="queueList" role="group" aria-label="Cards to produce"></div><p id="queueState" class="small" role="status"></p></details><p class="small">Print landscape, 100% scale. Minimum 7 pt is enforced by default; turn it off only for proofing. The four-up sheet has a single shared cut line in each direction, no internal gutters.</p></section><section class="panel"><h2>Genetic record editor</h2><label for="record">Record</label><select id="record"></select><label for="left">Left parent (father when known)</label><input id="left" list="names"><label for="right">Right parent (mother when known)</label><input id="right" list="names"><datalist id="names"></datalist><label for="confidence">Evidence status</label><select id="confidence"><option value="confirmed">User confirmed</option><option value="supported">Previously researched</option><option value="reported">Reported / uncertain</option><option value="unknown">Unresolved</option></select><label class="check"><input id="roles" type="checkbox">Parental roles established</label><label for="note">Evidence / notes</label><textarea id="note" rows="3"></textarea><label for="sourceUrl">Historical evidence URL (HTTPS)</label><input id="sourceUrl" type="url" placeholder="https://…"><p id="sourceState" class="small"></p><div class="buttons"><button id="save" class="primary">Save record</button><button id="add">New record</button><button id="discard" disabled>Discard unsaved edits</button></div><div id="error" role="alert"></div><p id="draftState" class="small" role="status"></p><p id="storageState" class="small" role="status"></p><details open><summary>Existing Builder integration</summary><p id="identityState" class="small" role="status"></p><p class="small">Import a version 2 JSON backup from the Breeder Pedigree Builder. New lines are saved as unreviewed drafts; existing relationships are never overwritten.</p><div class="buttons"><button id="builderImport">Preview Builder backup</button><button id="builderApply" disabled>Save new draft lines</button></div><input type="file" id="builderFile" accept=".json,application/json" hidden><p id="builderState" class="small" role="status"></p><ul id="builderPreview" class="small" style="max-height:180px;overflow:auto"></ul></details><details><summary>Database management</summary><div class="buttons"><button id="export">Export records</button><button id="import">Import records</button><button id="reset">Restore initial records</button></div><input type="file" id="importFile" accept="application/json" hidden><p class="small">Changes are stored in this browser when storage is available. Export a backup before clearing browser data.</p></details><details open><summary>Project backup &amp; recovery</summary><div class="buttons"><button id="projectExport">Save full project</button><button id="projectImport">Restore project</button><button id="projectUndo" disabled>Undo last restore</button></div><input type="file" id="projectFile" accept="application/json" hidden><p id="projectState" class="small" role="status"></p><p class="small">Includes lineage, chart settings, four-card selections and review records. Restored approvals are archived for reference and require a new review. Keep an offline copy.</p></details></section></aside><section><div class="no-print"><div class="stats" id="stats"></div><div class="status" id="status" role="status"></div></div><section id="productionBar" class="no-print" aria-label="Card production"><div><strong id="productionTitle">Card production</strong><div id="cardPosition"></div></div><div class="buttons"><button id="previousCard">Previous</button><button id="nextCard">Next</button><button id="repeatCard">Four copies</button><button id="makeProof" class="primary">View print image</button></div></section><div id="art" class="preview"></div><section class="panel no-print" id="proofPanel" hidden><h2>Actual PNG proof</h2><p class="small" id="proofState" role="status"></p><img id="proofImage" alt="Rasterized pedigree print proof" hidden><div class="buttons"><button id="closeProof">Close image proof</button></div><p class="small">This is the same 300 DPI raster pipeline used for PNG export. A proof does not constitute approval or physical print testing.</p></section><section class="panel no-print" style="margin-top:14px"><h2>Evidence and audit</h2><section aria-label="Card revision review" style="margin-bottom:14px"><h2>Card revision review</h2><div id="reviewState" class="status" role="status"></div><label class="check"><input type="checkbox" id="requireReview">Require current card approval for production exports</label><div class="buttons"><button id="approve">Approve displayed card(s)</button><button id="revoke">Clear displayed approvals</button><button id="reviewLog">Export approval log</button></div><p id="reviewStorage" class="small"></p><p class="small">Approval records your review of this exact artwork and its current evidence; it does not certify historical ancestry or physical print quality. Changes to a card invalidate its approval.</p></section><div id="readability" class="status" style="margin-bottom:12px"></div><section class="status" style="margin-bottom:12px"><strong>Lineage research updates</strong><p class="small" id="researchState"></p><button id="applyResearch">Apply reviewed Bubblelicious update</button><p id="researchMessage" class="small" role="status"></p><button id="addEditions">Add missing Blue Mango print editions</button><p id="editionState" class="small" role="status"></p></section><details open><summary>Collection coverage &amp; research queue</summary><p class="small">Counts describe recorded ancestor positions, not genetic percentages. Missing branches are counted at the first unresolved relationship, not repeated for every downstream empty box.</p><div id="coverage" class="small"></div><div id="researchQueue" class="small"></div></details><div id="evidence" class="small"></div><details open><summary>Inspect ancestral positions</summary><p class="small">Select any chart cell or choose a position below to inspect its source relationship.</p><label for="inspectCard">Card</label><select id="inspectCard"></select><label for="inspectSlot">Ancestral position</label><select id="inspectSlot"></select><div id="slotInfo" class="status" aria-live="polite"></div><button id="editSource">Edit relationship source</button></details></section></section></main>
 <script>
 'use strict';
 const seed={};
@@ -72,20 +72,166 @@ function reviewedFor(n,r){const e=sourceFor(r),known=researched[n];return !!(e&&
 function confirmedFor(n,r){const b=Object.hasOwn(seed,n)?seed[n]:null;return !!(b&&r&&b.status==='confirmed'&&r.status==='confirmed'&&r.roles===b.roles&&signature(r)===signature(b));}
 function trustedFor(n,r){return confirmedFor(n,r)||reviewedFor(n,r);}
 function sourceFor(r){return r?.evidence&&r.evidence.cross===signature(r)&&validURL(r.evidence.url)?r.evidence:null}
+// BEGIN GENERATED IDENTITY REGISTRY
+const identityEngine=(()=>{
+// Stable identities for migration of legacy, name-keyed pedigree data.
+// This module deliberately stages imports; it cannot certify a relationship.
+const key=name=>String(name).trim().normalize('NFC').replace(/[’‘]/g,"'").toLowerCase();
+const validName=n=>typeof n==='string'&&n===n.trim()&&n.length>0&&n.length<=160&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(n);
+const validId=id=>typeof id==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
+const DEFAULT_ALIASES=Object.freeze([['Blue Glue','Blue Cali Glue F1'],['Blue Cali Glue','Blue Cali Glue F1'],['Blue Glue F1','Blue Cali Glue F1'],['Blueberry Bubblegum F1','Blue Bubblegum F1']]);
+const fail=message=>{throw new Error(message);};
+function indexOf(registry){
+ const byId=new Map(),byName=new Map();
+ for(const r of registry.records){
+  if(!validId(r.id)||byId.has(r.id)||!validName(r.name)||!Array.isArray(r.aliases)||r.aliases.some(a=>!validName(a)))fail('Invalid or duplicate identity');
+  byId.set(r.id,r);
+  for(const n of [r.name,...r.aliases]){
+   const k=key(n);if(byName.has(k)&&byName.get(k)!==r.id)fail('Ambiguous name or alias: '+n);
+   byName.set(k,r.id);
+  }
+ }
+ return {byId,byName};
+}
+function validateRegistry(registry){
+ if(!registry||registry.schema!==1||!Array.isArray(registry.records)||registry.records.length>10000)fail('Invalid registry schema');
+ const {byId}=indexOf(registry);
+ for(const r of registry.records){
+  if(!Array.isArray(r.parents)||r.parents.length!==2||r.parents.some(p=>p!==null&&!byId.has(p))||typeof r.roles!=='boolean'||typeof r.cultivar!=='boolean'||!['confirmed','supported','reported','unknown'].includes(r.status))fail('Invalid relationship: '+r.name);
+  if(r.roles&&r.parents.some(p=>p===null))fail('Established roles require both parents: '+r.name);
+ }
+ // Kahn traversal avoids stack overflow with long imported pedigrees.
+ const remaining=new Map(),children=new Map();
+ for(const r of registry.records){
+  const parents=[...new Set(r.parents.filter(p=>p!==null))];
+  remaining.set(r.id,parents.length);
+  for(const p of parents){if(!children.has(p))children.set(p,[]);children.get(p).push(r.id);}
+ }
+ const ready=[...remaining].filter(([,n])=>n===0).map(([id])=>id);
+ for(let i=0;i<ready.length;i++)for(const c of children.get(ready[i])||[]){const n=remaining.get(c)-1;remaining.set(c,n);if(n===0)ready.push(c);}
+ if(ready.length!==registry.records.length)fail('Ancestral cycle');
+ return registry;
+}
+function migrateStudioRecords(legacy,makeId,aliasPairs=DEFAULT_ALIASES){
+ if(!legacy||typeof legacy!=='object'||Array.isArray(legacy)||typeof makeId!=='function')fail('Invalid legacy registry or ID factory');
+ const entries=Object.entries(legacy);
+ if(entries.length>10000)fail('Registry too large');
+ const records=entries.map(([name,r])=>{
+  if(!validName(name)||!r||!Array.isArray(r.parents)||r.parents.length!==2||r.parents.some(p=>typeof p!=='string')||typeof r.roles!=='boolean'||typeof r.cultivar!=='boolean'||!['confirmed','supported','reported','unknown'].includes(r.status))fail('Invalid legacy record: '+name);
+  return {id:makeId(),name,aliases:[],parents:[null,null],roles:r.roles,cultivar:r.cultivar,status:r.status,legacyName:name};
+ });
+ const registry={schema:1,records};
+ const {byName}=indexOf(registry);
+ for(let i=0;i<entries.length;i++)records[i].parents=entries[i][1].parents.map(p=>{if(!p)return null;const id=byName.get(key(p));if(!id)fail('Missing parent: '+p);return id;});
+ // Only apply explicitly documented aliases, never combine existing records.
+ for(const [alias,target] of aliasPairs){
+  const targetId=byName.get(key(target));
+  if(!targetId)continue;
+  const existing=byName.get(key(alias));
+  if(existing&&existing!==targetId)fail('Alias conflicts with existing identity: '+alias);
+  if(!existing){records.find(r=>r.id===targetId).aliases.push(alias);byName.set(key(alias),targetId);}
+ }
+ return validateRegistry(registry);
+}
+function resolveIdentity(registry,name){
+ return indexOf(validateRegistry(registry)).byName.get(key(name))??null;
+}
+function renameIdentity(registry,id,newName){
+ validateRegistry(registry);
+ if(!validName(newName))fail('Invalid display name');
+ const next=structuredClone(registry);
+ const r=next.records.find(x=>x.id===id);if(!r)fail('Unknown identity');
+ if(key(r.name)!==key(newName))r.aliases=[...r.aliases.filter(a=>key(a)!==key(newName)),r.name];
+ r.name=newName;
+ return validateRegistry(next);
+}
+// Read existing Builder row order without granting trust or changing the registry.
+// Legacy builder A = seed parent, B = pollen parent; Studio L = pollen, R = seed.
+// Imported names that cannot be resolved require explicit identity review.
+function stageBuilderRow(registry,row){
+ const {byName,byId}=indexOf(validateRegistry(registry));
+ if(!row||![row.child,row.a,row.b].every(validName))fail('Invalid builder row');
+ const ids=[row.child,row.b,row.a].map(n=>byName.get(key(n))??null);
+ const [id,left,right]=ids;
+ const r=byId.get(id);
+ let disposition='review-required';
+ if(ids.some(v=>v===null))disposition='unresolved-identity';
+ else if(id===left||id===right)disposition='self-parenting';
+ else if(r.roles&&(r.parents[0]!==left||r.parents[1]!==right))disposition='ordered-parent-conflict';
+ else if(!r.roles&&r.parents.every(Boolean)&&JSON.stringify([...r.parents].sort())!==JSON.stringify([left,right].sort()))disposition='parent-conflict';
+ return {identityId:id,parents:[left,right],roles:true,disposition,sourceRecordId:typeof row.id==='string'?row.id:null,trust:'unreviewed'};
+}
+
+// Preserve IDs in the existing record payload so the same project backup restores them.
+function withIdentityIds(legacy,makeId,previous={}){
+ const entries=Object.entries(legacy);
+ const registry=migrateStudioRecords(legacy,()=>{
+  const [name,record]=entries.shift();
+  return record.identityId??(Object.hasOwn(previous,name)?previous[name].identityId:undefined)??makeId();
+ });
+ const result=structuredClone(legacy);
+ for(const r of registry.records)result[r.name].identityId=r.id;
+ return {records:result,registry};
+}
+const studioName=n=>validName(n)&&n.length<=100&&n.split(/\s+/).length<=12&&!/ {2,}|[^\S ]/u.test(n)&&!['__proto__','constructor','prototype','(Blank)'].includes(n);
+// Builder's actual JSON backup envelope: schema, version, records.
+// Existing records are immutable here. New lines remain drafts, never trusted.
+function previewBuilderBackup(legacy,backup,makeId){
+ if(!backup||backup.schema!=='dtf-breeder-pedigree'||backup.version!==2||!Array.isArray(backup.records)||backup.records.length>1000)fail('Unsupported Builder backup (expected version 2)');
+ const base=withIdentityIds(legacy,makeId),records=structuredClone(base.records);
+ const lookup=new Map();
+ for(const r of base.registry.records)for(const n of [r.name,...r.aliases])lookup.set(key(n),r.name);
+ const incoming=new Map(),results=[];
+ for(const row of backup.records){
+  if(!row||![row.child,row.a,row.b].every(studioName))fail('Invalid Builder line or parent name');
+  const child=lookup.get(key(row.child))??row.child;
+  const left=lookup.get(key(row.b))??row.b,right=lookup.get(key(row.a))??row.a;
+  if(key(child)===key(left)||key(child)===key(right))fail('Self-parenting: '+child);
+  if(Object.hasOwn(records,child)){
+   const r=records[child],pair=[left,right];
+   const same=r.roles?JSON.stringify(r.parents)===JSON.stringify(pair):JSON.stringify([...r.parents].sort())===JSON.stringify([...pair].sort());
+   results.push({name:child,parents:pair,disposition:same?'existing-preserved':'existing-conflict'});
+   continue;
+  }
+  const k=key(child),prior=incoming.get(k);
+  if(prior){
+   if(JSON.stringify(prior.parents)!==JSON.stringify([left,right]))fail('Conflicting incoming parentage: '+child);
+   continue;
+  }
+  incoming.set(k,{name:child,parents:[left,right]});
+  lookup.set(k,child);
+  results.push({name:child,parents:[left,right],disposition:'new-draft'});
+ }
+ // Resolve all incoming references after collecting the lines, including forward references.
+ for(const item of incoming.values()){
+  const parents=item.parents.map(n=>lookup.get(key(n))??n);
+  for(const n of parents)if(!Object.hasOwn(records,n)&&!incoming.has(key(n))){
+   Object.defineProperty(records,n,{value:{parents:['',''],status:'unknown',note:'Unresolved parent from Builder import.',roles:false,cultivar:false},enumerable:true,writable:true,configurable:true});
+   lookup.set(key(n),n);
+  }
+  Object.defineProperty(records,item.name,{value:{parents:parents.map(n=>lookup.get(key(n))??n),status:'reported',note:'Imported Builder record; line-level parent roles require review.',roles:true,cultivar:true},enumerable:true,writable:true,configurable:true});
+ }
+ const next=withIdentityIds(records,makeId,base.records);
+ return {records:next.records,results,added:incoming.size,conflicts:results.filter(r=>r.disposition==='existing-conflict').length};
+}
+
+return {withIdentityIds,previewBuilderBackup};
+})();
+// END GENERATED IDENTITY REGISTRY
 const $=id=>document.getElementById(id), clone=x=>JSON.parse(JSON.stringify(x));let db=clone(seed),storageMessage='Initial records loaded. Save changes or export a backup.';try{const old=localStorage.getItem('dtf-pedigree-v1');if(old){const x=JSON.parse(old),issues=validateDB(x);if(issues.length)throw Error(issues[0]);db=attachSources(x);storageMessage='Saved browser records loaded.'}}catch(e){storageMessage='Stored records unavailable or invalid; initial records shown. Export a backup before replacing stored data. '+e.message}
 function validName(n){return typeof n==='string'&&n.length>0&&n.length<=100&&n===n.trim()&&n.split(/\s+/).length<=12&&!/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(n)&&!/ {2,}|[^\S ]/u.test(n)&&!['__proto__','constructor','prototype','(Blank)'].includes(n)}
 function validateDB(d){const errors=[];if(!d||typeof d!=='object'||Array.isArray(d))return ['Invalid database'];for(const [n,r] of Object.entries(d)){if(!validName(n)||!r||!Array.isArray(r.parents)||r.parents.length!==2||r.parents.some(p=>typeof p!=='string'||(p!==''&&!validName(p)))||!['confirmed','supported','reported','unknown'].includes(r.status)||typeof r.note!=='string'||typeof r.roles!=='boolean'||typeof r.cultivar!=='boolean')errors.push('Invalid record: '+n);else {for(const p of r.parents)if(p&&!Object.hasOwn(d,p))errors.push('Missing parent record: '+p);if(r.evidence!=null&&(!validURL(r.evidence.url)||typeof r.evidence.label!=='string'||!['breeder','secondary','user-linked'].includes(r.evidence.kind)||typeof r.evidence.cross!=='string'||typeof r.evidence.checked!=='string'))errors.push('Invalid evidence: '+n);if(r.roles&&r.parents.some(p=>!p))errors.push('Established roles require two named parents: '+n)}}if(!Object.values(d).some(r=>r&&r.cultivar===true))errors.push('No cultivars');if(errors.length)return errors;let state=new Map();function visit(n){if(!n)return;if(state.get(n)===1){errors.push('Ancestral cycle: '+n);return}if(state.get(n)===2)return;state.set(n,1);for(const p of d[n].parents)visit(p);state.set(n,2)}for(const n of Object.keys(d))visit(n);return errors}
 function showStorage(){ $('storageState').textContent=storageMessage; }
-function persist(){try{writeProject();storageMessage='Changes saved in this browser. Export a backup for other devices.';showStorage();return true}catch(e){storageMessage='Changes are in memory only: browser storage failed. Export records now to avoid losing edits.';showStorage();return false}}
+function persist(){try{syncIdentityIds();writeProject();storageMessage='Changes saved in this browser. Export a backup for other devices.';showStorage();return true}catch(e){storageMessage='Changes are in memory only: browser storage failed. Export records now to avoid losing edits.';showStorage();return false}}
 function fillSelect(el,names,selected){el.replaceChildren(...names.map(n=>new Option(n,n)));if(names.includes(selected))el.value=selected;}
 let queueSelection=null;
 function eligibleForQueue(n){return !!(db[n]?.cultivar&&ancestry(n,$('reported').checked)[0].every(v=>v.name));}
 function queueNames(){return Object.keys(db).filter(n=>eligibleForQueue(n)&&(queueSelection===null||queueSelection.has(n)));}
 function refreshQueue(){const host=$('queueList');const selected=new Set(queueNames());const names=Object.keys(db).filter(n=>db[n].cultivar);host.replaceChildren(...names.map(n=>{const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=selected.has(n);input.disabled=!eligibleForQueue(n);input.setAttribute('aria-label',n);input.onchange=()=>{if(queueSelection===null)queueSelection=new Set(selected);if(input.checked)queueSelection.add(n);else queueSelection.delete(n);refreshQueue();};const txt=document.createElement('span');txt.textContent=n;if(input.disabled){const note=document.createElement('small');note.textContent='Blocked: unresolved immediate parents under current filter';txt.append(note);}label.append(input,txt);return label;}));$('queueState').textContent=`${selected.size} selected of ${names.length} records · ${Math.ceil(selected.size/4)} print sheet(s)`;$('package').disabled=$('cancelPackage').hidden===false||!selected.size;$('batch').disabled=!selected.size;}
-function refresh(){const lines=Object.keys(db).filter(n=>db[n].cultivar);fillSelect($('cultivar'),lines,$('cultivar').value);fillSelect($('record'),Object.keys(db).sort(),$('record').value||$('cultivar').value);$('names').replaceChildren(...Object.keys(db).map(n=>new Option(n,n)));for(const el of $('sheetChoices').children)fillSelect(el,[...lines,"(Blank)"],el.value||$('cultivar').value);loadRecord();render()}
+function refresh(){syncIdentityIds();const lines=Object.keys(db).filter(n=>db[n].cultivar);fillSelect($('cultivar'),lines,$('cultivar').value);fillSelect($('record'),Object.keys(db).sort(),$('record').value||$('cultivar').value);$('names').replaceChildren(...Object.keys(db).map(n=>new Option(n,n)));for(const el of $('sheetChoices').children)fillSelect(el,[...lines,"(Blank)"],el.value||$('cultivar').value);loadRecord();render()}
 for(let i=0;i<4;i++){$('sheetChoices').append(document.createElement('select'));$('sheetChoices').lastChild.setAttribute('aria-label','Card '+(i+1));$('sheetChoices').lastChild.onchange=render}
 let activeRecord='',baseline='';const editorIds=['left','right','confidence','roles','note','sourceUrl'];function editorSnapshot(){return JSON.stringify(editorIds.map(id=>$(id).type==='checkbox'?$(id).checked:$(id).value))}function dirty(){return !!activeRecord&&editorSnapshot()!==baseline}function updateDraft(){const changed=dirty();$('draftState').textContent=changed?'Unsaved record edits. Save or discard before producing cards.':'';$('discard').disabled=!changed;if(changed)clearProof();return changed}function guardDraft(){if(!updateDraft())return true;$('error').textContent='Save or discard the unsaved record edits first.';return false}for(const id of editorIds){$(id).addEventListener('input',updateDraft);$(id).addEventListener('change',updateDraft)}
-function loadRecord(){const r=db[$('record').value];if(!r)return;$('left').value=r.parents[0];$('right').value=r.parents[1];$('confidence').value=r.status;$('roles').checked=r.roles;$('note').value=r.note;const e=sourceFor(r);$('sourceUrl').value=e?.url||'';$('sourceState').textContent=e?`${e.label} · ${e.kind} · ${e.checked||'not independently checked'}`:confirmedFor($('record').value,r)?'Matches the bundled DTF line-level breeding record.':r.status==='confirmed'?'Local confirmation claim only; excluded from the reviewed-only filter.':'No linked evidence for this exact cross.';const rn=Object.hasOwn(researchNotes,$('record').value)?researchNotes[$('record').value]:null;if(rn){const a=document.createElement('a');a.href=rn.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=rn.label;$('sourceState').append(document.createElement('br'),rn.text+' ',a);}$('error').textContent='';activeRecord=$('record').value;baseline=editorSnapshot();updateDraft()}
+function loadRecord(){const r=db[$('record').value];if(!r)return;$('identityState').textContent=r.identityId?'Record ID: '+r.identityId:'Identity unresolved; check name or alias conflicts before import.';$('left').value=r.parents[0];$('right').value=r.parents[1];$('confidence').value=r.status;$('roles').checked=r.roles;$('note').value=r.note;const e=sourceFor(r);$('sourceUrl').value=e?.url||'';$('sourceState').textContent=e?`${e.label} · ${e.kind} · ${e.checked||'not independently checked'}`:confirmedFor($('record').value,r)?'Matches the bundled DTF line-level breeding record.':r.status==='confirmed'?'Local confirmation claim only; excluded from the reviewed-only filter.':'No linked evidence for this exact cross.';const rn=Object.hasOwn(researchNotes,$('record').value)?researchNotes[$('record').value]:null;if(rn){const a=document.createElement('a');a.href=rn.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=rn.label;$('sourceState').append(document.createElement('br'),rn.text+' ',a);}$('error').textContent='';activeRecord=$('record').value;baseline=editorSnapshot();updateDraft()}
 function ancestry(n,reported,sourceOnly=$('sourceOnly').checked){let prev=[{name:n,marked:false,source:'',branch:''}],rings=[];for(let k=0;k<5;k++){prev=prev.flatMap(p=>{const r=db[p.name];let ok=r&&r.status!=='unknown'&&(r.status!=='reported'||reported)&&(!sourceOnly||trustedFor(p.name,r));return (ok?r.parents:['','']).map((name,i)=>({name,marked:p.marked||!!(ok&&!trustedFor(p.name,r)),source:p.name,branch:p.branch+(i?'R':'L'),status:r?.status||'unknown'}))});rings.push(prev)}return rings}
 // Count ancestor positions and first blocked relationships, not unique genomes.
 function coverageFor(name,reported=$('reported').checked,sourceOnly=$('sourceOnly').checked){const rings=ancestry(name,reported,sourceOnly);const frontier=new Map();for(const [k,ring] of rings.entries()){for(const v of ring){if(v.name||!v.source)continue;const r=db[v.source];let why=!r||r.status==='unknown'?'Unresolved relationship':r.status==='reported'&&!reported?'Reported relationship excluded':sourceOnly&&!trustedFor(v.source,r)?'Not in reviewed source register':'Missing parent';const key=JSON.stringify([v.source,why]);if(!frontier.has(key))frontier.set(key,{name:v.source,reason:why,count:0,depth:k+1});frontier.get(key).count++;}}const known=rings.flat().filter(v=>v.name).length;return {name,known,unknown:62-known,marked:rings.flat().filter(v=>v.name&&v.marked).length,frontier:[...frontier.values()]};}
@@ -197,7 +343,7 @@ $('requireReview').onchange=updateReview;
 const PROJECT_KEY='dtf-pedigree-project-v1', PROJECT_FORMAT='dtf-pedigree-project', PROJECT_SCHEMA=1;
 const settingIds=['reported','sourceOnly','leaves','scallops','strict','requireReview'];
 let undoProject=null, archivedReviews=Object.create(null), projectReady=false;
-function projectSnapshot(){return {format:PROJECT_FORMAT,schema:PROJECT_SCHEMA,exportedAt:new Date().toISOString(),records:clone(db),reviews:clone(reviews),archivedReviews:clone(archivedReviews),settings:{cultivar:$('cultivar').value,record:$('record').value,mode:$('mode').value,sheet:[...$('sheetChoices').children].map(e=>e.value),...Object.fromEntries(settingIds.map(id=>[id,$(id).checked]))}};}
+function projectSnapshot(){syncIdentityIds();return {format:PROJECT_FORMAT,schema:PROJECT_SCHEMA,exportedAt:new Date().toISOString(),records:clone(db),reviews:clone(reviews),archivedReviews:clone(archivedReviews),settings:{cultivar:$('cultivar').value,record:$('record').value,mode:$('mode').value,sheet:[...$('sheetChoices').children].map(e=>e.value),...Object.fromEntries(settingIds.map(id=>[id,$(id).checked]))}};}
 function projectMessage(t){$('projectState').textContent=t;}
 function cleanLog(log,records){if(!log||typeof log!=='object'||Array.isArray(log))throw Error('Invalid approval register');const out=Object.create(null);for(const [name,r] of Object.entries(log)){if(!validName(name)||!r||typeof r.snapshot!=='string'||r.snapshot.length>1000000||typeof r.approvedAt!=='string'||!Number.isFinite(Date.parse(r.approvedAt))||r.version!==REVIEW_VERSION)throw Error('Invalid approval record: '+name);let snap;try{snap=JSON.parse(r.snapshot)}catch{throw Error('Invalid approval snapshot: '+name)}if(snap.name!==name||snap.version!==r.version)throw Error('Approval snapshot identity mismatch: '+name);if(Object.hasOwn(records,name)&&records[name].cultivar)out[name]=clone(r);}return out;}
 function validateProject(p){if(!p||p.format!==PROJECT_FORMAT||p.schema!==PROJECT_SCHEMA)throw Error('Unsupported project format or schema');const d=clone(p.records);const errors=validateDB(d);if(errors.length)throw Error(errors.join('; '));const q=p.settings;if(!q||!Object.hasOwn(d,q.cultivar)||!d[q.cultivar].cultivar||!Object.hasOwn(d,q.record)||!['single','four'].includes(q.mode)||!Array.isArray(q.sheet)||q.sheet.length!==4||q.sheet.some(n=>n!=='(Blank)'&&(!Object.hasOwn(d,n)||!d[n].cultivar))||settingIds.some(id=>typeof q[id]!=='boolean'))throw Error('Invalid project settings or card selections');return {records:d,reviews:cleanLog(p.reviews,d),archivedReviews:cleanLog(p.archivedReviews||{},d),settings:clone(q)};}
@@ -217,7 +363,54 @@ function updateResearch(){updateEditions();const eligible=canApplyResearch(),cur
 $('applyResearch').onclick=()=>{if(!guardDraft()||!canApplyResearch())return;if(!confirm('Apply the Nirvana breeder source to the unchanged Bubblelicious record? Existing card approvals may become stale.'))return;const next=clone(db);next.Bubblelicious=clone(seed.Bubblelicious);const errors=validateDB(next);if(errors.length){$('researchMessage').textContent=errors.join('; ');return;}db=next;refresh();const saved=persist();$('researchMessage').textContent=saved?'Reviewed source saved. Dependent card revisions must be reviewed again.':'Reviewed source applied in memory only. Save a full project backup.';};
 function saveSettings(){if(!projectReady)return;try{writeProject();}catch{projectMessage('Settings are in memory only: browser storage unavailable.');}}
 
-refresh();try{const stored=localStorage.getItem(PROJECT_KEY);if(stored){applyProject(validateProject(JSON.parse(stored)),true);storageMessage='Saved browser project loaded.';reviewStorage='Saved browser approvals loaded.';updateReview();projectMessage('Saved project recovered.');}else projectMessage('No full project saved yet. Legacy records and approvals retained.');}catch(e){projectMessage('Stored project unavailable or invalid. Legacy or initial records shown. '+e.message);}projectReady=true;for(const id of ['cultivar','mode','record',...settingIds])$(id).addEventListener('change',saveSettings);for(const e of $('sheetChoices').children)e.addEventListener('change',saveSettings);showStorage();window.studio={coverageFor,deepFrontier,projectSnapshot,validateProject,restoreProject,ancestry,validateDB,render,sourceFor,reviewedFor,exportOK,reviewRows,get reviews(){return clone(reviews)},get db(){return clone(db)}};
+
+// Browser integration. The old renderer remains name-keyed; IDs persist alongside records.
+let identityPrevious={},identityError='',pendingBuilder=null;
+function newIdentityId(){
+ if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID();
+ if(!globalThis.crypto?.getRandomValues)throw Error('Secure random ID generation unavailable');
+ return 'id-'+Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+}
+function syncIdentityIds(){
+ try{const next=identityEngine.withIdentityIds(db,newIdentityId,identityPrevious);db=next.records;identityPrevious=next.records;identityError='';return next.registry;}
+ catch(e){identityError=e.message;return null;}
+}
+function clearBuilderPreview(){pendingBuilder=null;$('builderApply').disabled=true;$('builderPreview').replaceChildren();}
+$('builderImport').onclick=()=>{if(guardDraft())$('builderFile').click();};
+$('builderFile').onchange=async()=>{
+ clearBuilderPreview();const file=$('builderFile').files[0];
+ try{
+  if(!file)return;
+  if(file.size>25*1024*1024)throw Error('Builder backup exceeds 25 MB');
+  const raw=JSON.parse(await file.text());
+  if(!guardDraft())return;
+  if(!syncIdentityIds())throw Error(identityError);
+  const snapshot=JSON.stringify(db);
+  const preview=identityEngine.previewBuilderBackup(db,raw,newIdentityId);
+  const errors=validateDB(preview.records);if(errors.length)throw Error(errors.join('; '));
+  pendingBuilder={...preview,snapshot};
+  $('builderPreview').replaceChildren(...preview.results.map(r=>{const li=document.createElement('li');li.textContent=r.name+' — '+r.disposition+' · '+r.parents.join(' × ');return li;}));
+  $('builderState').textContent=preview.added+' new draft line(s); '+preview.conflicts+' existing conflict(s) excluded. No records changed.';
+  $('builderApply').disabled=!preview.added;
+ }catch(e){$('builderState').textContent='Import preview rejected: '+e.message;}
+ finally{$('builderFile').value='';}
+};
+$('builderApply').onclick=()=>{
+ if(!pendingBuilder||!guardDraft())return;
+ if(JSON.stringify(db)!==pendingBuilder.snapshot){clearBuilderPreview();$('builderState').textContent='Records changed. Preview the backup again.';return;}
+ const next=pendingBuilder;
+ if(!confirm('Save '+next.added+' new draft lines? Existing records and conflicting rows will not be changed.'))return;
+ try{
+  const snapshot=projectSnapshot();snapshot.records=next.records;
+  validateProject(snapshot);
+  // Commit storage before mutating the active registry; a failed write leaves it unchanged.
+  localStorage.setItem(PROJECT_KEY,JSON.stringify(snapshot));
+ }catch(e){$('builderState').textContent='No records imported: '+e.message;return;}
+ db=next.records;clearBuilderPreview();refresh();
+ $('builderState').textContent=next.added+' draft line(s) imported and saved. Reviewed-only charts exclude these crosses until authorized review.';
+};
+
+refresh();try{const stored=localStorage.getItem(PROJECT_KEY);if(stored){applyProject(validateProject(JSON.parse(stored)),true);storageMessage='Saved browser project loaded.';reviewStorage='Saved browser approvals loaded.';updateReview();projectMessage('Saved project recovered.');}else projectMessage('No full project saved yet. Legacy records and approvals retained.');}catch(e){projectMessage('Stored project unavailable or invalid. Legacy or initial records shown. '+e.message);}projectReady=true;try{if(!identityError)writeProject();}catch(e){projectMessage('Identity IDs are in memory only: '+e.message);}for(const id of ['cultivar','mode','record',...settingIds])$(id).addEventListener('change',saveSettings);for(const e of $('sheetChoices').children)e.addEventListener('change',saveSettings);showStorage();window.studio={coverageFor,deepFrontier,projectSnapshot,validateProject,restoreProject,ancestry,validateDB,render,sourceFor,reviewedFor,exportOK,reviewRows,get reviews(){return clone(reviews)},get db(){return clone(db)}};
 
 // A single portable package avoids multi-download browser restrictions. ZIP uses STORE (no dependencies).
 const utf8=new TextEncoder();
