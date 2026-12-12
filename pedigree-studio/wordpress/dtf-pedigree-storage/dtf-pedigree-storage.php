@@ -169,7 +169,9 @@ function dtf_pedigree_get(WP_REST_Request $request) {
     if (is_wp_error($row)) { return $row; }
     if (!$row) { return dtf_pedigree_response(['revision' => 0, 'project' => null, 'hasPrevious' => false]); }
     $project = dtf_pedigree_verified_payload($row);
-    if (is_wp_error($project)) { return $project; }
+    if (is_wp_error($project)) {
+        return dtf_pedigree_error('invalid_storage', 'Stored project failed its integrity check. Recover the previous revision or restore an offline backup.', 503, ['currentRevision' => (int)$row['revision'], 'hasPrevious' => $row['previous_payload'] !== null]);
+    }
     return dtf_pedigree_response(['revision' => (int)$row['revision'], 'project' => $project, 'hasPrevious' => $row['previous_payload'] !== null, 'updatedAt' => $row['updated_at']]);
 }
 function dtf_pedigree_previous(WP_REST_Request $request) {
@@ -215,7 +217,10 @@ function dtf_pedigree_put(WP_REST_Request $request) {
         $changed = $wpdb->query($wpdb->prepare("INSERT INTO $table (owner_id, revision, payload, payload_hash, updated_at) VALUES (%d, 1, %s, %s, %s) ", $owner, $payload, $hash, $now));
         $wpdb->suppress_errors($previous_suppression);
     } else {
-        $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET previous_payload = payload, payload = %s, payload_hash = %s, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND revision = %d", $payload, $hash, $now, $owner, $revision));
+        // On recovery, preserve the last known valid backup rather than copying
+        // the corrupt current payload into the recovery slot.
+        $backup_assignment = is_wp_error($verified) ? '' : 'previous_payload = payload, ';
+        $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET ${backup_assignment}payload = %s, payload_hash = %s, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND revision = %d", $payload, $hash, $now, $owner, $revision));
     }
     if ($changed === false) {
         // A competing first insert may win the unique owner key. Distinguish
@@ -243,7 +248,7 @@ function dtf_pedigree_put(WP_REST_Request $request) {
     if (!hash_equals($hash, (string)$saved['payload_hash']) || $saved['payload'] !== $payload || is_wp_error(dtf_pedigree_verified_payload($saved))) {
         return dtf_pedigree_error('save_unverified', 'Stored content does not match the submitted project. Keep your local backup and reload.', 503);
     }
-    return dtf_pedigree_response(['revision' => $revision + 1, 'changed' => true, 'verified' => true]);
+    return dtf_pedigree_response(['revision' => $revision + 1, 'changed' => true, 'verified' => true, 'hasPrevious' => $saved['previous_payload'] !== null]);
 }
 add_action('rest_api_init', function () {
     register_rest_route(DTF_PEDIGREE_NS, '/project', [
