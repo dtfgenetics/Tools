@@ -1,5 +1,6 @@
 """Exercise the hosted client with a same-origin REST test double, not production credentials."""
 import json
+import re
 from playwright.sync_api import sync_playwright
 from browser_acceptance import serve
 def run(url):
@@ -36,7 +37,7 @@ def run(url):
                 state["writes"]+=1
                 route.fulfill(json={"revision":state["revision"],"changed":True})
         page.route("**/index.html",html)
-        page.route("**/wp-json/dtf-pedigree/v1/project**",rest)
+        page.route(re.compile(re.escape(config["endpoint"])+r"(?:/previous)?$"),rest)
         page.goto(url)
         page.wait_for_function("!!window.studio")
         assert page.locator("#privateStoragePanel").is_visible()
@@ -54,7 +55,9 @@ def run(url):
         page.wait_for_function("document.querySelector('#privateState').textContent.includes('revision 2')")
         assert state["writes"]==2 and state["revision"]==2
         page.locator("#privatePrevious").click()
-        page.wait_for_function("document.querySelector('#privateState').textContent.includes('Previous revision restored locally')")
+        page.wait_for_function("!document.querySelector('#privateLoad').disabled")
+        assert "Previous revision restored locally" in page.locator("#privateState").inner_text(), page.locator("#privateState").inner_text()
+        assert page.locator("#cultivar").input_value()==state["previous"]["settings"]["cultivar"]
         assert state["writes"]==2
         state["revision"]=3
         page.locator("#privateSave").click()
