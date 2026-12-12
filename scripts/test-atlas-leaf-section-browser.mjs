@@ -63,6 +63,8 @@ try {
    await page.click('#leaf-3d-launch');
    await page.waitForSelector('#leaf-3d-host canvas',{visible:true,timeout:15000});
    assert.ok(requests.length>0,'load pinned Three.js on demand');
+   assert.equal(await page.$eval('#leaf-3d-host',el=>el.dataset.tissueSolidCount),'6','six tissue regions have illustrative depth');
+   assert.ok(Number(await page.$eval('#leaf-3d-host',el=>el.dataset.tissueBoundaryWalls))>=24,'boundary walls built');
    const canvas=await page.$('#leaf-3d-host canvas');
    const box=await canvas.boundingBox();assert.ok(box.width>100&&box.height>100);
    // At initial camera position, the center of the palisade is above canvas center.
@@ -189,6 +191,27 @@ try {
    assert.match(await page.$eval('#scale-context',e=>e.textContent),/Leaf tissue view/);
    if(touch)await touchControl(page,'#leaf-tissue-controls button[data-tissue="palisade"]');else await page.click('#leaf-tissue-controls button[data-tissue="palisade"]');
    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
+   assert.equal(await page.$eval('#organ-workspace',el=>el.hidden),true,'deep tissue view avoids the redundant whole-plant diagram');
+   assert.equal(await page.$eval('#cell-detail',el=>el.hidden),true,'only the active scale is visible');
+   assert.equal(new URL(await page.$eval('#scale-next-cell',a=>a.href)).searchParams.get('level'),'cell','native link retains valid deeper-view destination');
+   if(touch)await touchControl(page,'#scale-next-cell');else await page.click('#scale-next-cell');
+   await page.waitForFunction(()=>new URL(location.href).searchParams.get('level')==='cell'&&!document.querySelector('#cell-detail').hidden,{timeout:10000});
+   assert.equal(new URL(page.url()).searchParams.get('level'),'cell');
+   assert.equal(await page.$eval('#leaf-tissue',el=>el.hidden),true);
+   assert.equal(await page.$eval('#cell-detail',el=>el.hidden),false);
+   if(touch)await touchControl(page,'#cell-3d-launch');else await page.click('#cell-3d-launch');
+   await page.waitForSelector('#cell-3d-host canvas',{visible:true,timeout:15000});
+   if(touch)await touchControl(page,'#cell-parts button[data-part="chloroplast"]');else await page.click('#cell-parts button[data-part="chloroplast"]');
+   assert.match(await page.$eval('#cell-status',el=>el.textContent),/Chloroplast/);
+   if(touch)await touchControl(page,'#scale-back-tissue');else await page.click('#scale-back-tissue');
+   await page.waitForFunction(()=>new URL(location.href).searchParams.get('level')==='tissue'&&!document.querySelector('#leaf-tissue').hidden,{timeout:10000});
+   assert.equal(new URL(page.url()).searchParams.get('level'),'tissue');
+   assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="palisade"]',el=>el.getAttribute('aria-pressed')),'true','tissue selection preserved across scales');
+   await page.goBack({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>!document.querySelector('#cell-detail').hidden);
+   await page.goForward({waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>!document.querySelector('#leaf-tissue').hidden);
+   console.log('Focused tissue → cell → preserved tissue selection and history passed at '+viewport.width+'x'+viewport.height);
    if(touch)await touchControl(page,'#return-to-plant');else await page.click('#return-to-plant');
    await page.waitForFunction(()=>document.querySelector('[data-plant-3d]')?.dataset.plantInspection==='leaf-module',{timeout:20000});
    console.log('Whole plant → leaf tissue → restored plant selection passed at '+viewport.width+'x'+viewport.height);
