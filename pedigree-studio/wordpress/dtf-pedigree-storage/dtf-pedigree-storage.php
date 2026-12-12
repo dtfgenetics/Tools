@@ -2,19 +2,42 @@
 /**
  * Plugin Name: DTF Pedigree Studio Private Storage
  * Description: Owner-scoped, revision-checked private project storage for Pedigree Studio.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) { exit; }
 
 const DTF_PEDIGREE_NS = 'dtf-pedigree/v1';
 const DTF_PEDIGREE_MAX_BYTES = 8388608;
+const DTF_PEDIGREE_DB_SCHEMA = 1;
+const DTF_PEDIGREE_SCHEMA_OPTION = 'dtf_pedigree_db_schema';
 
 function dtf_pedigree_table(): string {
     global $wpdb;
     return $wpdb->prefix . 'dtf_pedigree_projects';
 }
+function dtf_pedigree_schema_ready(): bool {
+    return (string)get_option(DTF_PEDIGREE_SCHEMA_OPTION, '') === (string)DTF_PEDIGREE_DB_SCHEMA;
+}
+function dtf_pedigree_verify_schema(): bool {
+    global $wpdb;
+    $table = dtf_pedigree_table();
+    $columns = $wpdb->get_results("SHOW COLUMNS FROM `$table`", ARRAY_A);
+    if (!is_array($columns) || $wpdb->last_error !== '') { return false; }
+    $by_name = array_column($columns, null, 'Field');
+    $expected = ['owner_id'=>'bigint','revision'=>'bigint','payload'=>'longtext','payload_hash'=>'char(64)','previous_payload'=>'longtext','updated_at'=>'datetime'];
+    foreach ($expected as $name => $type) {
+        if (!isset($by_name[$name]) || strpos(strtolower($by_name[$name]['Type']), $type) !== 0) { return false; }
+    }
+    $indexes = $wpdb->get_results("SHOW INDEX FROM `$table` WHERE Key_name = 'PRIMARY'", ARRAY_A);
+    return is_array($indexes) && $wpdb->last_error === '' && count($indexes) === 1
+        && $indexes[0]['Column_name'] === 'owner_id' && (int)$indexes[0]['Non_unique'] === 0;
+}
 function dtf_pedigree_install(): void {
+    // Never downgrade an installation created by a newer plugin version.
+    if ((int)get_option(DTF_PEDIGREE_SCHEMA_OPTION, 0) > DTF_PEDIGREE_DB_SCHEMA) {
+        wp_die('A newer pedigree database schema exists. Restore the matching plugin version.');
+    }
     global $wpdb;
     require_once ABSPATH . 'wp-admin/includes/upgrade.php';
     $table = dtf_pedigree_table();
@@ -28,6 +51,9 @@ function dtf_pedigree_install(): void {
         updated_at datetime NOT NULL,
         PRIMARY KEY  (owner_id)
     ) $charset;");
+    if (!dtf_pedigree_verify_schema()) { wp_die('Pedigree database schema could not be verified. No schema version was advanced.'); }
+    update_option(DTF_PEDIGREE_SCHEMA_OPTION, DTF_PEDIGREE_DB_SCHEMA, false);
+    if (!dtf_pedigree_schema_ready()) { wp_die('Pedigree schema version could not be saved.'); }
 }
 register_activation_hook(__FILE__, 'dtf_pedigree_install');
 
@@ -40,9 +66,11 @@ function dtf_pedigree_permission() {
     }
     // Version 0.1 deliberately grants access only to site administrators, each to
     // their own account. WordPress REST cookie authentication requires a nonce.
-    return current_user_can('manage_options')
-        ? true
-        : dtf_pedigree_error('forbidden', 'This account does not have pedigree storage access.', 403);
+    if (!current_user_can('manage_options')) {
+        return dtf_pedigree_error('forbidden', 'This account does not have pedigree storage access.', 403);
+    }
+    return dtf_pedigree_schema_ready() ? true
+        : dtf_pedigree_error('schema_required', 'Private storage requires a verified database upgrade. Open the WordPress Tools page.', 503);
 }
 function dtf_pedigree_name($value): bool {
     return is_string($value) && $value !== '' && strlen($value) <= 400
@@ -128,12 +156,20 @@ function dtf_pedigree_read_row(int $owner) {
     if ($wpdb->last_error !== '') { return dtf_pedigree_error('storage_unavailable', 'Private storage is unavailable.', 503); }
     return $row;
 }
+function dtf_pedigree_verified_payload(array $row) {
+    $project = json_decode($row['payload'] ?? '');
+    if (!dtf_pedigree_validate($project) || !is_string($row['payload_hash'] ?? null)
+        || !hash_equals($row['payload_hash'], dtf_pedigree_hash($project))) {
+        return dtf_pedigree_error('invalid_storage', 'Stored project failed its integrity check. Recover from a backup or previous revision.', 503);
+    }
+    return $project;
+}
 function dtf_pedigree_get(WP_REST_Request $request) {
     $row = dtf_pedigree_read_row(get_current_user_id());
     if (is_wp_error($row)) { return $row; }
     if (!$row) { return dtf_pedigree_response(['revision' => 0, 'project' => null, 'hasPrevious' => false]); }
-    $project = json_decode($row['payload']);
-    if (!dtf_pedigree_validate($project)) { return dtf_pedigree_error('invalid_storage', 'Stored project needs recovery.', 503); }
+    $project = dtf_pedigree_verified_payload($row);
+    if (is_wp_error($project)) { return $project; }
     return dtf_pedigree_response(['revision' => (int)$row['revision'], 'project' => $project, 'hasPrevious' => $row['previous_payload'] !== null, 'updatedAt' => $row['updated_at']]);
 }
 function dtf_pedigree_previous(WP_REST_Request $request) {
@@ -161,6 +197,14 @@ function dtf_pedigree_put(WP_REST_Request $request) {
     if (is_wp_error($row)) { return $row; }
     $current = $row ? (int)$row['revision'] : 0;
     if ($revision !== $current) { return dtf_pedigree_error('revision_conflict', 'Another save changed this project. Reload or export a backup before resolving.', 409, ['currentRevision' => $current]); }
+    if ($row) {
+        $verified = dtf_pedigree_verified_payload($row);
+        // A deliberate recovery may replace damaged current data, but never
+        // acknowledge an unchanged save when its actual stored bytes are invalid.
+        if (is_wp_error($verified) && hash_equals((string)$row['payload_hash'], $hash)) {
+            return $verified;
+        }
+    }
     if ($row && hash_equals($row['payload_hash'], $hash)) {
         return dtf_pedigree_response(['revision' => $current, 'changed' => false]);
     }
@@ -187,7 +231,19 @@ function dtf_pedigree_put(WP_REST_Request $request) {
         if (is_wp_error($latest)) { return $latest; }
         return dtf_pedigree_error('revision_conflict', 'Concurrent save detected; no overwrite was made.', 409, ['currentRevision' => $latest ? (int)$latest['revision'] : 0]);
     }
-    return dtf_pedigree_response(['revision' => $revision + 1, 'changed' => true]);
+    // Re-read the durable row before reporting success. A later writer may
+    // have advanced it already; never tell the client to reuse a stale revision.
+    $saved = dtf_pedigree_read_row($owner);
+    if (is_wp_error($saved) || !$saved) {
+        return dtf_pedigree_error('save_unverified', 'Save outcome could not be verified. Reload the account before retrying.', 503);
+    }
+    if ((int)$saved['revision'] !== $revision + 1) {
+        return dtf_pedigree_error('revision_conflict', 'The project changed after the save. Reload before editing.', 409, ['currentRevision' => (int)$saved['revision']]);
+    }
+    if (!hash_equals($hash, (string)$saved['payload_hash']) || $saved['payload'] !== $payload || is_wp_error(dtf_pedigree_verified_payload($saved))) {
+        return dtf_pedigree_error('save_unverified', 'Stored content does not match the submitted project. Keep your local backup and reload.', 503);
+    }
+    return dtf_pedigree_response(['revision' => $revision + 1, 'changed' => true, 'verified' => true]);
 }
 add_action('rest_api_init', function () {
     register_rest_route(DTF_PEDIGREE_NS, '/project', [
@@ -211,8 +267,24 @@ add_filter('rest_post_dispatch', function ($response, $server, $request) {
 add_action('admin_menu', function () {
     add_management_page('DTF Pedigree Studio', 'DTF Pedigree Studio', 'manage_options', 'dtf-pedigree-studio', function () {
         if (!current_user_can('manage_options')) { wp_die('Access denied.', '', ['response' => 403]); }
-        echo '<div class="wrap"><h1>DTF Pedigree Studio</h1><p><a class="button button-primary" href="' . esc_url(admin_url('admin-post.php?action=dtf_pedigree_studio')) . '">Open private Studio</a></p></div>';
+        echo '<div class="wrap"><h1>DTF Pedigree Studio</h1>';
+        if (!dtf_pedigree_schema_ready()) {
+            echo '<p>Private database needs installation or upgrade. Back up before continuing.</p><form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="dtf_pedigree_upgrade">';
+            wp_nonce_field('dtf_pedigree_upgrade');
+            submit_button('Verify and upgrade database');
+            echo '</form>';
+        } else {
+            echo '<p><a class="button button-primary" href="' . esc_url(admin_url('admin-post.php?action=dtf_pedigree_studio')) . '">Open private Studio</a></p>';
+        }
+        echo '</div>';
     });
+});
+add_action('admin_post_dtf_pedigree_upgrade', function () {
+    if (!current_user_can('manage_options')) { wp_die('Access denied.', '', ['response' => 403]); }
+    check_admin_referer('dtf_pedigree_upgrade');
+    dtf_pedigree_install();
+    wp_safe_redirect(admin_url('tools.php?page=dtf-pedigree-studio'));
+    exit;
 });
 add_action('admin_post_dtf_pedigree_studio', function () {
     if (!is_user_logged_in() || !current_user_can('manage_options')) { wp_die('Access denied.', '', ['response' => 403]); }
