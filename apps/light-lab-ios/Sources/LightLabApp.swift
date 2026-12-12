@@ -10,8 +10,11 @@ private struct DiagnosticEnvelope: Decodable {
     let schema: String
     let status: String
     let samples: [CaptureSample]
+    let exposureBasis: String?
     var window: RelativeWindow? {
-        guard schema == "thc-light-ios-bgra-series@1", status == "uncalibrated" else { return nil }
+        guard status == "uncalibrated",
+              schema == "thc-light-ios-bgra-series@1" ||
+                (schema == "thc-light-ios-locked-bgra-series@1" && exposureBasis == "synchronized-device-lock@1") else { return nil }
         return RelativeWindow(samples.map(\.relativeSignal))
     }
 }
