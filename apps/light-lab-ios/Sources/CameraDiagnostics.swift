@@ -61,6 +61,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var temporal = false
     private var shutter: AutomaticShutter?
     private var durationRetries = 0
+    private var acknowledgmentRetries = 0
     private var exposureSyncTime: CMTime?
     private var exifEvidence: [ExposureEvidence] = []
     private var startedAt = DispatchTime.now()
@@ -175,7 +176,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func cleanup() {
         token = UUID(); ready = false; frameLayout = nil; lastTimestamp = -1; shutter = nil
-        exposureSyncTime = nil; durationRetries = 0
+        exposureSyncTime = nil; durationRetries = 0; acknowledgmentRetries = 0
         exifEvidence = []
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
@@ -347,12 +348,14 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
     }
 
-    private func changeExposure(_ exposure: Exposure, token current: UUID, durationRetry: Bool = false) {
+    private func changeExposure(_ exposure: Exposure, token current: UUID, durationRetry: Bool = false,
+                                acknowledgmentRetry: Bool = false) {
         guard token == current, let device = device, let previous = series,
               let next = CaptureSeries(target: previous.target, requested: exposure) else { return }
         do {
             try device.lockForConfiguration()
-            if !durationRetry { durationRetries = 0 }
+            if !durationRetry && !acknowledgmentRetry { durationRetries = 0 }
+            if !acknowledgmentRetry { acknowledgmentRetries = 0 }
             series = next
             exifEvidence = []
             device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
@@ -367,7 +370,21 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func exposureApplied(_ time: CMTime, token current: UUID) {
         guard token == current else { return }
-        guard time.seconds.isFinite else { finish("Camera did not report an exposure synchronization time."); return }
+        guard time.seconds.isFinite else {
+            // Some physical devices return an unusable acknowledgment. Retry the
+            // real API twice, without inventing a buffer timestamp or accepting frames.
+            if shutter != nil, acknowledgmentRetries < 2, let requested = series?.requested {
+                acknowledgmentRetries += 1
+                ready = false; exposureSyncTime = nil
+                lastFrameIssue = "Waiting for a valid camera exposure acknowledgment."
+                update?("Retrying camera exposure…", nil, false)
+                queue.asyncAfter(deadline: .now() + 0.1) {
+                    self.changeExposure(requested, token: current, acknowledgmentRetry: true)
+                }
+                return
+            }
+            finish("Camera did not report an exposure synchronization time after bounded retries."); return
+        }
         exposureSyncTime = time; ready = true
     }
 
