@@ -1,6 +1,6 @@
 # DTF Genetics Pedigree Studio — production foundation
 
-This is the staged standalone card generator, not an additional public route. The existing canonical breeder-pedigree record editor and graph remain untouched. Do not publish this studio or private breeder data until an authenticated integration and migration plan are approved. The included registry comprises the previously documented line-level chart records, not private plant IDs.
+This is the staged standalone card generator, not an additional public route. The canonical breeder-pedigree editor retains its route and graph, with an ordered-parent conflict fix in this draft. Do not publish this studio or private breeder data until an authenticated integration and migration plan are approved. The included registry comprises the previously documented line-level chart records, not private plant IDs.
 
 ## Development sequence and acceptance
 
@@ -12,3 +12,10 @@ This is the staged standalone card generator, not an additional public route. Th
 6. **Integration and release** — bridge existing canonical breeder-pedigree records without silent overwrites; keep research data private; add authenticated studio access through approved hosting and synchronize through existing Tools-to-Thc release process. Verify exact commit CI, live route, backup/rollback and seed purchasing remains disabled. Only distribute approved card revisions.
 
 The current source is deliberately outside site/public-route-patch. A subsequent integration PR must establish access controls, storage and release packaging before it is exposed. Do not merge or deploy based solely on the focused Node checks.
+
+## Registry migration and privacy increment
+
+- `registry/identity-registry.mjs` migrates legacy names to caller-provided permanent IDs, preserves ordered parents and repeated ancestors, rejects conflicting aliases/cycles, and stages Builder rows without granting evidence trust. The migration is not yet connected to browser storage or the renderer; do not treat the new registry as authoritative until transactional persistence, evidence migration, and UI integration pass.
+- Existing Builder A/B records keep seed/pollen order; conflicting legacy rows remain visible for correction. Deletion and clearing now require successful storage writes.
+- Selected artwork archives exclude full project backups, private notes and unselected cultivar names. Keep private backups separate; the selected ancestry itself is still disclosed in the artwork manifest.
+- Run `node pedigree-studio/integration.test.mjs` and `node pedigree-studio/registry/identity-registry.test.mjs` in addition to the provenance test. Native browser and physical-print qualification are still required.
