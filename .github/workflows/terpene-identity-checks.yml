@@ -9,6 +9,9 @@ on:
       - 'scripts/terpene-structure-assets.py'
       - 'scripts/test_terpene_assets.py'
       - 'scripts/terpene-catalog-structure-check.py'
+      - 'scripts/test-terpene-model-viewer-v1.mjs'
+      - 'site/public-route-patch/terpene-atlas/terpene-model-viewer-v1.mjs'
+      - 'site/public-route-patch/terpene-atlas/data/terpene-models-v1.json'
       - 'site/public-route-patch/terpene-atlas/data/terpene-catalog-v1.json'
       - 'site/public-route-patch/terpene-atlas/molecules/**'
       - '.github/workflows/terpene-identity-checks.yml'
@@ -40,6 +43,7 @@ jobs:
       - run: node --test scripts/terpene-identity-core.test.mjs
       - run: python -m unittest discover -s scripts -p test_terpene_structure.py
       - run: python -m unittest discover -s scripts -p test_terpene_assets.py
+      - run: node --test scripts/test-terpene-model-viewer-v1.mjs
       - run: python scripts/terpene-catalog-structure-check.py
       - name: Acquire review-only candidates
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.acquire) || (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == 'terpene-acquire-review' && github.event.pull_request.head.repo.full_name == github.repository) }}
