@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {migrateStudioRecords,resolveIdentity,renameIdentity,stageBuilderRow,validateRegistry} from './identity-registry.mjs';
+import {migrateStudioRecords,resolveIdentity,renameIdentity,stageBuilderRow,validateRegistry,withIdentityIds,previewBuilderBackup} from './identity-registry.mjs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const js=html.split('<script>')[1].split('</script>')[0];
 const context=vm.createContext({URL});
@@ -39,3 +39,28 @@ assert.throws(()=>validateRegistry(cyclic),/Ancestral cycle/);
 assert.throws(()=>migrateStudioRecords(legacy,()=> 'duplicate'),/duplicate identity/);
 assert.deepEqual(legacy,JSON.parse(vm.runInContext('JSON.stringify(seed)',context)));
 console.log('Identity migration verified for '+registry.records.length+' legacy records; aliases, role conflicts, repeated parents, immutable rename and cycles checked.');
+
+const moduleSource=fs.readFileSync(new URL('./identity-registry.mjs',import.meta.url),'utf8');
+assert.ok(js.includes('// BEGIN GENERATED IDENTITY REGISTRY\nconst identityEngine=(()=>{\n'+moduleSource.replace(/^export /gm,'')+'\nreturn {withIdentityIds,previewBuilderBackup};\n})();\n// END GENERATED IDENTITY REGISTRY\n'),'Standalone registry code must match the tested module');
+const identified=withIdentityIds(legacy,makeId);
+const restored=withIdentityIds(JSON.parse(JSON.stringify(identified.records)),makeId);
+for(const n of Object.keys(legacy))assert.equal(restored.records[n].identityId,identified.records[n].identityId);
+const backup={schema:'dtf-breeder-pedigree',version:2,records:[
+ {child:'New example',a:'Somango XXL',b:'Blue Glue'},
+ {child:'Blue Mango F1',a:'Blueberry Butcher',b:'Somango XXL'},
+ {child:'Another example',a:'New example',b:'Unknown founder'}
+]};
+const preview=previewBuilderBackup(identified.records,backup,makeId);
+assert.equal(preview.added,2);
+assert.equal(preview.conflicts,1);
+assert.deepEqual(preview.records['New example'].parents,['Blue Cali Glue F1','Somango XXL']);
+assert.equal(preview.records['New example'].status,'reported');
+assert.equal(preview.records['Unknown founder'].status,'unknown');
+assert.deepEqual(preview.records['Blue Mango F1'],identified.records['Blue Mango F1']);
+assert.ok(!Object.hasOwn(identified.records,'New example'));
+assert.throws(()=>previewBuilderBackup(identified.records,{...backup,records:[{child:'X',a:'Y',b:'Somango XXL'},{child:'Y',a:'X',b:'Somango XXL'}]},makeId),/Ancestral cycle/);
+assert.throws(()=>previewBuilderBackup(identified.records,{...backup,version:3},makeId),/Unsupported/);
+assert.ok(js.includes('localStorage.setItem(PROJECT_KEY,JSON.stringify(snapshot));'));
+assert.ok(js.includes('db=next.records;clearBuilderPreview();refresh();'));
+assert.ok(js.includes('if(initialProjectValid&&!identityError'));
+console.log('Persistent IDs, Builder import preview, draft provenance, standalone parity and preservation guards passed.');
