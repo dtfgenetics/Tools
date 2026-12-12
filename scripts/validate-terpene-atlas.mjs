@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import {validateProfile,populationComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
 
 const root = process.cwd();
@@ -13,6 +14,7 @@ const requiredFiles = [
   'terpene-atlas-v1.css',
   'terpene-atlas-v1.js',
   'terpene-search-v1.mjs',
+  'terpene-profile-v1.mjs',
   'data/terpene-schema-v1.json',
   'data/sources-v1.json',
   'data/terpene-catalog-v1.json',
@@ -197,6 +199,28 @@ if (catalog?.compounds) {
   for (const [name,check] of tests) if(!check()) errors.push(`Terpene search regression: ${name}`);
 }
 
+const fixture={"sampleId":"test","displayName":"test","source":"test source","matrix":"inflorescence","method":"GC-MS","unit":"ppm","basis":"dry mass","measurements":[{"compoundId":"beta-myrcene","value":0}]};
+const profileChecks=[
+["measured zero",()=>validateProfile(fixture).length===0],
+["non-object",()=>validateProfile(null).length>0],
+["non-array",()=>validateProfile({...fixture,measurements:{}}).length>0],
+["null row",()=>validateProfile({...fixture,measurements:[null]}).length>0],
+["negative",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:-1}]}).length>0],
+["numeric string",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:'1'}]}).length>0],
+["infinity",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:Infinity}]}).length>0],
+["below LOD",()=>validateProfile({...fixture,measurements:[{compoundId:'x',qualifier:'below-LOD',lod:1}]}).length===0],
+["censored zero",()=>validateProfile({...fixture,measurements:[{compoundId:'x',qualifier:'not-tested',value:0}]}).length>0],
+["invalid limit ordering",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:1,lod:3,loq:2}]}).length>0],
+["duplicate",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:1},{compoundId:'x',value:2}]}).length>0],
+["percent bound",()=>validateProfile({...fixture,unit:'percent-w-w',measurements:[{compoundId:'x',value:101}]}).length>0],
+["missing source",()=>validateProfile({...fixture,source:{}}).length>0],
+["matching population metadata",()=>populationComparisonAllowed(fixture,fixture)],
+["matrix mismatch",()=>!populationComparisonAllowed(fixture,{...fixture,matrix:'extract'})],
+["method unknown",()=>!populationComparisonAllowed(fixture,{...fixture,method:undefined})],
+["basis unknown",()=>!populationComparisonAllowed(fixture,{...fixture,basis:undefined})]
+];
+for(const [name,check] of profileChecks)if(!check())errors.push('Sample profile regression: '+name);
+for(const profile of profiles?.profiles||[])for(const error of validateProfile(profile))errors.push('Stored profile: '+error);
 if (errors.length) {
   console.error(`Terpene Atlas validation failed with ${errors.length} issue(s):`);
   for (const error of errors) console.error(` - ${error}`);
