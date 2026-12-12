@@ -1,0 +1,197 @@
+<?php
+/**
+ * Plugin Name: DTF Pedigree Studio Private Storage
+ * Description: Owner-scoped, revision-checked private project storage for Pedigree Studio.
+ * Version: 0.1.0
+ * Requires PHP: 8.0
+ */
+if (!defined('ABSPATH')) { exit; }
+
+const DTF_PEDIGREE_NS = 'dtf-pedigree/v1';
+const DTF_PEDIGREE_MAX_BYTES = 8388608;
+
+function dtf_pedigree_table(): string {
+    global $wpdb;
+    return $wpdb->prefix . 'dtf_pedigree_projects';
+}
+function dtf_pedigree_install(): void {
+    global $wpdb;
+    require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+    $table = dtf_pedigree_table();
+    $charset = $wpdb->get_charset_collate();
+    dbDelta("CREATE TABLE $table (
+        owner_id bigint(20) unsigned NOT NULL,
+        revision bigint(20) unsigned NOT NULL,
+        payload longtext NOT NULL,
+        payload_hash char(64) NOT NULL,
+        previous_payload longtext NULL,
+        updated_at datetime NOT NULL,
+        PRIMARY KEY  (owner_id)
+    ) $charset;");
+}
+register_activation_hook(__FILE__, 'dtf_pedigree_install');
+
+function dtf_pedigree_error(string $code, string $message, int $status, array $data = []): WP_Error {
+    return new WP_Error('dtf_pedigree_' . $code, $message, ['status' => $status] + $data);
+}
+function dtf_pedigree_permission() {
+    if (!is_user_logged_in()) {
+        return dtf_pedigree_error('auth_required', 'Sign in to access a private pedigree project.', 401);
+    }
+    // Version 0.1 deliberately grants access only to site administrators, each to
+    // their own account. WordPress REST cookie authentication requires a nonce.
+    return current_user_can('manage_options')
+        ? true
+        : dtf_pedigree_error('forbidden', 'This account does not have pedigree storage access.', 403);
+}
+function dtf_pedigree_name($value): bool {
+    return is_string($value) && $value !== '' && strlen($value) <= 400
+        && $value === trim($value) && !in_array($value, ['__proto__','constructor','prototype','(Blank)'], true)
+        && !preg_match('/[\x00-\x1f\x7f]/', $value);
+}
+function dtf_pedigree_validate($project): bool {
+    if (!is_object($project) || ($project->format ?? null) !== 'dtf-pedigree-project'
+        || ($project->schema ?? null) !== 1 || !is_object($project->records ?? null)
+        || !is_object($project->settings ?? null) || !is_object($project->reviews ?? null)
+        || !is_object($project->archivedReviews ?? null)) { return false; }
+    $records = get_object_vars($project->records);
+    if (!$records || count($records) > 10000) { return false; }
+    $ids = []; $remaining = []; $children = []; $cultivars = [];
+    foreach ($records as $name => $r) {
+        $name = (string)$name;
+        if (!dtf_pedigree_name($name) || !is_object($r)
+            || !is_array($r->parents ?? null) || count($r->parents) !== 2
+            || !is_bool($r->roles ?? null) || !is_bool($r->cultivar ?? null)
+            || !is_string($r->note ?? null)
+            || !in_array($r->status ?? null, ['confirmed','supported','reported','unknown'], true)) { return false; }
+        $id = $r->identityId ?? null;
+        if (!is_string($id) || !preg_match('/^[A-Za-z0-9_-]{1,128}$/D', $id)
+            || in_array($id, ['__proto__','constructor','prototype'], true) || isset($ids[$id])) { return false; }
+        $ids[$id] = true;
+        if ($r->cultivar) { $cultivars[$name] = true; }
+        $parents = [];
+        foreach ($r->parents as $p) {
+            if (!is_string($p) || ($p !== '' && (!dtf_pedigree_name($p) || !array_key_exists($p, $records)))) { return false; }
+            if ($p === '') { if ($r->roles) { return false; } continue; }
+            $parents[$p] = true;
+        }
+        $remaining[$name] = count($parents);
+        foreach ($parents as $p => $_) { $children[$p][] = $name; }
+    }
+    $ready = [];
+    foreach ($remaining as $name => $count) { if ($count === 0) { $ready[] = $name; } }
+    for ($i = 0; $i < count($ready); $i++) {
+        foreach ($children[$ready[$i]] ?? [] as $child) {
+            if (--$remaining[$child] === 0) { $ready[] = $child; }
+        }
+    }
+    if (count($ready) !== count($records) || !$cultivars) { return false; }
+    $s = $project->settings;
+    if (!is_string($s->cultivar ?? null) || !isset($cultivars[$s->cultivar])
+        || !is_string($s->record ?? null) || !isset($records[$s->record])
+        || !in_array($s->mode ?? null, ['single','four'], true)
+        || !is_array($s->sheet ?? null) || count($s->sheet) !== 4) { return false; }
+    foreach ($s->sheet as $name) {
+        if (!is_string($name) || ($name !== '(Blank)' && !isset($cultivars[$name]))) { return false; }
+    }
+    foreach (['reported','sourceOnly','leaves','scallops','strict','requireReview'] as $flag) {
+        if (!is_bool($s->$flag ?? null)) { return false; }
+    }
+    // Approval/evidence payloads are private client records, not server-issued certification.
+    return true;
+}
+function dtf_pedigree_canonical($value) {
+    if (is_object($value)) {
+        $props = get_object_vars($value); ksort($props, SORT_STRING);
+        $out = new stdClass();
+        foreach ($props as $key => $child) { $out->{$key} = dtf_pedigree_canonical($child); }
+        return $out;
+    }
+    if (is_array($value)) { return array_map('dtf_pedigree_canonical', $value); }
+    return $value;
+}
+function dtf_pedigree_hash(object $project): string {
+    $copy = clone $project;
+    unset($copy->exportedAt);
+    return hash('sha256', json_encode(dtf_pedigree_canonical($copy), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+}
+function dtf_pedigree_response(array $payload, int $status = 200): WP_REST_Response {
+    $response = new WP_REST_Response($payload, $status);
+    $response->header('Cache-Control', 'private, no-store, max-age=0');
+    $response->header('Vary', 'Cookie, Authorization');
+    return $response;
+}
+function dtf_pedigree_read_row(int $owner) {
+    global $wpdb;
+    $table = dtf_pedigree_table();
+    $row = $wpdb->get_row($wpdb->prepare("SELECT revision, payload, payload_hash, previous_payload, updated_at FROM $table WHERE owner_id = %d", $owner), ARRAY_A);
+    if ($wpdb->last_error !== '') { return dtf_pedigree_error('storage_unavailable', 'Private storage is unavailable.', 503); }
+    return $row;
+}
+function dtf_pedigree_get(WP_REST_Request $request) {
+    $row = dtf_pedigree_read_row(get_current_user_id());
+    if (is_wp_error($row)) { return $row; }
+    if (!$row) { return dtf_pedigree_response(['revision' => 0, 'project' => null, 'hasPrevious' => false]); }
+    $project = json_decode($row['payload']);
+    if (!dtf_pedigree_validate($project)) { return dtf_pedigree_error('invalid_storage', 'Stored project needs recovery.', 503); }
+    return dtf_pedigree_response(['revision' => (int)$row['revision'], 'project' => $project, 'hasPrevious' => $row['previous_payload'] !== null, 'updatedAt' => $row['updated_at']]);
+}
+function dtf_pedigree_previous(WP_REST_Request $request) {
+    $row = dtf_pedigree_read_row(get_current_user_id());
+    if (is_wp_error($row)) { return $row; }
+    if (!$row || $row['previous_payload'] === null) { return dtf_pedigree_error('no_previous', 'No previous revision is available.', 404); }
+    $project = json_decode($row['previous_payload']);
+    if (!dtf_pedigree_validate($project)) { return dtf_pedigree_error('invalid_storage', 'Previous project needs recovery.', 503); }
+    return dtf_pedigree_response(['revision' => (int)$row['revision'] - 1, 'currentRevision' => (int)$row['revision'], 'project' => $project]);
+}
+function dtf_pedigree_put(WP_REST_Request $request) {
+    global $wpdb;
+    $raw = $request->get_body();
+    if (strlen($raw) > DTF_PEDIGREE_MAX_BYTES) { return dtf_pedigree_error('too_large', 'Project exceeds the 8 MiB storage limit.', 413); }
+    $input = json_decode($raw, false, 64);
+    if (!is_object($input) || !is_int($input->expectedRevision ?? null) || $input->expectedRevision < 0
+        || !dtf_pedigree_validate($input->project ?? null)) { return dtf_pedigree_error('invalid_project', 'Invalid revision or project payload.', 400); }
+    $owner = get_current_user_id(); // Never accept an owner ID from the request.
+    $revision = $input->expectedRevision;
+    $project = $input->project;
+    $payload = json_encode($project, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (!is_string($payload)) { return dtf_pedigree_error('invalid_project', 'Cannot encode project.', 400); }
+    $hash = dtf_pedigree_hash($project);
+    $row = dtf_pedigree_read_row($owner);
+    if (is_wp_error($row)) { return $row; }
+    $current = $row ? (int)$row['revision'] : 0;
+    if ($revision !== $current) { return dtf_pedigree_error('revision_conflict', 'Another save changed this project. Reload or export a backup before resolving.', 409, ['currentRevision' => $current]); }
+    if ($row && hash_equals($row['payload_hash'], $hash)) {
+        return dtf_pedigree_response(['revision' => $current, 'changed' => false]);
+    }
+    $table = dtf_pedigree_table(); $now = gmdate('Y-m-d H:i:s');
+    // One atomic SQL statement per save. Preserve the old payload before changing it.
+    if (!$row) {
+        $changed = $wpdb->query($wpdb->prepare("INSERT INTO $table (owner_id, revision, payload, payload_hash, updated_at) VALUES (%d, 1, %s, %s, %s) ON DUPLICATE KEY UPDATE owner_id = owner_id", $owner, $payload, $hash, $now));
+    } else {
+        $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET previous_payload = payload, payload = %s, payload_hash = %s, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND revision = %d", $payload, $hash, $now, $owner, $revision));
+    }
+    if ($changed === false) { return dtf_pedigree_error('storage_unavailable', 'Project was not saved.', 503); }
+    if ($changed !== 1) {
+        $latest = dtf_pedigree_read_row($owner);
+        if (is_wp_error($latest)) { return $latest; }
+        return dtf_pedigree_error('revision_conflict', 'Concurrent save detected; no overwrite was made.', 409, ['currentRevision' => $latest ? (int)$latest['revision'] : 0]);
+    }
+    return dtf_pedigree_response(['revision' => $revision + 1, 'changed' => true]);
+}
+add_action('rest_api_init', function () {
+    register_rest_route(DTF_PEDIGREE_NS, '/project', [
+        ['methods' => 'GET', 'callback' => 'dtf_pedigree_get', 'permission_callback' => 'dtf_pedigree_permission'],
+        ['methods' => 'PUT', 'callback' => 'dtf_pedigree_put', 'permission_callback' => 'dtf_pedigree_permission'],
+    ]);
+    register_rest_route(DTF_PEDIGREE_NS, '/project/previous', [
+        'methods' => 'GET', 'callback' => 'dtf_pedigree_previous', 'permission_callback' => 'dtf_pedigree_permission',
+    ]);
+});
+add_filter('rest_post_dispatch', function ($response, $server, $request) {
+    if (strpos($request->get_route(), '/' . DTF_PEDIGREE_NS . '/') === 0) {
+        $response->header('Cache-Control', 'private, no-store, max-age=0');
+        $response->header('Vary', 'Cookie, Authorization');
+    }
+    return $response;
+}, 10, 3);
