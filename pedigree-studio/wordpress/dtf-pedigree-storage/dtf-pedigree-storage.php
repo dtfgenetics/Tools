@@ -167,11 +167,21 @@ function dtf_pedigree_put(WP_REST_Request $request) {
     $table = dtf_pedigree_table(); $now = gmdate('Y-m-d H:i:s');
     // One atomic SQL statement per save. Preserve the old payload before changing it.
     if (!$row) {
-        $changed = $wpdb->query($wpdb->prepare("INSERT INTO $table (owner_id, revision, payload, payload_hash, updated_at) VALUES (%d, 1, %s, %s, %s) ON DUPLICATE KEY UPDATE owner_id = owner_id", $owner, $payload, $hash, $now));
+        $previous_suppression = $wpdb->suppress_errors(true);
+        $changed = $wpdb->query($wpdb->prepare("INSERT INTO $table (owner_id, revision, payload, payload_hash, updated_at) VALUES (%d, 1, %s, %s, %s) ", $owner, $payload, $hash, $now));
+        $wpdb->suppress_errors($previous_suppression);
     } else {
         $changed = $wpdb->query($wpdb->prepare("UPDATE $table SET previous_payload = payload, payload = %s, payload_hash = %s, revision = revision + 1, updated_at = %s WHERE owner_id = %d AND revision = %d", $payload, $hash, $now, $owner, $revision));
     }
-    if ($changed === false) { return dtf_pedigree_error('storage_unavailable', 'Project was not saved.', 503); }
+    if ($changed === false) {
+        // A competing first insert may win the unique owner key. Distinguish
+        // this from a database failure without exposing database diagnostics.
+        $latest = dtf_pedigree_read_row($owner);
+        if (!$row && !is_wp_error($latest) && $latest) {
+            return dtf_pedigree_error('revision_conflict', 'Concurrent first save detected; no overwrite was made.', 409, ['currentRevision' => (int)$latest['revision']]);
+        }
+        return dtf_pedigree_error('storage_unavailable', 'Project was not saved.', 503);
+    }
     if ($changed !== 1) {
         $latest = dtf_pedigree_read_row($owner);
         if (is_wp_error($latest)) { return $latest; }
@@ -195,3 +205,26 @@ add_filter('rest_post_dispatch', function ($response, $server, $request) {
     }
     return $response;
 }, 10, 3);
+
+// The production ZIP will include studio.html copied from the canonical source.
+// Never expose a nonce in the public standalone page or in URL parameters.
+add_action('admin_menu', function () {
+    add_management_page('DTF Pedigree Studio', 'DTF Pedigree Studio', 'manage_options', 'dtf-pedigree-studio', function () {
+        if (!current_user_can('manage_options')) { wp_die('Access denied.', '', ['response' => 403]); }
+        echo '<div class="wrap"><h1>DTF Pedigree Studio</h1><p><a class="button button-primary" href="' . esc_url(admin_url('admin-post.php?action=dtf_pedigree_studio')) . '">Open private Studio</a></p></div>';
+    });
+});
+add_action('admin_post_dtf_pedigree_studio', function () {
+    if (!is_user_logged_in() || !current_user_can('manage_options')) { wp_die('Access denied.', '', ['response' => 403]); }
+    $path = __DIR__ . '/studio.html';
+    if (!is_readable($path)) { wp_die('The qualified Studio application bundle is missing.', '', ['response' => 503]); }
+    $html = file_get_contents($path);
+    if (!is_string($html) || substr_count($html, '<script>') !== 1) { wp_die('Invalid Studio bundle.', '', ['response' => 503]); }
+    $config = wp_json_encode(['endpoint' => rest_url(DTF_PEDIGREE_NS . '/project'), 'nonce' => wp_create_nonce('wp_rest')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    nocache_headers();
+    header('Content-Type: text/html; charset=UTF-8');
+    header('Cache-Control: private, no-store, max-age=0');
+    header('X-Frame-Options: SAMEORIGIN');
+    echo str_replace('<script>', '<script type="application/json" id="dtf-private-config">' . $config . '</script><script>', $html);
+    exit;
+});
