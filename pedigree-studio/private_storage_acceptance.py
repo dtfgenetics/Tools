@@ -36,7 +36,7 @@ def run(url):
                 state["writes"]+=1
                 route.fulfill(json={"revision":state["revision"],"changed":True})
         page.route("**/index.html",html)
-        page.route("**/wp-json/dtf-pedigree/v1/project*",rest)
+        page.route("**/wp-json/dtf-pedigree/v1/project**",rest)
         page.goto(url)
         page.wait_for_function("!!window.studio")
         assert page.locator("#privateStoragePanel").is_visible()
