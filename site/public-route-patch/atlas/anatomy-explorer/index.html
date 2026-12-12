@@ -76,16 +76,24 @@ function describeScale(level){
  });
 }
 function readScale(){return new URLSearchParams(location.search).get('level')||'overview';}
-describeScale(readScale());
-window.addEventListener('popstate',()=>describeScale(readScale()));
+function syncScaleLinks(){
+ for(const a of document.querySelectorAll('[data-scale-level]')){
+  const level=a.dataset.scaleLevel,u=new URL(location.href);
+  u.searchParams.set('level',level);
+  u.hash=level==='overview'?'scale-navigation':scalePanels[level].id;
+  a.href=u.pathname+u.search+u.hash;
+ }
+}
+describeScale(readScale());syncScaleLinks();
+window.addEventListener('popstate',()=>{describeScale(readScale());syncScaleLinks();});
 document.querySelectorAll('[data-scale-level]').forEach(a=>a.addEventListener('click',event=>{
- if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ if((event.button>0&&!event.pointerType)||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
  event.preventDefault();
  const level=a.dataset.scaleLevel,url=new URL(location.href);
  url.searchParams.set('level',level);
  url.hash=level==='overview'?'scale-navigation':scalePanels[level].id;
  if(url.href!==location.href)history.pushState(null,'',url);
- describeScale(level);
+ describeScale(level);syncScaleLinks();
  const destination=level==='overview'?document.getElementById('scale-navigation'):scalePanels[level];
  destination.scrollIntoView({block:'start',behavior:'instant'});
  const heading=destination.querySelector('h2');

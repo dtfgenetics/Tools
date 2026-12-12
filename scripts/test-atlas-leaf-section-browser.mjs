@@ -193,7 +193,9 @@ try {
    assert.match(await page.$eval('#leaf-tissue-status',e=>e.textContent),/Palisade mesophyll/);
    assert.equal(await page.$eval('#organ-workspace',el=>el.hidden),true,'deep tissue view avoids the redundant whole-plant diagram');
    assert.equal(await page.$eval('#cell-detail',el=>el.hidden),true,'only the active scale is visible');
+   assert.equal(new URL(await page.$eval('#scale-next-cell',a=>a.href)).searchParams.get('level'),'cell','native link retains valid deeper-view destination');
    if(touch)await touchControl(page,'#scale-next-cell');else await page.click('#scale-next-cell');
+   await page.waitForFunction(()=>new URL(location.href).searchParams.get('level')==='cell'&&!document.querySelector('#cell-detail').hidden,{timeout:10000});
    assert.equal(new URL(page.url()).searchParams.get('level'),'cell');
    assert.equal(await page.$eval('#leaf-tissue',el=>el.hidden),true);
    assert.equal(await page.$eval('#cell-detail',el=>el.hidden),false);
@@ -202,6 +204,7 @@ try {
    if(touch)await touchControl(page,'#cell-parts button[data-part="chloroplast"]');else await page.click('#cell-parts button[data-part="chloroplast"]');
    assert.match(await page.$eval('#cell-status',el=>el.textContent),/Chloroplast/);
    if(touch)await touchControl(page,'#scale-back-tissue');else await page.click('#scale-back-tissue');
+   await page.waitForFunction(()=>new URL(location.href).searchParams.get('level')==='tissue'&&!document.querySelector('#leaf-tissue').hidden,{timeout:10000});
    assert.equal(new URL(page.url()).searchParams.get('level'),'tissue');
    assert.equal(await page.$eval('#leaf-tissue-controls button[data-tissue="palisade"]',el=>el.getAttribute('aria-pressed')),'true','tissue selection preserved across scales');
    await page.goBack({waitUntil:'domcontentloaded'});
