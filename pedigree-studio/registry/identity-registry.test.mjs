@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {migrateStudioRecords,resolveIdentity,renameIdentity,stageBuilderRow,validateRegistry,withIdentityIds,previewBuilderBackup} from './identity-registry.mjs';
+import {migrateStudioRecords,resolveIdentity,renameIdentity,stageBuilderRow,validateRegistry,withIdentityIds,previewBuilderBackup,buildIdentityGraph,ancestryByIdentity,validateIdentityRecords,canonicalIdentityName} from './identity-registry.mjs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const js=html.split('<script>')[1].split('</script>')[0];
 const context=vm.createContext({URL});
@@ -41,7 +41,7 @@ assert.deepEqual(legacy,JSON.parse(vm.runInContext('JSON.stringify(seed)',contex
 console.log('Identity migration verified for '+registry.records.length+' legacy records; aliases, role conflicts, repeated parents, immutable rename and cycles checked.');
 
 const moduleSource=fs.readFileSync(new URL('./identity-registry.mjs',import.meta.url),'utf8');
-assert.ok(js.includes('// BEGIN GENERATED IDENTITY REGISTRY\nconst identityEngine=(()=>{\n'+moduleSource.replace(/^export /gm,'')+'\nreturn {withIdentityIds,previewBuilderBackup};\n})();\n// END GENERATED IDENTITY REGISTRY\n'),'Standalone registry code must match the tested module');
+assert.ok(js.includes('// BEGIN GENERATED IDENTITY REGISTRY\nconst identityEngine=(()=>{\n'+moduleSource.replace(/^export /gm,'')+'\nreturn {withIdentityIds,previewBuilderBackup,buildIdentityGraph,ancestryByIdentity,validateIdentityRecords,canonicalIdentityName};\n})();\n// END GENERATED IDENTITY REGISTRY\n'),'Standalone registry code must match the tested module');
 const identified=withIdentityIds(legacy,makeId);
 const restored=withIdentityIds(JSON.parse(JSON.stringify(identified.records)),makeId);
 for(const n of Object.keys(legacy))assert.equal(restored.records[n].identityId,identified.records[n].identityId);
@@ -64,3 +64,25 @@ assert.ok(js.includes('localStorage.setItem(PROJECT_KEY,JSON.stringify(snapshot)
 assert.ok(js.includes('db=next.records;clearBuilderPreview();refresh();'));
 assert.ok(js.includes('if(initialProjectValid&&!identityError'));
 console.log('Persistent IDs, Builder import preview, draft provenance, standalone parity and preservation guards passed.');
+
+const graph=buildIdentityGraph(identified.records);
+assert.equal(canonicalIdentityName(graph,'Blue Glue'),'Blue Cali Glue F1');
+assert.equal(canonicalIdentityName(graph,'unknown accession'),null);
+const trust=(name,r)=>r.status==='confirmed'||r.status==='supported';
+for(const r of Object.values(identified.records).filter(r=>r.cultivar)){
+ assert.ok(r.identityId);
+}
+for(const [name,record] of Object.entries(identified.records).filter(([,r])=>r.cultivar)){
+ const rings=ancestryByIdentity(graph,name,false,true,trust);
+ assert.deepEqual(rings.map(r=>r.length),[2,4,8,16,32]);
+ assert.deepEqual(rings[0].map(r=>r.name),record.parents);
+ for(const ring of rings)for(const slot of ring)if(slot.name)assert.equal(slot.id,identified.records[slot.name].identityId);
+}
+const f4=ancestryByIdentity(graph,'Blue Mango F4',false,true,trust);
+assert.equal(f4[0][0].id,f4[0][1].id);
+assert.notEqual(f4[0][0].branch,f4[0][1].branch);
+const corrupt=structuredClone(identified.records);corrupt['Blue Mango F1'].identityId=corrupt['Blue Mango F2'].identityId;
+assert.throws(()=>validateIdentityRecords(corrupt),/duplicate identity/);
+assert.throws(()=>buildIdentityGraph(corrupt),/duplicate identity/);
+assert.equal(validateIdentityRecords(legacy).records.length,Object.keys(legacy).length);
+console.log('All card editions now resolve through ID edges; repeated ancestors and invalid identity rejection verified.');
