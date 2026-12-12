@@ -1,0 +1,42 @@
+name: Pedigree Studio browser acceptance
+on:
+  pull_request:
+    paths:
+      - 'pedigree-studio/**'
+      - 'site/public-route-patch/breeder-pedigree/**'
+      - '.github/workflows/pedigree-studio-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pedigree-studio-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    name: Pedigree Studio (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps ${{ matrix.browser }}
+      - name: Run production acceptance
+        run: python pedigree-studio/browser_acceptance.py --engine ${{ matrix.browser }} --output "${{ runner.temp }}/pedigree-proofs"
+      - name: Save generated print proofs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pedigree-proofs-${{ matrix.browser }}
+          path: ${{ runner.temp }}/pedigree-proofs
+          if-no-files-found: ignore
