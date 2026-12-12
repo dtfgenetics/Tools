@@ -231,7 +231,17 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                     return
                 }
             }
-            rejectFrame("Exposure mismatch: requested \(series.requested.seconds)s / ISO \(series.requested.iso), frame \(seconds)s / ISO \(iso), device \(device.exposureDuration.seconds)s / ISO \(device.iso)."); return
+            // Inspect only allowlisted numeric sensitivity tags. Never include the
+            // full EXIF dictionary, which can contain unrelated/private metadata.
+            let sensitivity = [kCGImagePropertyExifSensitivityType, kCGImagePropertyExifISOSpeed,
+                               kCGImagePropertyExifStandardOutputSensitivity,
+                               kCGImagePropertyExifRecommendedExposureIndex, kCGImagePropertyExifExposureIndex]
+                .map { key -> String in
+                    let name = key as String
+                    guard let value = exif[name] as? NSNumber, value.doubleValue.isFinite else { return name + "=missing" }
+                    return name + "=" + String(value.doubleValue)
+                }.joined(separator: ", ")
+            rejectFrame("Exposure mismatch: requested \(series.requested.seconds)s / ISO \(series.requested.iso), frame \(seconds)s / ISO \(iso), device \(device.exposureDuration.seconds)s / ISO \(device.iso). Sensitivity metadata: \(sensitivity)."); return
         }
         guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
             rejectFrame("Camera frame could not be read."); return
