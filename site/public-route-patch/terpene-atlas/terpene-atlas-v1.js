@@ -1,5 +1,6 @@
 import {formulaDerivedProperties} from '../assets/thc-chemistry-formula-v1.mjs';
 import {buildTerpeneSearchIndex,searchTerpenes} from './terpene-search-v1.mjs';
+import {validateProfile,populationComparisonAllowed} from './terpene-profile-v1.mjs';
 const state={searchIndex:[],catalog:null,sources:null,population:null,profiles:null,factors:null,evidence:null,query:'',family:'all',scope:'all',factorCategory:'all'};
 const $=(s)=>document.querySelector(s);
 const esc=(v='')=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -156,16 +157,6 @@ function resolveProfileMeasurement(row,known){
   if(norm){const item=known.get(norm.normalized);return{item,mode:'normalized-name',identityResolution:norm.identityResolution||'partial',reportedName:reported,norm};}
   return{item:null,mode:'unmapped',identityResolution:'unresolved',reportedName:reported||row.compoundId||'unmapped analyte'};
 }
-function validateProfile(profile){
-  const errors=[];
-  for(const key of ['sampleId','displayName','source','matrix','method','unit','measurements']) if(profile?.[key]===undefined||profile?.[key]===null||profile?.[key]==='')errors.push(`Missing ${key}`);
-  if(!Array.isArray(profile?.measurements)||profile.measurements.length===0)errors.push('measurements must be a non-empty array');
-  for(const [index,row] of (profile?.measurements||[]).entries()){
-    if(!row.compoundId&&!row.reportedName&&!row.analyte&&!row.name&&!row.compoundName)errors.push(`measurement ${index+1}: provide compoundId or reported analyte name`);
-    if(row.value===undefined&&row.qualifier===undefined)errors.push(`measurement ${index+1}: provide value or qualifier`);
-  }
-  return errors;
-}
 function renderImportedProfile(profile){
   const errors=validateProfile(profile);
   const status=$('[data-profile-status]'),result=$('[data-profile-result]');
@@ -174,16 +165,16 @@ function renderImportedProfile(profile){
     result.hidden=true;return;
   }
   const known=new Map(state.catalog.compounds.map(x=>[x.id,x]));
-  const unit=String(profile.unit||'').trim(),canComparePopulation=unit.toLowerCase()==='ppm';
+  const unit=String(profile.unit||'').trim(),canComparePopulation=populationComparisonAllowed(profile,state.population);
   status.innerHTML=`<strong>${esc(profile.displayName)}</strong><p>${esc(profile.sampleId)} · ${esc(profile.matrix)} · ${esc(profile.method)} · ${esc(profile.unit)}</p>`;
   const rows=profile.measurements.map(row=>{
     const resolved=resolveProfileMeasurement(row,known),item=resolved.item;
-    const resultText=row.value!==undefined?`${esc(row.value)} ${esc(profile.unit)}`:esc(row.qualifier||'reported');
+    const resultText=row.value!==undefined&&row.value!==null?`${esc(row.qualifier||'')} ${esc(row.value)} ${esc(profile.unit)}`:esc(row.qualifier||'reported');
     const identityStatus=resolved.mode==='unmapped'?'unmapped analyte':resolved.identityResolution==='resolved'?'identity resolved':resolved.identityResolution==='unresolved'?'mapped · identity unresolved':resolved.mode==='normalized-name'?'normalized · identity partial':'mapped · identity review needed';
     const label=item?.canonicalName||resolved.reportedName||row.compoundId;
     const original=resolved.mode==='normalized-name'&&resolved.reportedName?`<br><small>reported as: ${esc(resolved.reportedName)}</small>`:'';
     let populationContext='No mapped population record.';
-    if(!canComparePopulation) populationContext='Not compared: Atlas population data are ppm and this profile uses '+unit+'.';
+    if(!canComparePopulation) populationContext='Not compared: matching unit, matrix, analytical method and measurement basis are required.';
     else if(item){
       const population=populationFor(item.id)[0];
       if(population){
@@ -193,7 +184,7 @@ function renderImportedProfile(profile){
     }
     return `<tr><td>${esc(label)}${original}</td><td>${resultText}</td><td>${esc(identityStatus)}</td><td>${esc(populationContext)}</td></tr>`;
   }).join('');
-  result.innerHTML=`<h3>Measured sample</h3><p><strong>Source:</strong> ${esc(typeof profile.source==='string'?profile.source:JSON.stringify(profile.source))}</p><table><thead><tr><th>Compound</th><th>Result</th><th>Atlas status</th><th>Atlas population context</th></tr></thead><tbody>${rows}</tbody></table><p class="population-note">Population context is descriptive, not a cultivar target or acceptance range. This browser view never converts laboratory units: n=79 population statistics are shown only when the imported profile already reports ppm. Compare only compatible matrices, methods, units, and reporting conventions. Name normalization preserves the original reported analyte label and never infers unreported stereochemistry.</p>`;
+  result.innerHTML=`<h3>Measured sample</h3><p><strong>Source:</strong> ${esc(typeof profile.source==='string'?profile.source:JSON.stringify(profile.source))}</p><table><thead><tr><th>Compound</th><th>Result</th><th>Atlas status</th><th>Atlas population context</th></tr></thead><tbody>${rows}</tbody></table><p class="population-note">Population context is descriptive, not a cultivar target or acceptance range. This browser view never converts laboratory units: n=79 population statistics are shown only when unit, matrix, analytical method and measurement basis are documented and match. The current aggregate source lacks some required metadata. Compare only compatible matrices, methods, units, and reporting conventions. Name normalization preserves the original reported analyte label and never infers unreported stereochemistry.</p>`;
   result.hidden=false;
 }
 function filtered(){
@@ -265,6 +256,6 @@ $('[data-compound-dialog]')?.addEventListener('click',e=>{if(e.target===e.curren
 $('[data-compound-dialog]')?.addEventListener('close',clearCompoundUrl);
 $('[data-profile-file]')?.addEventListener('change',async e=>{
   const file=e.target.files?.[0]; if(!file)return;
-  try{const profile=JSON.parse(await file.text());renderImportedProfile(profile);}
+  try{if(!state.catalog)throw new Error('Atlas data not ready');if(file.size>5*1024*1024)throw new Error('Profile exceeds 5 MB limit');const profile=JSON.parse(await file.text());renderImportedProfile(profile);}
   catch(error){$('[data-profile-status]').innerHTML=`<strong>Profile rejected</strong><p>Invalid JSON: ${esc(error.message)}</p>`; $('[data-profile-result]').hidden=true;}
 });
