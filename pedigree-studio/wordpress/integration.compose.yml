@@ -28,12 +28,12 @@ services:
       WORDPRESS_DB_PASSWORD: fixture-db-only
       WORDPRESS_CONFIG_EXTRA: |
         define('WP_ENVIRONMENT_TYPE', 'local');
-        define('WP_DEBUG', false);
         define('DISABLE_WP_CRON', true);
     volumes:
       - wp_data:/var/www/html
   cli:
     image: wordpress:cli-php8.3
+    entrypoint: ["wp"]
     user: "33:33"
     environment:
       WORDPRESS_DB_HOST: db:3306
