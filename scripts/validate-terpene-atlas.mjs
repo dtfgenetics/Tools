@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import {loadAtlasDatasets} from '../site/public-route-patch/terpene-atlas/terpene-data-loader-v1.mjs';
 import {validateProfile,populationComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
 
@@ -15,6 +16,7 @@ const requiredFiles = [
   'terpene-atlas-v1.js',
   'terpene-search-v1.mjs',
   'terpene-profile-v1.mjs',
+  'terpene-data-loader-v1.mjs',
   'terpene-model-viewer-v1.mjs',
   'data/terpene-models-v1.json',
   'data/terpene-schema-v1.json',
@@ -223,6 +225,19 @@ const profileChecks=[
 ];
 for(const [name,check] of profileChecks)if(!check())errors.push('Sample profile regression: '+name);
 for(const profile of profiles?.profiles||[])for(const error of validateProfile(profile))errors.push('Stored profile: '+error);
+// Dataset isolation regressions run in the canonical gate.
+const loaderSpec={core:{path:'core',valid:x=>Array.isArray(x.items)},optional:{path:'optional',valid:x=>Array.isArray(x.items)}};
+const loaderGood={items:[1]},loaderEmpty={items:[]};
+const loaderCases=[
+  ['successful datasets',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>loaderGood);return r.data.core===loaderGood&&r.data.optional===loaderGood&&Object.keys(r.failures).length===0;}],
+  ['optional HTTP failure',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>{if(p==='optional')throw Error('HTTP 503');return loaderGood;});return r.data.core===loaderGood&&!r.data.optional&&r.failures.optional==='HTTP 503';}],
+  ['invalid optional shape',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>p==='optional'?{}:loaderGood);return !!r.data.core&&!r.data.optional&&!!r.failures.optional;}],
+  ['empty valid data distinct from failure',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>loaderEmpty);return r.data.optional.items.length===0&&!r.failures.optional;}],
+  ['required data failure retained',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>{if(p==='core')throw Error('offline');return loaderGood;});return !r.data.core&&!!r.data.optional&&r.failures.core==='offline';}],
+  ['malformed null data',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>null);return Object.keys(r.data).length===0&&Object.keys(r.failures).length===2;}]
+];
+for(const [name,check] of loaderCases)if(!await check())errors.push('Terpene data loading regression: '+name);
+
 if (errors.length) {
   console.error(`Terpene Atlas validation failed with ${errors.length} issue(s):`);
   for (const error of errors) console.error(` - ${error}`);
