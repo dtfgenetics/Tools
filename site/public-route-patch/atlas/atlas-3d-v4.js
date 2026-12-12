@@ -10,7 +10,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.7';
+export const PLANT_ATLAS_V4_VERSION = '4.2.8';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -212,30 +212,66 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     new THREE.Vector3(0.05, -1.78, 0.04),
   ];
   const rootAxis = new THREE.CatmullRomCurve3(rootAxisPoints);
-  roots.add(tubeBetween(rootAxisPoints, 0.088, rootMaterial, 28, 10, 0.16));
+  const primaryRoot = tubeBetween(rootAxisPoints, 0.088, rootMaterial, 28, 10, 0.16);
+  primaryRoot.name = 'PrimaryRoot';
+  roots.add(primaryRoot);
+  // A separate deterministic stream keeps the existing above-ground specimen stable.
+  const rootDetailRandom = createSeededRandom(0xf17e008);
+  const rootParentLinks = [];
+  const addRootBranch = (name, points, radius, segments, sides, tipRatio, parent, t) => {
+    const mesh = tubeBetween(points, radius, rootMaterial, segments, sides, tipRatio);
+    mesh.name = name;
+    rootParentLinks.push({ mesh, parent, t });
+    roots.add(mesh);
+    return mesh;
+  };
   const majorRootCount = isTouch ? 14 : 22;
   const finePerMajor = isTouch ? 4 : 6;
   for (let i = 0; i < majorRootCount; i += 1) {
     const angle = (i / majorRootCount) * Math.PI * 2 + (random() - 0.5) * 0.3;
     const yStart = -0.2 - random() * 0.95;
-    const start = rootAxis.getPointAt((0.12 - yStart) / 1.9);
+    const rootT = (0.12 - yStart) / 1.9;
+    const start = rootAxis.getPointAt(rootT);
     random(); random(); // Retain the seeded sequence used by the remaining specimen.
     const length = 0.82 + random() * 1.05;
     const end = new THREE.Vector3(Math.cos(angle) * length, yStart - 0.45 - random() * 0.62, Math.sin(angle) * length);
     const mid = start.clone().lerp(end, 0.52).add(new THREE.Vector3((random() - 0.5) * 0.3, (random() - 0.5) * 0.2, (random() - 0.5) * 0.3));
     const parentPoints = [start, mid, end];
-    const parentCurve = new THREE.CatmullRomCurve3(parentPoints);
-    roots.add(tubeBetween(parentPoints, 0.02 + random() * 0.03, rootMaterial, 17, 6, 0.12));
+    const lateral = addRootBranch('LateralRoot', parentPoints, 0.02 + random() * 0.03, 17, 6, 0.12, primaryRoot, rootT);
+    const parentCurve = lateral.geometry.parameters.path;
     for (let j = 0; j < finePerMajor; j += 1) {
       const t = 0.18 + (j / finePerMajor) * 0.7;
       const branchStart = parentCurve.getPointAt(t);
       const sideAngle = angle + (random() > 0.5 ? 1 : -1) * (0.48 + random() * 0.9);
       const branchLength = 0.3 + random() * 0.55;
       const branchEnd = branchStart.clone().add(new THREE.Vector3(Math.cos(sideAngle) * branchLength, -0.18 - random() * 0.3, Math.sin(sideAngle) * branchLength));
-      roots.add(tubeBetween([branchStart, branchStart.clone().lerp(branchEnd, 0.55).add(new THREE.Vector3(0, -0.055, 0)), branchEnd], 0.005 + random() * 0.007, rootMaterial, 10, 5, 0.18));
+      const fineRadius = 0.005 + random() * 0.007;
+      const fine = addRootBranch('FineRoot', [branchStart, branchStart.clone().lerp(branchEnd, 0.55).add(new THREE.Vector3(0, -0.055, 0)), branchEnd], fineRadius, 10, 5, 0.18, lateral, t);
+      // Illustrative third-order roots, not microscopic root hairs. Limit added
+      // meshes to half the fine-root count on both quality tiers.
+      if (j % 2 === 0) {
+        const detailT = 0.42 + rootDetailRandom() * 0.26;
+        const detailStart = fine.geometry.parameters.path.getPointAt(detailT);
+        const detailAngle = sideAngle + (rootDetailRandom() < 0.5 ? -1 : 1) * (0.7 + rootDetailRandom() * 0.65);
+        const detailLength = 0.10 + rootDetailRandom() * 0.12;
+        const detailEnd = detailStart.clone().add(new THREE.Vector3(Math.cos(detailAngle) * detailLength, -0.06 - rootDetailRandom() * 0.08, Math.sin(detailAngle) * detailLength));
+        const detailMid = detailStart.clone().lerp(detailEnd, 0.55).add(new THREE.Vector3(0, -0.02, 0));
+        addRootBranch('ThirdOrderRoot', [detailStart, detailMid, detailEnd], fineRadius * 0.24, 6, 4, 0.12, fine, detailT);
+      }
     }
   }
   model.add(roots);
+  // Measure the first tube-ring center against the actual parent curve. Store only
+  // numeric diagnostics, keeping Object3D references out of serializable userData.
+  let maxRootGap = 0;
+  for (const { mesh, parent, t } of rootParentLinks) {
+    const positions = mesh.geometry.getAttribute('position');
+    const radial = mesh.geometry.parameters.radialSegments;
+    const center = new THREE.Vector3();
+    for (let i = 0; i < radial; i += 1) center.add(new THREE.Vector3().fromBufferAttribute(positions, i));
+    maxRootGap = Math.max(maxRootGap, center.divideScalar(radial).distanceTo(parent.geometry.parameters.path.getPointAt(t)));
+  }
+  model.userData.rootAttachmentGap = maxRootGap;
 
   const stem = new THREE.Group();
   stem.name = 'StemAndBranches';
@@ -634,6 +670,7 @@ export async function bootPhotorealAtlas() {
   host.dataset.modelSource = specimen.source;
   if (specimen.mode === 'procedural-pbr') {
     let batches = 0, segments = 0, petioles = 0, branches = 0, maxGap = 0;
+    let lateralRoots = 0, fineRoots = 0, thirdOrderRoots = 0;
     const azimuthSectors = new Set();
     model.updateMatrixWorld(true);
     const compareAttachment = (object, localPoint) => {
@@ -641,6 +678,9 @@ export async function bootPhotorealAtlas() {
       maxGap = Math.max(maxGap, expected.distanceTo(object.localToWorld(localPoint)));
     };
     model.traverse(object => {
+      if (object.name === 'LateralRoot') lateralRoots += 1;
+      if (object.name === 'FineRoot') fineRoots += 1;
+      if (object.name === 'ThirdOrderRoot') thirdOrderRoots += 1;
       if (object.name === 'FanLeafPetiole') {
         petioles += 1;
         compareAttachment(object, new THREE.Vector3(0, -object.geometry.parameters.height / 2, 0));
@@ -669,6 +709,10 @@ export async function bootPhotorealAtlas() {
     host.dataset.specimenAttachedBranches = String(branches);
     host.dataset.specimenMaxAttachmentGap = String(maxGap);
     host.dataset.specimenAzimuthSectors = String(azimuthSectors.size);
+    host.dataset.specimenLateralRoots = String(lateralRoots);
+    host.dataset.specimenFineRoots = String(fineRoots);
+    host.dataset.specimenThirdOrderRoots = String(thirdOrderRoots);
+    host.dataset.specimenRootAttachmentGap = String(model.userData.rootAttachmentGap);
   }
 
   const ground = new THREE.Mesh(
@@ -749,6 +793,16 @@ export async function bootPhotorealAtlas() {
     const select = (items, count) => Array.from({length: Math.min(items.length, count)}, (_, i) =>
       items[Math.floor(i * items.length / Math.min(items.length, count))]);
     const pointAtCenter = object => object.getWorldPosition(new THREE.Vector3());
+    const rootMeshes = model.getObjectByName('Roots')?.children || [];
+    const mainRoot = rootMeshes.find(mesh => mesh.name === 'PrimaryRoot');
+    const lateralRoots = rootMeshes.filter(mesh => mesh.name === 'LateralRoot');
+    const fineRoots = rootMeshes.filter(mesh => mesh.name === 'FineRoot');
+    const rootPoint = (mesh, t) => mesh.localToWorld(mesh.geometry.parameters.path.getPointAt(t));
+    proceduralAnchors.set('root-system', [rootPoint(mainRoot, 0.52)]);
+    proceduralAnchors.set('root-crown', [rootPoint(mainRoot, 0.05)]);
+    proceduralAnchors.set('lateral-root', select(lateralRoots, 2).map(mesh => rootPoint(mesh, 0.5)));
+    proceduralAnchors.set('root-tip', select(lateralRoots, 2).map(mesh => rootPoint(mesh, 1)));
+    proceduralAnchors.set('fine-roots', select(fineRoots, 2).map(mesh => rootPoint(mesh, 0.7)));
     const representativeFans = select(fanLeaves, 4);
     proceduralAnchors.set('nodes-branching', select(nodes, 3).map(pointAtCenter));
     proceduralAnchors.set('leaf-module', representativeFans.map(fan => {
