@@ -13,7 +13,8 @@ import XCTest
         app.tabBars.buttons["More"].tap()
         let front = app.switches["Front camera"]
         XCTAssertTrue(front.waitForExistence(timeout: 5))
-        if front.value as? String == "0" { front.tap() }
+        if front.value as? String != "1" { front.tap() }
+        XCTAssertEqual(front.value as? String, "1", "Physical front-camera run requires the visible setting to be on.")
         app.tabBars.buttons["Meter"].tap()
         let start = app.buttons["Start measurement"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
@@ -41,7 +42,8 @@ import XCTest
             let failure = XCTAttachment(string: app.debugDescription)
             failure.name = "actual-camera-ui-at-failure"; failure.lifetime = .keepAlways; add(failure)
         }
-        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Inspect illumination and the attached app status.")
+        let status = app.staticTexts["cameraCaptureStatus"].label
+        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Actual camera status: \(status)")
         let evidence = XCTAttachment(string: "Actual UI camera acquisition. Relative signal: \(signal.value ?? "unavailable"). No injected frames. Absolute PPFD accuracy and calibrated website transfer unverified.")
         evidence.lifetime = .keepAlways; add(evidence)
         let screen = XCTAttachment(screenshot: app.screenshot())

@@ -151,6 +151,7 @@ struct MeterHome: View {
                 .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 24))
 
                 Text(camera.status)
+                    .accessibilityIdentifier("cameraCaptureStatus")
                     .font(.callout)
                     .multilineTextAlignment(.center)
 

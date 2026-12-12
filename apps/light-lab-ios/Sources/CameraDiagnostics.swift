@@ -64,6 +64,12 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var lastWindowAt = DispatchTime.now()
     private var lastTimestamp = -1.0
     private var frameLayout: (width: Int, height: Int, stride: Int)?
+    private var lastFrameIssue = "No video frames received."
+
+    private func rejectFrame(_ reason: String) {
+        // Keep the reason in the final watchdog error, without logging image data.
+        lastFrameIssue = reason
+    }
 
     func start(front: Bool, exposure: Exposure, continuous: Bool, automatic: Bool, temporal: Bool, update: @escaping Update) {
         queue.async {
@@ -75,6 +81,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.temporal = temporal
             self.startedAt = .now()
             self.lastWindowAt = self.startedAt
+            self.lastFrameIssue = "No video frames received."
             guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: front ? .front : .back),
                   device.isExposureModeSupported(.custom) else {
                 self.finish("Selected camera does not support manual exposure."); return
@@ -151,7 +158,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             guard self.token == current, self.session != nil else { return }
             let now = DispatchTime.now().uptimeNanoseconds
             if now - self.lastWindowAt.uptimeNanoseconds >= 15_000_000_000 {
-                self.finish("No fresh matching frames. Check the camera and lighting.")
+                self.finish("No fresh matching frames. " + self.lastFrameIssue)
             } else if now - self.startedAt.uptimeNanoseconds >= 300_000_000_000 {
                 self.finish("Diagnostic session ended. Start again to continue.")
             } else {
@@ -175,20 +182,31 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard ready, self.output === output, var series = series, let device = device,
+        guard self.output === output else { return }
+        guard ready else { rejectFrame("Waiting for the camera exposure to settle."); return }
+        guard var series = series, let device = device,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
-              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA else {
+            rejectFrame("Camera did not provide the required BGRA video format."); return
+        }
+        guard
               let attachments = CMCopyDictionaryOfAttachments(allocator: nil, target: sampleBuffer,
                    attachmentMode: kCMAttachmentMode_ShouldPropagate) as? [String: Any],
               let exif = attachments[kCGImagePropertyExifDictionary as String] as? [String: Any],
               let seconds = (exif[kCGImagePropertyExifExposureTime as String] as? NSNumber)?.doubleValue,
               let iso = (exif[kCGImagePropertyExifISOSpeedRatings as String] as? [NSNumber])?.first?.doubleValue
-        else { return }
+        else { rejectFrame("Per-frame exposure time or ISO metadata unavailable."); return }
         let presentation = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         let timestamp = presentation.seconds
-        guard timestamp.isFinite, timestamp > lastTimestamp,
-              exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02),
-              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return }
+        guard timestamp.isFinite, timestamp > lastTimestamp else {
+            rejectFrame("Camera frame timestamp is invalid or repeated."); return
+        }
+        guard exposureMatches(requested: series.requested, reported: Exposure(seconds: seconds, iso: iso), tolerance: 0.02) else {
+            rejectFrame("Frame exposure or ISO does not match the locked setting."); return
+        }
+        guard CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else {
+            rejectFrame("Camera frame could not be read."); return
+        }
         let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), stride = CVPixelBufferGetBytesPerRow(buffer)
         let stats: FrameStats? = {
             defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
@@ -198,7 +216,9 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             let bytes = Array(UnsafeRawBufferPointer(start: base, count: height * stride))
             return SignalDiagnostics.frameStats(bgra: bytes, width: width, height: height, bytesPerRow: stride)
         }()
-        guard let stats = stats, stats.sampleCount > 0 else { return }
+        guard let stats = stats, stats.sampleCount > 0 else {
+            rejectFrame("Camera frame layout is invalid or changed during capture."); return
+        }
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
         if let shutter = shutter {
@@ -206,6 +226,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                                   clipped: stats.saturatedFraction > 0) {
             case .adjust(let next):
                 ready = false
+                lastFrameIssue = "Waiting for automatic exposure adjustment."
                 update?("Adjusting exposure…", nil, false)
                 let requested = Exposure(seconds: next, iso: series.requested.iso)
                 let current = token
@@ -216,7 +237,8 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                                               clipped: stats.saturatedFraction > 0)
                 // Invalidate incomplete and previously displayed windows at an unusable setting.
                 self.series = CaptureSeries(target: series.target, requested: series.requested)
-                update?(decision == .tooDark ? "Not enough light" : decision == .tooBright ? "Too much light" : "Invalid camera signal", nil, false)
+                lastFrameIssue = decision == .tooDark ? "Not enough light. Uncover the camera and point it toward the light." : decision == .tooBright ? "Too much light for this exposure range." : "Invalid camera signal."
+                update?(lastFrameIssue, nil, false)
                 return
             case .stay: break
             }
@@ -226,10 +248,12 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                                           relativeSignal: result.relativeSignal)) else {
             // Fixed-setting reference mode must not retain a previous estimate through an invalid frame.
             self.series = CaptureSeries(target: series.target, requested: series.requested)
+            lastFrameIssue = "Invalid or out-of-range camera signal."
             update?("Invalid or out-of-range camera signal. Collecting a fresh window…", nil, false)
             return
         }
         self.series = series
+        lastFrameIssue = "Incomplete matching frame window: \(series.samples.count) of \(series.target)."
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
         if !series.complete {
