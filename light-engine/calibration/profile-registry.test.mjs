@@ -74,3 +74,23 @@ assert.equal(evaluateRegistryCapture(corpus,p,setup,{...fresh,series:{...fresh.s
 assert.equal(estimateWithRegistry(corpus,p,{...measurement,context:{...p.context,firmwareFingerprint:'other'}}),null);
 assert.equal(importRegistryEntry(corpus,{...p,context:{...p.context,firmwareFingerprint:undefined}}),null);
 console.log('12 native context parity regressions passed');
+
+// Independent holdout coverage bounds the experimental estimate even when the
+// fitted interpolation curve covers a wider range. Synthetic fixtures only.
+assert.equal(estimateWithRegistry(corpus,p,{...measurement,signal:12000}),null);
+assert.equal(estimateWithRegistry(corpus,p,{...measurement,signal:55000}),null);
+assert.equal(estimateWithRegistry(corpus,p,{...measurement,signal:15000}).value,150);
+assert.equal(estimateWithRegistry(corpus,p,{...measurement,signal:50000}).value,500);
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,12)).reason,'outside-holdout-range');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,55)).reason,'outside-holdout-range');
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,15)).value,150);
+assert.equal(evaluateRegistryCapture(corpus,p,setup,capture(9,50)).value,500);
+assert.equal(autoEvaluateRegistryCapture([bundle],setup,capture(9,55)).reason,'outside-holdout-range');
+assert.equal(autoEvaluateRegistryCapture([bundle],setup,capture(9,70)).reason,'outside-calibrated-range');
+const narrow={...corpus,captures:[...corpus.captures.slice(0,3),...[25,26,27,28,29].map((v,i)=>capture(i+4,v,'holdout'))]};
+const narrowEntry=buildRegistryEntry(narrow);
+assert.equal(narrowEntry.screeningPassed,true);
+assert.equal(estimateWithRegistry(narrow,narrowEntry,{...measurement,signal:20000}),null);
+assert.equal(estimateWithRegistry(narrow,narrowEntry,{...measurement,signal:27000}).value,270);
+assert.equal(evaluateRegistryCapture(narrow,narrowEntry,setup,capture(9,40)).reason,'outside-holdout-range');
+console.log('14 independent holdout coverage regressions passed');
