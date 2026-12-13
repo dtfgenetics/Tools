@@ -1,0 +1,47 @@
+name: Pedigree Studio private storage
+on:
+  pull_request:
+    paths:
+      - 'pedigree-studio/**'
+      - '.github/workflows/pedigree-private-storage.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pedigree-private-storage-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  private-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: PHP storage contract
+        run: |
+          php -v
+          php -l pedigree-studio/wordpress/dtf-pedigree-storage/dtf-pedigree-storage.php
+          php pedigree-studio/wordpress/storage-test.php
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Browser dependencies
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Hosted client acceptance against REST double
+        run: python pedigree-studio/private_storage_acceptance.py
+      - name: Package qualified staging plugin
+        run: |
+          mkdir -p "$RUNNER_TEMP/pedigree-package"
+          cp -R pedigree-studio/wordpress/dtf-pedigree-storage "$RUNNER_TEMP/pedigree-package/"
+          cp pedigree-studio/index.html "$RUNNER_TEMP/pedigree-package/dtf-pedigree-storage/studio.html"
+          cd "$RUNNER_TEMP/pedigree-package"
+          zip -q -r dtf-pedigree-storage-staging.zip dtf-pedigree-storage
+          unzip -t dtf-pedigree-storage-staging.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dtf-pedigree-storage-staging
+          path: ${{ runner.temp }}/pedigree-package/dtf-pedigree-storage-staging.zip
+          if-no-files-found: error
