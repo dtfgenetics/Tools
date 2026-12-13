@@ -36,6 +36,11 @@ try{
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual entry/);await p.click('#meterSaveReading');
  rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);
  await p.click('#phoneOptions > summary');
+ assert.equal(await p.$eval('#phoneLightSource',e=>e.value),'sensor');
+ assert.equal(await p.$eval('#phoneLightType',e=>e.value),'');
+ assert.equal(await p.$eval('#phoneReferenceLux',e=>e.closest('.field').hidden),true);
+ assert.equal(await p.$eval('#phoneReferenceLux',e=>getComputedStyle(e.closest('.field')).display),'none');
+ await p.select('#phoneLightSource','manual');await p.select('#phoneLightType','reference');
  for(const [id,value] of Object.entries({phoneLux:'15000',phoneReferenceLux:'10000',phoneReferencePpfd:'200',phoneReferenceContext:'Same fixture and reference meter'}))await p.type('#'+id,value);
  await p.click('#applyPhoneLux');assert.equal(await p.$eval('#ppfd',e=>e.value),'300');
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Lux reference.*snapshot/);

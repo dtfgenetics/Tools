@@ -18,7 +18,8 @@ const end=html.indexOf('const LIGHT_LOG_KEY=',start);
 assert.ok(start>=0&&end>start,'phone meter implementation missing');
 const nodes=new Map();
 class Element {
-  value=''; textContent=''; disabled=false; readOnly=false; handlers={};
+  value=''; textContent=''; disabled=false; readOnly=false; handlers={}; field={hidden:false};
+  closest(){return this.field}
   addEventListener(name,fn){this.handlers[name]=fn}
   dispatchEvent(e){e.target??=this;this.handlers[e.type]?.(e)}
   fire(name){this.dispatchEvent({type:name})}
@@ -60,12 +61,17 @@ for(const [l,r,p,h,expected,range,dli] of [
  if(dli===null)assert.equal(result.dli,null);else assert.ok(Math.abs(result.dli-dli)<1e-8);
 }
 const set=(id,value)=>{$(id).value=value;$(id).fire('input')};
-const reference=()=>{set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');set('phoneReferenceContext','same meter and spectrum')};
+const reference=()=>{$('phoneLightType').value='reference';$('phoneLightType').fire('change');set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');set('phoneReferenceContext','same meter and spectrum')};
+assert.equal($('applyPhoneLux').disabled,true);
+assert.match($('phoneLightStatus').textContent,/Choose your light type/);
+for(const id of ['phoneReferenceLux','phoneReferencePpfd','phoneReferenceContext'])assert.equal($(id).field.hidden,true);
+set('phoneLux','10000');set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');
+assert.equal($('phonePpfdOut').textContent,'—','no conversion without a selected light type');
 assert.equal($('applyPhoneLux').disabled,true);
 assert.match($('phoneCapabilityStatus').textContent,/Manual lux recommended/);
 win.isSecureContext=false;context.renderPhoneLight();assert.match($('phoneCapabilityStatus').textContent,/HTTPS/);
 win.isSecureContext=true;context.renderPhoneLight();
-reference();set('phoneLux','15000');
+reference();assert.equal($('phoneReferenceLux').field.hidden,false);set('phoneLux','15000');
 assert.equal($('applyPhoneLux').disabled,false);
 $('applyPhoneLux').fire('click');
 assert.equal(ppfd.value,'300');assert.equal(method.value,'estimate');assert.equal(logMeasurementType.value,'ppfd');
@@ -178,3 +184,25 @@ assert.ok(Math.abs(manualPacket.value-143.34661309605815)<1e-9);
 set('phoneLux','999999');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
 $('phoneLightType').value='red-blue';$('phoneLightType').fire('change');set('phoneLux','10000');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
 console.log('Manual spectrum transfer passed; unsupported spectra and out-of-range values rejected.');
+
+// Capability detection chooses a source, but never starts hardware or invents lux.
+for(const capability of ['none','AmbientLightSensor','LightLabNativeAmbientSensor','insecure']){
+ const initialNodes=new Map();
+ const initial$=id=>{if(!initialNodes.has(id))initialNodes.set(id,new Element());return initialNodes.get(id)};
+ initial$('phoneLightSource').value='manual';initial$('hours').value='12';
+ let starts=0;
+ class AvailableSensor {start(){starts++}}
+ const initialWindow=new Element();initialWindow.isSecureContext=capability!=='insecure';
+ if(capability!=='none')initialWindow[capability==='insecure'?'AmbientLightSensor':capability]=AvailableSensor;
+ const initialContext=vm.createContext({$:initial$,hours:initial$('hours'),ppfd:initial$('ppfd'),
+  calculateStableLight,window:initialWindow,document:new Element(),performance:{now:()=>100}});
+ vm.runInContext(html.slice(start,end),initialContext);
+ const supported=['AmbientLightSensor','LightLabNativeAmbientSensor'].includes(capability);
+ assert.equal(initial$('phoneLightSource').value,supported?'sensor':'manual');
+ assert.equal(initial$('phoneLux').readOnly,supported);
+ assert.equal(initial$('startPhoneLux').disabled,!supported);
+ assert.equal(initial$('phonePpfdOut').textContent,'—');assert.equal(initial$('phoneDliOut').textContent,'—');
+ assert.equal(starts,0,'page load must not request sensor access');
+ assert.equal(initial$('phoneReferenceLux').field.hidden,true);
+}
+console.log('Phone onboarding: explicit spectrum choice, reference visibility and capability-based source selection passed without starting hardware.');
