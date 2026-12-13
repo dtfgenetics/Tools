@@ -61,19 +61,26 @@ import XCTest
         }
         let status = app.staticTexts["cameraCaptureStatus"].label
         // Preserve real numeric evidence even when no complete window is accepted.
+        var auditSummary = "Unavailable: capture diagnostics control was not found."
         let disclosure = app.buttons["captureDiagnosticsToggle"]
         if disclosure.exists {
+            auditSummary = "Unavailable: capture diagnostics could not be read."
             for _ in 0..<2 where !disclosure.isHittable { app.scrollViews.firstMatch.swipeUp() }
             if disclosure.isHittable { disclosure.tap() }
             let audit = app.staticTexts["cameraCaptureEvidence"]
             if audit.waitForExistence(timeout: 3) {
-                let attachment = XCTAttachment(string: audit.label)
+                auditSummary = String(audit.label.prefix(12_000))
+                let attachment = XCTAttachment(string: auditSummary)
                 attachment.name = frontCamera ? "actual-front-camera-audit" : "actual-back-camera-audit"
                 attachment.lifetime = .keepAlways; add(attachment)
             }
             if disclosure.isHittable { disclosure.tap() }
         }
-        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Actual camera status: \(status)")
+        // Cloud test consoles expose assertion messages even when downloading
+        // the xcresult attachment is unavailable. This is the same bounded,
+        // numeric-only audit, not a substitute measurement or an accepted frame.
+        print("LIGHT_LAB_CAPTURE_AUDIT \(auditSummary)")
+        XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Actual camera status: \(status). Capture audit: \(auditSummary)")
         let evidence = XCTAttachment(string: "Actual UI camera acquisition. Relative signal: \(signal.value ?? "unavailable"). No injected frames. Absolute PPFD accuracy and calibrated website transfer unverified.")
         evidence.lifetime = .keepAlways; add(evidence)
         let screen = XCTAttachment(screenshot: app.screenshot())
