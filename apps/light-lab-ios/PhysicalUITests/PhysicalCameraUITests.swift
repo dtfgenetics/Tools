@@ -2,7 +2,10 @@ import XCTest
 
 /// Drive the real app and its system permission prompt; never insert frames/readings.
 @MainActor final class PhysicalCameraUITests: XCTestCase {
-    func testActualCameraThroughUserControls() {
+    func testActualFrontCameraThroughUserControls() { capture(frontCamera: true) }
+    func testActualBackCameraThroughUserControls() { capture(frontCamera: false) }
+
+    private func capture(frontCamera: Bool) {
         #if targetEnvironment(simulator)
         XCTFail("This optical acquisition test requires a physical iPhone.")
         return
@@ -18,16 +21,17 @@ import XCTest
         // in the physical run). Operate the actual switch and verify state.
         let nested = front.switches.firstMatch
         let control = nested.exists ? nested : front
-        if String(describing: control.value ?? "") != "1" {
+        let expected = frontCamera ? "1" : "0"
+        if String(describing: control.value ?? "") != expected {
             XCTAssertTrue(control.isHittable, "Front camera control is not ready for interaction.")
             if nested.exists { control.tap() }
             else { front.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
         }
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            String(describing: control.value ?? "") == "1"
+            String(describing: control.value ?? "") == expected
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 5), .completed,
-                       "Front camera did not turn on. Actual switch: \(front.debugDescription)")
+                       "Requested camera was not selected. Actual switch: \(front.debugDescription)")
         app.tabBars.buttons["Meter"].tap()
         let start = app.buttons["Start measurement"]
         XCTAssertTrue(start.waitForExistence(timeout: 15))
@@ -56,11 +60,25 @@ import XCTest
             failure.name = "actual-camera-ui-at-failure"; failure.lifetime = .keepAlways; add(failure)
         }
         let status = app.staticTexts["cameraCaptureStatus"].label
+        // Preserve real numeric evidence even when no complete window is accepted.
+        let disclosure = app.buttons["captureDiagnosticsToggle"]
+        if disclosure.exists {
+            for _ in 0..<2 where !disclosure.isHittable { app.scrollViews.firstMatch.swipeUp() }
+            if disclosure.isHittable { disclosure.tap() }
+            let audit = app.staticTexts["cameraCaptureEvidence"]
+            if audit.waitForExistence(timeout: 3) {
+                let attachment = XCTAttachment(string: audit.label)
+                attachment.name = frontCamera ? "actual-front-camera-audit" : "actual-back-camera-audit"
+                attachment.lifetime = .keepAlways; add(attachment)
+            }
+            if disclosure.isHittable { disclosure.tap() }
+        }
         XCTAssertEqual(outcome, .completed, "No accepted actual camera window. Actual camera status: \(status)")
         let evidence = XCTAttachment(string: "Actual UI camera acquisition. Relative signal: \(signal.value ?? "unavailable"). No injected frames. Absolute PPFD accuracy and calibrated website transfer unverified.")
         evidence.lifetime = .keepAlways; add(evidence)
         let screen = XCTAttachment(screenshot: app.screenshot())
         screen.lifetime = .keepAlways; add(screen)
+        if !app.buttons["Stop"].isHittable { app.scrollViews.firstMatch.swipeDown() }
         app.buttons["Stop"].tap()
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         XCTAssertEqual(signal.value as? String, "Unavailable", "Stop must clear the connected signal.")

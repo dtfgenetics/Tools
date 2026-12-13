@@ -14,6 +14,7 @@ final class CameraDiagnostics: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var awaitingPermission = false
     @Published private(set) var report: String?
+    @Published private(set) var captureEvidence: String?
     private let worker = CameraWorker()
     private var generation = UUID()
 
@@ -22,16 +23,17 @@ final class CameraDiagnostics: ObservableObject {
               iso.isFinite, iso > 0, iso <= Double(Float.greatestFiniteMagnitude) else { status = "Invalid diagnostic exposure or ISO."; return }
         let token = UUID()
         generation = token; awaitingPermission = AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
-        running = true; report = nil; status = "Requesting camera…"
+        running = true; report = nil; captureEvidence = nil; status = "Requesting camera…"
         AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
             DispatchQueue.main.async {
                 guard let self = self, self.generation == token, self.running else { return }
                 self.awaitingPermission = false
                 guard granted else { self.status = "Camera permission denied. Enable access in Settings."; self.running = false; return }
-                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic, temporal: temporal) { [weak self] message, result, finished in
+                self.worker.start(front: front, exposure: Exposure(seconds: seconds, iso: iso), continuous: continuous, automatic: automatic, temporal: temporal) { [weak self] message, result, finished, evidence in
                     DispatchQueue.main.async {
                         guard let self = self, self.generation == token else { return }
                         self.status = message
+                        self.captureEvidence = evidence
                         if let result = result { self.report = result }
                         else if !finished { self.report = nil }
                         if finished { self.running = false }
@@ -48,7 +50,7 @@ final class CameraDiagnostics: ObservableObject {
 }
 
 private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
-    typealias Update = (String, String?, Bool) -> Void
+    typealias Update = (String, String?, Bool, String?) -> Void
     private let queue = DispatchQueue(label: "com.dtfgenetics.lightlab.camera")
     private var session: AVCaptureSession?
     private var output: AVCaptureVideoDataOutput?
@@ -69,6 +71,12 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private var lastTimestamp = -1.0
     private var frameLayout: (width: Int, height: Int, stride: Int)?
     private var lastFrameIssue = "No video frames received."
+    private var audit: CaptureAudit?
+
+    private func emit(_ message: String, _ result: String?, _ finished: Bool) {
+        audit?.issue(lastFrameIssue)
+        update?(message, result, finished, audit?.json())
+    }
 
     private func rejectFrame(_ reason: String) {
         // Keep the reason in the final watchdog error, without logging image data.
@@ -81,6 +89,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             self.token = UUID()
             let current = self.token
             self.update = update
+            self.audit = CaptureAudit(hardware: Self.hardwareModel(), front: front)
             self.continuous = continuous
             self.temporal = temporal
             self.startedAt = .now()
@@ -135,6 +144,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                     self.finish("Requested exposure or ISO outside active camera format."); return
                 }
                 self.series = initial
+                self.audit?.requested(selected)
                 try device.lockForConfiguration()
                 if format.isVideoHDRSupported {
                     device.automaticallyAdjustsVideoHDREnabled = false
@@ -151,7 +161,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                     self.queue.async { self.exposureApplied(syncTime, token: current) }
                 }
                 device.unlockForConfiguration()
-                self.update?("Collecting matching frames…", nil, false)
+                self.emit("Collecting matching frames…", nil, false)
                 self.watchdog(current)
             } catch { self.finish("Camera setup failed: " + error.localizedDescription) }
         }
@@ -180,16 +190,19 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         exifEvidence = []
         output?.setSampleBufferDelegate(nil, queue: nil)
         if let session = session, session.isRunning { session.stopRunning() }
-        output = nil; session = nil; device = nil; series = nil; update = nil
+        output = nil; session = nil; device = nil; series = nil; update = nil; audit = nil
     }
     private func finish(_ message: String, result: String? = nil) {
         let callback = update
+        audit?.issue(message)
+        let evidence = audit?.json()
         cleanup()
-        callback?(message, result, true)
+        callback?(message, result, true, evidence)
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard self.output === output else { return }
+        audit?.frameReceived()
         guard ready else { rejectFrame("Waiting for the camera exposure to settle."); return }
         guard var series = series, let device = device,
               let buffer = CMSampleBufferGetImageBuffer(sampleBuffer),
@@ -233,7 +246,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 durationRetries += 1
                 ready = false; exposureSyncTime = nil
                 lastFrameIssue = "Waiting for the supported camera duration to settle."
-                update?("Adjusting to supported camera exposure…", nil, false)
+                emit("Adjusting to supported camera exposure…", nil, false)
                 let current = token
                 queue.async { self.changeExposure(retry, token: current, durationRetry: true) }
                 return
@@ -267,13 +280,15 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
+        audit?.pixels(stats: stats, requested: series.requested,
+            locked: Exposure(seconds: device.exposureDuration.seconds, iso: Double(device.iso)), frameExif: frameExposure)
         if let shutter = shutter {
             switch shutter.decide(seconds: series.requested.seconds, luma: stats.meanLinearLuma,
                                   clipped: stats.saturatedFraction > 0) {
             case .adjust(let next):
                 ready = false
                 lastFrameIssue = "Waiting for automatic exposure adjustment."
-                update?("Adjusting exposure…", nil, false)
+                emit("Adjusting exposure…", nil, false)
                 let requested = Exposure(seconds: next, iso: series.requested.iso)
                 let current = token
                 queue.async { self.changeExposure(requested, token: current) }
@@ -289,7 +304,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                        increase: decision == .tooDark) {
                     ready = false; exposureSyncTime = nil
                     lastFrameIssue = "Waiting for automatic sensitivity adjustment."
-                    update?("Adjusting camera sensitivity…", nil, false)
+                    emit("Adjusting camera sensitivity…", nil, false)
                     let requested = Exposure(seconds: series.requested.seconds, iso: nextISO)
                     let current = token
                     queue.async { self.changeExposure(requested, token: current) }
@@ -298,7 +313,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 // Invalidate incomplete and previously displayed windows at an unusable setting.
                 self.series = CaptureSeries(target: series.target, requested: series.requested)
                 lastFrameIssue = decision == .tooDark ? "Not enough light. Uncover the camera and point it toward the light." : decision == .tooBright ? "Too much light for this exposure range." : "Invalid camera signal."
-                update?(lastFrameIssue, nil, false)
+                emit(lastFrameIssue, nil, false)
                 return
             case .stay: break
             }
@@ -309,10 +324,11 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             // Fixed-setting reference mode must not retain a previous estimate through an invalid frame.
             self.series = CaptureSeries(target: series.target, requested: series.requested)
             lastFrameIssue = "Invalid or out-of-range camera signal."
-            update?("Invalid or out-of-range camera signal. Collecting a fresh window…", nil, false)
+            emit("Invalid or out-of-range camera signal. Collecting a fresh window…", nil, false)
             return
         }
         self.series = series
+        audit?.accepted()
         if shutter != nil {
             if series.samples.count == 1 { exifEvidence = [] }
             exifEvidence.append(ExposureEvidence(timestampSeconds: timestamp, exifSeconds: seconds, exifISO: iso))
@@ -321,9 +337,10 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
         if !series.complete {
-            if !continuous { update?("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false) }
+            if !continuous { emit("Accepted " + String(series.samples.count) + " of " + String(series.target) + " frames", nil, false) }
             return
         }
+        audit?.completed()
         let envelope = Export(schema: temporal ? "thc-light-ios-temporal-series@1" : shutter != nil ? "thc-light-ios-locked-bgra-series@1" : "thc-light-ios-bgra-series@1", status: "uncalibrated", hardware: Self.hardwareModel(),
                               os: ProcessInfo.processInfo.operatingSystemVersionString,
                               camera: device.position == .front ? "front" : "back", width: width, height: height,
@@ -334,7 +351,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
         if continuous, let json = json, let next = CaptureSeries(target: series.target, requested: series.requested) {
             self.series = next
             lastWindowAt = .now()
-            update?("Live relative signal · not calibrated", json, false)
+            emit("Live relative signal · not calibrated", json, false)
             return
         }
         // End capture only after returning from the sample-buffer delegate.
@@ -357,6 +374,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             if !durationRetry && !acknowledgmentRetry { durationRetries = 0 }
             if !acknowledgmentRetry { acknowledgmentRetries = 0 }
             series = next
+            audit?.requested(exposure)
             exifEvidence = []
             device.setExposureModeCustom(duration: CMTime(seconds: exposure.seconds, preferredTimescale: 1_000_000_000),
                                          iso: Float(exposure.iso)) { syncTime in
@@ -370,6 +388,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
 
     private func exposureApplied(_ time: CMTime, token current: UUID) {
         guard token == current else { return }
+        audit?.acknowledgment(valid: time.seconds.isFinite)
         guard time.seconds.isFinite else {
             // Some physical devices return an unusable acknowledgment. Retry the
             // real API twice, without inventing a buffer timestamp or accepting frames.
@@ -377,7 +396,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
                 acknowledgmentRetries += 1
                 ready = false; exposureSyncTime = nil
                 lastFrameIssue = "Waiting for a valid camera exposure acknowledgment."
-                update?("Retrying camera exposure…", nil, false)
+                emit("Retrying camera exposure…", nil, false)
                 queue.asyncAfter(deadline: .now() + 0.1) {
                     self.changeExposure(requested, token: current, acknowledgmentRetry: true)
                 }
