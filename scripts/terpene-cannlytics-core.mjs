@@ -26,14 +26,15 @@ export function convertCannlyticsRecord(row,revision){
   const group=new Map();
   for(const r of terp){
     const label=str(r.name)||str(r.key),unit=str(r.units);
-    if(!label||label.length>150||!units.has(unit.toLowerCase()))return reject('missing-label-or-unsupported-unit');
     if(/^(total[_ -]?terpenes?|terpenes?[_ -]?total)$/i.test(label)||/^(total[_ -]?terpenes?|terpenes?[_ -]?total)$/i.test(str(r.key)))continue;
+    if(!label||label.length>150||!units.has(unit.toLowerCase()))return reject('missing-label-or-unsupported-unit');
     const item={reportedName:label};
     if(str(r.key))item.sourceAnalyteKey=str(r.key);
-    const raw=r.value;
-    if(finite(raw)){item.value=raw;if(tags.has(str(r.status).toLowerCase()))return reject('conflicting-value-and-qualifier');}
-    else if(typeof raw==='string'&&tags.has(str(raw).toLowerCase()))item.qualifier=tags.get(str(raw).toLowerCase());
-    else if((raw===null||raw===undefined)&&tags.has(str(r.status).toLowerCase()))item.qualifier=tags.get(str(r.status).toLowerCase());
+    const raw=r.value,statusTag=tags.get(str(r.status).toLowerCase()),valueTag=tags.get(str(raw).toLowerCase());
+    if(valueTag&&statusTag&&valueTag!==statusTag)return reject('conflicting-qualifiers');
+    if(finite(raw)){item.value=raw;if(statusTag)return reject('conflicting-value-and-qualifier');}
+    else if(valueTag)item.qualifier=valueTag;
+    else if((raw===null||raw===undefined)&&statusTag)item.qualifier=statusTag;
     else return reject('ambiguous-or-invalid-measurement');
     for(const key of ['lod','loq'])if(r[key]!==undefined&&r[key]!==null){if(!finite(r[key]))return reject('invalid-detection-limit');item[key]=r[key];}
     const list=group.get(unit)||[];list.push(item);group.set(unit,list);

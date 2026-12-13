@@ -20,3 +20,7 @@ test('duplicates removed and conflicting repeat quarantined',()=>{assert.equal(i
 test('unreported measurement cannot be fabricated as zero',()=>assert.equal(convert(change({results:[{...fixture.results[0],value:null}]})).status,'rejected'));
 test('explicit zero plus non-detected flag rejected',()=>assert.equal(convert(change({results:[{...fixture.results[0],status:'ND'}]})).status,'rejected'));
 test('no cultivar guessed from product name',()=>{const p=convert(change({strain_name:null,product_name:'Not a cultivar field'})).candidates[0];assert.equal(p.cultivarName,undefined);assert.equal(p.displayName,'Unlabeled sample');});
+
+test('contradictory nonquantified qualifiers are quarantined',()=>{const r=convert(change({results:[{...fixture.results[1],status:'ND'}]}));assert.equal(r.status,'rejected');assert.equal(r.reason,'conflicting-qualifiers');});
+test('matching qualifiers remain valid',()=>{const r=convert(change({results:[{...fixture.results[1],status:'<LOQ'}]}));assert.equal(r.status,'review');assert.equal(r.candidates[0].measurements[0].qualifier,'below-LOQ');});
+test('aggregate without unit does not discard valid individual measurements',()=>{const r=convert(change({results:[fixture.results[0],{analysis:'terpenes',name:'Total Terpenes',value:1}]}));assert.equal(r.status,'review');assert.equal(r.candidates[0].measurements.length,1);});

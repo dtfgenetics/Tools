@@ -105,3 +105,46 @@ console.log('Reading transfer contract passed: freshness, bounds, provenance, im
  }finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;if(oldObserver===undefined)delete globalThis.MutationObserver;else globalThis.MutationObserver=oldObserver;}
 }
 console.log('Guided survey pause/resume, fresh confirmation, and setup-change protection passed.');
+
+// Exercise production report/save handlers, not another copy of their formulas.
+{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const math=await import('../site/public-route-patch/assets/thc-light-lab-math-v1.mjs');
+ const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ const source=html.slice(html.indexOf('function reportSummary()'),html.indexOf("$('copySummary').addEventListener"));
+ const formatter=[...html.matchAll(/function survey(?:Dli|Hours|Ppfd)Text\(x\)\{[^\n]+\}/g)].map(match=>match[0]).join('\n');
+ let fixture={name:'Regression survey',ppfd:'',hours:'12',lightPattern:'constant',values:[],stats:null};
+ const captured=[],status={textContent:''};let save;
+ const context={...math,snapshot:()=>fixture,stage:{selectedIndex:0,options:[{text:'Growth'}]},method:{selectedIndex:0,options:[{text:'Estimate'}]},
+  sessionStatus:status,currentNumbers:()=>[],readSessions:()=>[],writeSessions:()=>true,refreshSessionMenus:()=>{},mapPoint:value=>math.parseLightValue(value,0,3000),
+  collectManualCultivationMeasurement:x=>captured.push(x),$:()=>({addEventListener:(_,fn)=>{save=fn}})};
+ runInNewContext(formatter+'\n'+source,context);
+ assert.doesNotMatch(context.reportSummary(),/DLI: 0\.0 /,'blank PPFD must not become a measured zero in reports');
+ fixture={...fixture,ppfd:'700',hours:'24',lightPattern:'variable',schedule:[{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}],scheduleStats:{dli:27.36,total:12,validDay:true}};
+ const report=context.reportSummary();assert.match(report,/27\.4 mol/);assert.doesNotMatch(report,/30\.2 mol/,'variable schedule must not report steady-light DLI');
+ assert.match(report,/Photoperiod: 12 h scheduled/);assert.doesNotMatch(report,/Photoperiod: 24 h/);
+ fixture={...fixture,lightPattern:'constant',ppfd:'-1'};assert.doesNotThrow(()=>context.reportSummary(),'invalid inputs must give a useful report status');
+ const handler=html.split('\n').find(line=>line.startsWith("$('saveSession').addEventListener"));
+ runInNewContext(handler,context);
+ fixture={name:'Draft',ppfd:'',hours:'12',values:[],stats:null};save();assert.equal(captured.length,0,'empty survey must not publish zero-valued cultivation data');
+ fixture={...fixture,ppfd:'500',hours:''};save();assert.equal(captured.at(-1).metrics.ppfdUmolM2S,500);assert.equal(captured.at(-1).metrics.dliMolM2Day,null,'missing hours must not publish zero DLI');
+ fixture={...fixture,ppfd:'0',hours:'12'};save();assert.equal(captured.at(-1).metrics.ppfdUmolM2S,0);assert.equal(captured.at(-1).metrics.dliMolM2Day,0,'explicit measured zero remains valid');
+ fixture={...fixture,ppfd:'500',lightPattern:'variable',schedule:[{ppfd:500,hours:12},{ppfd:'',hours:2}]};save();assert.equal(captured.at(-1).metrics.dliMolM2Day,null,'incomplete schedule must not save zero or partial DLI');
+ const print=html.slice(html.indexOf('function updatePrintSummary()'),html.indexOf('function reportSummary()'));
+ let printed='';context.$=()=>({set innerHTML(value){printed=value}});context.escapeHtml=value=>String(value);
+ runInNewContext(print,context);fixture={...fixture,ppfd:'',lightPattern:'constant'};context.updatePrintSummary();assert.match(printed,/unavailable/);assert.doesNotMatch(printed,/0\.0 mol/);
+ const normalizer=html.slice(html.indexOf('function normalizeImportedSurvey('),html.indexOf('function applySession('));
+ const bounded=html.match(/function boundedValue\(v,min,max,fallback\)\{[^\n]+\}/)[0];
+ runInNewContext(bounded+'\n'+normalizer,context);
+ const draft={rows:3,cols:3,width:4,depth:4,ppfd:'',hours:'',values:[],lightPattern:'variable',schedule:[{ppfd:'',hours:''}]};
+ const restored=context.normalizeImportedSurvey(draft);assert.ok(restored);assert.equal(restored.ppfd,'');assert.equal(restored.hours,'');assert.equal(restored.schedule.length,1,'partial schedule must not disappear on import');
+ for(const patch of [{ppfd:true},{ppfd:3001},{hours:25},{schedule:[{ppfd:500,hours:25}]},{schedule:Array.from({length:13},()=>({ppfd:500,hours:1}))},{schedule:'invalid'}])assert.equal(context.normalizeImportedSurvey({...draft,...patch}),null);
+ assert.ok(html.includes("let schedule=[{ppfd:'',hours:''}]"),'initial schedule must require real inputs, not unlabeled sample readings');
+ let diarySave;const entries=[];context.THC={growlens:{addDiaryEntry:entry=>{entries.push(entry);return {ok:true}}}};
+ context.$=()=>({addEventListener:(_,fn)=>{diarySave=fn}});
+ runInNewContext(html.split('\n').find(line=>line.startsWith("$('saveLightGrowLens').addEventListener")),context);
+ fixture={ppfd:'',hours:'12',values:[]};diarySave();assert.equal(entries.length,0,'empty draft must not create a diary measurement');
+ fixture={ppfd:500,hours:'',values:[]};diarySave();assert.match(entries.at(-1).notes,/DLI unavailable/);
+}
+console.log('Survey report and saved-metric validity passed: missing is not zero, selected schedule is authoritative.');
