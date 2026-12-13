@@ -36,7 +36,18 @@ Two new executions ran on the existing Spark project with billing disabled:
 - [iPhone 16 Pro, iOS 18.3](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/6925157066342612137/executions/bs.595166274e9b463a): candidate `87fcb65`, both actual front/rear camera cases failed in a 1m50s execution. The rear case reported insufficient light and no fresh matching frames. The result listing was accessible, but the browser download transport did not retrieve the numeric attachment; its contents remain unverified. This motivated the direct assertion/log audit path above, which still needs a physical rerun.
 - [Galaxy S24 Ultra, Android 16](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/5591221814690085191/executions/bs.c96345a083665404/logs): candidate `8a1bac2`, model SM-S928U1, STK33F11/Sensortek ambient light sensor. The independent hardware listener observed seven valid events, all 0 lux, with accuracy code 3. The website's native receiver connected and correctly withheld PPFD/DLI. The acquisition test failed after 21s; no positive light was injected.
 
-These results do not establish absolute PPFD accuracy or a working calibrated iPhone meter. Do not repeat the same dark-rack test without a new diagnostic question or a change in actual illumination. A compatible reference calibration and independent holdout observations remain required before claiming automatic camera PPFD.
+### Follow-up: actual rear-camera acquisition passed
+
+[Matrix-qb3caqetxmgza](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/7867899240074460881/executions/bs.408e698b6e87061) executed candidate `e4255e4` on the same iPhone 16 Pro/iOS18.3. Its rear-camera test passed, including stop/clear behavior; its front-camera test failed for insufficient light. Overall result: one passed, one failed, 1m37s execution. The revised assertion reporting exposed the front audit directly in Firebase.
+
+The original `xcodebuild_output.log` was retrieved through user-authorized free Cloud Shell. A read-only billing query returned `False` for `billingEnabled`; no billing upgrade was made. The log's `LIGHT_LAB_CAPTURE_AUDIT` records show:
+
+- Rear: model iPhone17,1, 107 actual callbacks, 30 checked pixel frames, 20 accepted frames and two completed windows. Last encoded/linear luma: 0.33682673236651023 / 0.10680710676136652, clipping fraction 0. Requested ISO1728/0.25s, locked ISO1728/0.249895s, rounded frame EXIF ISO1600/0.25s.
+- Front: 102 actual callbacks, 14 checked pixel frames, zero accepted frames/windows. Last encoded/linear luma: 0.00035434887322985105 / 0.000027426383376923176, clipping fraction 0. Requested ISO1920/0.25s, locked ISO1920/0.249849s, frame EXIF ISO2000/0.25s. The camera remained dark at the supported automatic range; no usable signal was invented.
+
+The rear audit also exposed a reporting defect: a complete ten-frame window was labeled “Incomplete matching frame window: 10 of 10.” Completed windows now clear that stale issue. Frame acceptance and calibration gates are unchanged.
+
+This proves real automatic **relative camera acquisition**, not absolute PPFD, calibration, or calibrated website transfer. Both audit records explicitly remain uncalibrated. Do not repeat the same dark-rack test without a new diagnostic question or a change in actual illumination. A compatible reference calibration and independent holdout observations remain required before claiming automatic camera PPFD.
 # Free-only operation
 
 The project owner requires completely free tools. This is a hard constraint for

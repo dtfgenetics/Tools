@@ -37,7 +37,7 @@ public struct CaptureAudit: Encodable, Sendable {
     public mutating func frameReceived() { frameCallbacks += 1 }
     public mutating func accepted() { acceptedFrames += 1 }
     public mutating func completed() { completedWindows += 1 }
-    public mutating func issue(_ message: String) { lastIssue = String(message.prefix(512)) }
+    public mutating func issue(_ message: String) { lastIssue = message.isEmpty ? nil : String(message.prefix(512)) }
     public mutating func acknowledgment(valid: Bool) {
         if valid { validAcknowledgments += 1 } else { invalidAcknowledgments += 1 }
     }
