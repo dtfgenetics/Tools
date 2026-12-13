@@ -10,8 +10,11 @@ private struct DiagnosticEnvelope: Decodable {
     let schema: String
     let status: String
     let samples: [CaptureSample]
+    let exposureBasis: String?
     var window: RelativeWindow? {
-        guard schema == "thc-light-ios-bgra-series@1", status == "uncalibrated" else { return nil }
+        guard status == "uncalibrated",
+              schema == "thc-light-ios-bgra-series@1" ||
+                (schema == "thc-light-ios-locked-bgra-series@1" && exposureBasis == "synchronized-device-lock@1") else { return nil }
         return RelativeWindow(samples.map(\.relativeSignal))
     }
 }
@@ -69,6 +72,7 @@ struct MeterHome: View {
     @State private var profileSessionConfirmed = false
     @State private var showWebsite = false
     @State private var websitePacket: NativeCameraPacket?
+    @State private var captureDiagnosticsExpanded = false
 
     private func summary(_ report: String?) -> RelativeWindow? {
         guard let data = report?.data(using: .utf8) else { return nil }
@@ -196,6 +200,16 @@ struct MeterHome: View {
                     .padding(.horizontal)
                 }
                 if activeCalibration != nil {Button("Use relative meter"){camera.stop();held=nil;profileSessionConfirmed=false;activeCalibration=nil}.buttonStyle(.bordered)}
+                if let evidence = camera.captureEvidence {
+                    Button(captureDiagnosticsExpanded ? "Hide capture diagnostics" : "Capture diagnostics") {
+                        captureDiagnosticsExpanded.toggle()
+                    }.accessibilityIdentifier("captureDiagnosticsToggle")
+                    if captureDiagnosticsExpanded {
+                        Text(evidence).font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("cameraCaptureEvidence")
+                    }
+                }
                 if !notice.isEmpty { Text(notice).font(.footnote) }
                 Text("Physical light units require validated calibration. No photos are saved or uploaded.")
                     .font(.footnote).foregroundStyle(.secondary)
