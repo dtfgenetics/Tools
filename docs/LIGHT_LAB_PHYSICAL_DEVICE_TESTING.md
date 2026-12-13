@@ -17,7 +17,9 @@ Do not replace the sensor with injected values or treat an emulator run as physi
 
 ## iPhone
 
-The iOS workflow compiles an unsigned device XCTest bundle and `.xctestrun`. It does not sign, install or execute on a physical iPhone. After valid signing, run the `PhysicalCaptureTests` suite through the provider's XCTest flow. The test rejects the simulator, requests camera permission, uses the production CameraDiagnostics pipeline, and requires a ten-frame hardware/metadata-matched window. The `.xcresult` contains the actual uncalibrated JSON capture as an attachment. Camera injection is not permitted for an optical acquisition result.
+The iOS workflow compiles a device XCTest bundle and `.xctestrun`; it does not execute on a physical iPhone. Its optional cloud candidate has an ad-hoc integrity signature and requires the device provider to re-sign it before installation. The default device suite is `PhysicalCameraUITests`: separate front- and rear-camera tests operate the real app controls and camera permission prompt and require an accepted window from the production CameraDiagnostics pipeline. The optional in-process `PhysicalCaptureTests` host is not the default provider suite. Camera injection is not permitted for an optical acquisition result.
+
+The UI tests preserve the bounded, numeric-only capture audit as an XCTest attachment. They also print `LIGHT_LAB_CAPTURE_AUDIT` and include that same audit in an acquisition failure message so a cloud console can expose evidence without downloading the `.xcresult`. Missing or inaccessible diagnostics are reported explicitly; they do not pass the acquisition assertion. No images, full EXIF dictionaries, serial numbers, locations or invented readings are added to this report.
 
 A successful test proves that this iPhone can supply accepted camera data; it does **not** create a PPFD calibration or establish website PPFD transfer. That requires a calibration corpus matched to the device, camera, processing algorithm, diffuser, spectrum, settings and paired reference measurements, followed by independent holdout verification and the existing native delivery path. A generic camera response curve or an unrelated app's calibration cannot satisfy that gate.
 
@@ -26,6 +28,15 @@ A successful test proves that this iPhone can supply accepted camera data; it do
 Device-farm rooms/racks have no declared reference PPFD or diffuser setup. Device execution alone cannot certify absolute light measurement. Preserve raw evidence and compare against a traceable PAR reference at several intensities and with held-out observations before approving a supported model/setup. Keep acquisition, PPFD accuracy and DLI calculation results separate.
 
 References: [Firebase Test Lab](https://firebase.google.com/docs/test-lab/), [iOS XCTest preparation](https://firebase.google.com/docs/test-lab/ios/run-xctest), [quotas and pricing](https://firebase.google.com/docs/test-lab/usage-quotas-pricing).
+
+## Physical results: December 13, 2026
+
+Two new executions ran on the existing Spark project with billing disabled:
+
+- [iPhone 16 Pro, iOS 18.3](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/6925157066342612137/executions/bs.595166274e9b463a): candidate `87fcb65`, both actual front/rear camera cases failed in a 1m50s execution. The rear case reported insufficient light and no fresh matching frames. The result listing was accessible, but the browser download transport did not retrieve the numeric attachment; its contents remain unverified. This motivated the direct assertion/log audit path above, which still needs a physical rerun.
+- [Galaxy S24 Ultra, Android 16](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/5591221814690085191/executions/bs.c96345a083665404/logs): candidate `8a1bac2`, model SM-S928U1, STK33F11/Sensortek ambient light sensor. The independent hardware listener observed seven valid events, all 0 lux, with accuracy code 3. The website's native receiver connected and correctly withheld PPFD/DLI. The acquisition test failed after 21s; no positive light was injected.
+
+These results do not establish absolute PPFD accuracy or a working calibrated iPhone meter. Do not repeat the same dark-rack test without a new diagnostic question or a change in actual illumination. A compatible reference calibration and independent holdout observations remain required before claiming automatic camera PPFD.
 # Free-only operation
 
 The project owner requires completely free tools. This is a hard constraint for
