@@ -48,6 +48,16 @@ The original `xcodebuild_output.log` was retrieved through user-authorized free 
 The rear audit also exposed a reporting defect: a complete ten-frame window was labeled “Incomplete matching frame window: 10 of 10.” Completed windows now clear that stale issue. Frame acceptance and calibration gates are unchanged.
 
 This proves real automatic **relative camera acquisition**, not absolute PPFD, calibration, or calibrated website transfer. Both audit records explicitly remain uncalibrated. Do not repeat the same dark-rack test without a new diagnostic question or a change in actual illumination. A compatible reference calibration and independent holdout observations remain required before claiming automatic camera PPFD.
+### Follow-up: Android website integration passed on a physical Pixel Fold
+
+[Pixel Fold (Camera-enabled), API33](https://console.firebase.google.com/project/dtf-light-lab-device-tests/testlab/histories/bh.dea2a977d5ede5b/matrices/7760437994100865853/executions/bs.2c808c93abdf3756/logs) executed the unchanged `8a1bac2` APK pair, one device/shard, en_US/portrait, two-minute limit. The test passed in 7s without supplying sensor values: acquisition, stop/clear, restart and background/clear all passed against the production website.
+
+Android exposed a Google sensor named `Virtual Ambient Light`. The independent listener recorded one valid positive event at 27.111249923706055 lux (accuracy code 3). The website displayed 27.1 lux, estimated PPFD 0.389 and DLI 0.0 at 12h; the latter is the one-decimal rendering of approximately 0.0168 mol/m²/day. Exported flags were `physicalAcquisitionObserved=true`, `lifecycleChecksPassed=true`, `ppfdAccuracyVerified=false`, `injectedReadings=false`. These observations establish device-API/website integration, not independent optical response, sensor calibration or PPFD accuracy. The dark Samsung result remains a failure.
+
+### Build infrastructure
+
+The `3bd859c` iOS app workflow failed twice before any compilation because GitHub could not assign a hosted arm64 macOS runner; its annotation cited capacity constraints. The native app and Swift signal workflows now use the standard `macos-15-intel` runner. [GitHub documents this runner as free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Exact-source checks, Swift tests, simulator compilation, physical arm64 device compilation and default-disabled artifact uploads remain intact. Host compilation is not a physical-device result.
+
 # Free-only operation
 
 The project owner requires completely free tools. This is a hard constraint for

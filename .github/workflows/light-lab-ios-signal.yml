@@ -14,7 +14,8 @@ permissions:
   contents: read
 jobs:
   signal-tests:
-    runs-on: macos-15
+    # Standard public-repository runner; preserve tests without arm64 queue failures.
+    runs-on: macos-15-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

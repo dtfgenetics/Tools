@@ -21,7 +21,9 @@ permissions:
   contents: read
 jobs:
   ios-diagnostics:
-    runs-on: macos-15
+    # Standard public-repository Intel runner; avoid arm64 capacity failures.
+    # The physical iOS target remains arm64 and is still compiled below.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
