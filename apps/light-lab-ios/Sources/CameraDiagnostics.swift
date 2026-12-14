@@ -333,7 +333,7 @@ private final class CameraWorker: NSObject, AVCaptureVideoDataOutputSampleBuffer
             if series.samples.count == 1 { exifEvidence = [] }
             exifEvidence.append(ExposureEvidence(timestampSeconds: timestamp, exifSeconds: seconds, exifISO: iso))
         }
-        lastFrameIssue = "Incomplete matching frame window: \(series.samples.count) of \(series.target)."
+        lastFrameIssue = series.complete ? "" : "Incomplete matching frame window: \(series.samples.count) of \(series.target)."
         lastTimestamp = timestamp
         frameLayout = (width, height, stride)
         if !series.complete {
