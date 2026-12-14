@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {calculateStableLight,calculateVariableLight,dliRangeForMap,calculateSurveyLight,parseLightValue} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
+import {calculateStableLight,calculateVariableLight,dliRangeForMap,calculateSurveyLight,parseLightValue,formatLightReadout} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
 const near=(a,b,t=1e-9)=>assert.ok(Math.abs(a-b)<=t,`${a} != ${b}`);
 const moduleUrl=new URL('../site/public-route-patch/assets/thc-light-lab-math-v1.mjs',import.meta.url);
@@ -52,4 +52,12 @@ for(const blocks of [
 assert.equal(calculateVariableLight([{ppfd:'0',hours:'0'}]).validDay,true,'explicit numeric zero is allowed');
 assert.equal(calculateVariableLight([{ppfd:'',hours:''}]).validDay,false,'initial blank schedule must not be valid');
 
+// Regression from actual Pixel Fold output: positive PPFD/DLI must not look zero.
+assert.equal(formatLightReadout(0.389,0),'0.39');
+assert.equal(formatLightReadout(0.389*12*.0036),'0.017');
+assert.equal(formatLightReadout(21.6),'21.6');
+assert.equal(formatLightReadout(500,0),'500');
+assert.equal(formatLightReadout(0),'0.0');
+for(const missing of [null,undefined,'',false,NaN,-1,Infinity])assert.equal(formatLightReadout(missing),'—');
+assert.ok(Number(formatLightReadout(1e-9))>0,'very small positive values stay positive');
 console.log('Light Lab math adapter passed.');
