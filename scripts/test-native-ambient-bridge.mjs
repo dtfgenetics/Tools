@@ -30,4 +30,8 @@ receive({...state,sequence:2});assert.equal(states,2,'a new OS state observation
 receive({...state,sequence:3,sensorTimestampNs:'invalid'});assert.equal(states,2);
 receive({...state,sequence:3,hardwareAgeMs:-1});assert.equal(states,2);
 receive({...state,sequence:3,sentAtEpochMs:wall-1500});assert.equal(states,2,'current-state transport must still be timely');
-console.log('Native hardware bridge: bounds, latency, replay, stop and acquisition-session isolation passed. Physical accuracy not tested.');
+let errorName=null;second.addEventListener('error',event=>errorName=event.error?.name);
+receive({type:'error',session:'wrong',message:'Phone measurement paused.'});assert.equal(errorName,null);
+receive({type:'error',session:second.session,message:'Phone measurement paused.'});assert.equal(errorName,'AbortError');
+receive({type:'error',session:second.session,message:'arbitrary untrusted text'});assert.equal(errorName,'NotReadableError');
+console.log('Native hardware bridge: bounds, latency, replay, stop, lifecycle errors and acquisition-session isolation passed. Physical accuracy not tested.');

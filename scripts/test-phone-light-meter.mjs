@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-import {calculateStableLight} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
+import {calculateStableLight,formatLightReadout} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
 const html=fs.readFileSync('site/public-route-patch/ppfd-chart/index.html','utf8');
 const sourceLinks=html.match(/<nav class="lightlab-source-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
@@ -42,7 +42,7 @@ class Sensor {
 }
 const doc=new Element(),win=new Element();
 win.isSecureContext=true;
-const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,
+const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,formatLightReadout,
   window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
   CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}},
   Event:class {constructor(type){this.type=type}}});
@@ -195,7 +195,7 @@ for(const capability of ['none','AmbientLightSensor','LightLabNativeAmbientSenso
  const initialWindow=new Element();initialWindow.isSecureContext=capability!=='insecure';
  if(capability!=='none')initialWindow[capability==='insecure'?'AmbientLightSensor':capability]=AvailableSensor;
  const initialContext=vm.createContext({$:initial$,hours:initial$('hours'),ppfd:initial$('ppfd'),
-  calculateStableLight,window:initialWindow,document:new Element(),performance:{now:()=>100}});
+  calculateStableLight,formatLightReadout,window:initialWindow,document:new Element(),performance:{now:()=>100}});
  vm.runInContext(html.slice(start,end),initialContext);
  const supported=['AmbientLightSensor','LightLabNativeAmbientSensor'].includes(capability);
  assert.equal(initial$('phoneLightSource').value,supported?'sensor':'manual');
@@ -205,4 +205,16 @@ for(const capability of ['none','AmbientLightSensor','LightLabNativeAmbientSenso
  assert.equal(starts,0,'page load must not request sensor access');
  assert.equal(initial$('phoneReferenceLux').field.hidden,true);
 }
-console.log('Phone onboarding: explicit spectrum choice, reference visibility and capability-based source selection passed without starting hardware.');
+// Reproduce the actual dim physical-device reading without claiming calibration.
+$('phoneLightSource').value='sensor';$('phoneLightSource').fire('change');
+$('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
+win.AmbientLightSensor=Sensor;$('startPhoneLux').fire('click');
+readings([27.111249923706055,27.111249923706055,27.111249923706055,27.111249923706055,27.111249923706055]);
+assert.equal($('phonePpfdOut').textContent,'0.39 est.');assert.equal($('phoneDliOut').textContent,'0.017');
+const paused=active;paused.handlers.error({error:{name:'AbortError'}});
+assert.equal($('phonePpfdOut').textContent,'—');assert.equal($('phoneDliOut').textContent,'—');
+assert.equal($('startPhoneLux').disabled,false);assert.match($('phoneLightStatus').textContent,/paused.*Start sensor/);
+assert.doesNotMatch($('phoneLightStatus').textContent,/denied/);
+$('startPhoneLux').fire('click');active.handlers.error({error:{name:'NotAllowedError'}});
+assert.match($('phoneLightStatus').textContent,/denied/,'real permission errors retain their fallback');
+console.log('Phone onboarding and dim-light/pause regressions passed. These are simulated events, not physical calibration.');
