@@ -3,7 +3,7 @@ import Foundation
 /// Wire envelope consumed by the website's nativeCameraReading adapter.
 /// Values are recomputed from evidence on both sides; no claimed PPFD is sent.
 public struct NativeCameraPacket: Encodable, Sendable {
-    public let schema = "thc-native-camera-reading@1"
+    public let schema: String
     public let id: String
     public let capturedAtEpochMs: Int64
     public let calibrationEvidence: IOSCalibrationCorpus
@@ -24,8 +24,12 @@ public struct NativeCameraPacket: Encodable, Sendable {
               let value = corpus.estimate(capture: capture, physicalUnit: physicalUnit,
                   diffuser: diffuser, spectrum: spectrum, sameSetupConfirmed: sameSetupConfirmed),
               value.isFinite, value >= 0, value <= 3000 else { return nil }
+        if corpus.usesDeviceLock {
+            guard let completed=capture.completedAtEpochMs,abs(Double(completed)-epoch) < 0.5 else { return nil }
+        }
+        self.schema=corpus.usesDeviceLock ? "thc-native-camera-reading@2" : "thc-native-camera-reading@1"
         self.id = id
-        self.capturedAtEpochMs = Int64(epoch.rounded(.down))
+        self.capturedAtEpochMs = corpus.usesDeviceLock ? capture.completedAtEpochMs! : Int64(epoch.rounded(.down))
         self.calibrationEvidence = corpus
         self.capture = capture
     }

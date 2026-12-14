@@ -1,5 +1,13 @@
 # THC Light Lab iOS diagnostics
 
+Synchronized calibration and reusable same-phone profiles are documented in
+[iPhone profile integration](../../docs/LIGHT_LAB_IPHONE_PROFILES.md). New reference
+captures hold exposure and ISO fixed while using the working synchronized-device
+metadata path. The connected website replays their versioned evidence. Saved
+profiles can be restored on the same installation after restarting or rebooting;
+matching physical reference data and calibrated end-to-end phone tests are still
+required. No calibrated default profile is bundled.
+
 Physical capture XCTest and unsigned device-test build artifacts are described in [physical device execution](../../docs/LIGHT_LAB_PHYSICAL_DEVICE_TESTING.md). The provider's UI suite now tests front and rear cameras separately through actual controls, preserving bounded numeric capture evidence on failure. Simulator compilation and unsigned bundle generation do not establish physical capture, PPFD calibration or a successful device run.
 SwiftUI / AVFoundation hardware feasibility prototype using the existing local THCSignal package (MIT Canopy attribution in light-engine/ios-signal/LICENSE.canopy). The EXIF approach was reviewed against Canopy commit a6a76c87ceb9bc958130f87dceebc43d6aa7b316, App/Sources/Capture/LiveCameraSource.swift. Uses one physical front/back wide-angle camera, locked exposure and white balance, rejects unmatched controls and clipped/black frames, collects ten relative BGRA measurements, explicit JSON sharing. No network or image persistence. Processed video is not RAW; sensor/ISP behavior and metadata availability require actual device tests. ISO normalization in imported signal is only a relative hypothesis; compare at fixed ISO, do not compare across gains or claim physical units. Fixed-reference capture still requires matching frame EXIF. Automatic relative capture uses the separate synchronized-device-lock schema, retains frame EXIF as evidence, and cannot activate legacy reference calibration.
 Build with macOS/Xcode + XcodeGen: xcodegen generate --spec project.yml; xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build. Simulator cannot validate optical capture. Physical iPhone signing/installation and reference testing remain required.

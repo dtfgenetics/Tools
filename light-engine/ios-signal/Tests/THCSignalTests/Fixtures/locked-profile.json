@@ -1,0 +1,1269 @@
+{
+  "note": "Synthetic regression fixture only. Not measured phone data, calibration constants, or accuracy evidence.",
+  "corpus": {
+    "schema": "thc-light-ios-calibration-corpus@2",
+    "physicalUnit": "12345678-1234-1234-1234-123456789abc",
+    "diffuser": "synthetic-diffuser",
+    "spectrum": "synthetic-source",
+    "referenceInstrument": "synthetic-reference",
+    "referenceCalibration": "test-only-not-instrument-evidence",
+    "basis": "ppfd",
+    "observations": [
+      {
+        "id": "1",
+        "session": "fit",
+        "phase": "fit",
+        "reference": 100,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 100.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            },
+            {
+              "timestampSeconds": 100.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000001",
+          "completedAtEpochMs": 1800000000000,
+          "appliedAtSeconds": 99.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 100.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 100.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "2",
+        "session": "fit",
+        "phase": "fit",
+        "reference": 200,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 101.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 101.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000002",
+          "completedAtEpochMs": 1800000001000,
+          "appliedAtSeconds": 100.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 101.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 101.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "3",
+        "session": "fit",
+        "phase": "fit",
+        "reference": 300,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 102.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            },
+            {
+              "timestampSeconds": 102.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 3
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000003",
+          "completedAtEpochMs": 1800000002000,
+          "appliedAtSeconds": 101.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 102.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 102.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "4",
+        "session": "holdout",
+        "phase": "holdout",
+        "reference": 110.00000000000001,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 103.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            },
+            {
+              "timestampSeconds": 103.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.1
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000004",
+          "completedAtEpochMs": 1800000003000,
+          "appliedAtSeconds": 102.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 103.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 103.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "5",
+        "session": "holdout",
+        "phase": "holdout",
+        "reference": 150.0,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 104.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            },
+            {
+              "timestampSeconds": 104.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 1.5
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000005",
+          "completedAtEpochMs": 1800000004000,
+          "appliedAtSeconds": 103.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 104.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 104.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "6",
+        "session": "holdout",
+        "phase": "holdout",
+        "reference": 200,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 105.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            },
+            {
+              "timestampSeconds": 105.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000006",
+          "completedAtEpochMs": 1800000005000,
+          "appliedAtSeconds": 104.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 105.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 105.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "7",
+        "session": "holdout",
+        "phase": "holdout",
+        "reference": 250.0,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 106.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            },
+            {
+              "timestampSeconds": 106.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.5
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000007",
+          "completedAtEpochMs": 1800000006000,
+          "appliedAtSeconds": 105.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 106.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 106.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      },
+      {
+        "id": "8",
+        "session": "holdout",
+        "phase": "holdout",
+        "reference": 290.0,
+        "sameSetupConfirmed": true,
+        "capture": {
+          "schema": "thc-light-ios-locked-bgra-series@1",
+          "status": "uncalibrated",
+          "hardware": "synthetic-phone",
+          "os": "test-os",
+          "camera": "back",
+          "width": 1280,
+          "height": 720,
+          "samples": [
+            {
+              "timestampSeconds": 107.0,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.01,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.02,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.03,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.04,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.05,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.06,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.07,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.08,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            },
+            {
+              "timestampSeconds": 107.09,
+              "exposureSeconds": 0.01,
+              "iso": 100,
+              "relativeSignal": 2.9
+            }
+          ],
+          "exposureBasis": "synchronized-device-lock@1",
+          "processingVersion": "ios-bgra-linear-luma@1",
+          "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+          "captureSessionID": "11111111-1111-1111-1111-000000000008",
+          "completedAtEpochMs": 1800000007000,
+          "appliedAtSeconds": 106.9,
+          "requestedExposure": {
+            "seconds": 0.01,
+            "iso": 100
+          },
+          "exifEvidence": [
+            {
+              "timestampSeconds": 107.0,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.01,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.02,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.03,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.04,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.05,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.06,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.07,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.08,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            },
+            {
+              "timestampSeconds": 107.09,
+              "exifSeconds": 0.01,
+              "exifISO": 80
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "capture": {
+    "schema": "thc-light-ios-locked-bgra-series@1",
+    "status": "uncalibrated",
+    "hardware": "synthetic-phone",
+    "os": "test-os",
+    "camera": "back",
+    "width": 1280,
+    "height": 720,
+    "samples": [
+      {
+        "timestampSeconds": 1.0,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.01,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.02,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.03,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.04,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.05,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.06,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.07,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.08,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      },
+      {
+        "timestampSeconds": 1.09,
+        "exposureSeconds": 0.01,
+        "iso": 100,
+        "relativeSignal": 2.25
+      }
+    ],
+    "exposureBasis": "synchronized-device-lock@1",
+    "processingVersion": "ios-bgra-linear-luma@1",
+    "physicalUnitID": "12345678-1234-1234-1234-123456789abc",
+    "captureSessionID": "11111111-1111-1111-1111-000000000099",
+    "completedAtEpochMs": 1800000009000,
+    "appliedAtSeconds": 0.9,
+    "requestedExposure": {
+      "seconds": 0.01,
+      "iso": 100
+    },
+    "exifEvidence": [
+      {
+        "timestampSeconds": 1.0,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.01,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.02,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.03,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.04,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.05,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.06,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.07,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.08,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      },
+      {
+        "timestampSeconds": 1.09,
+        "exifSeconds": 0.01,
+        "exifISO": 80
+      }
+    ]
+  },
+  "expectedPpfd": 225,
+  "expectedDliAt12Hours": 9.72
+}

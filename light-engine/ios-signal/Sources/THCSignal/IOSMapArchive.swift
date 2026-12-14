@@ -21,7 +21,7 @@ public struct IOSMapArchive: Codable, Sendable, Identifiable {
         var points=[(index:Int,value:Double,start:Double,end:Double)]()
         for (index,capture) in captures.enumerated(){
             guard let capture else{continue}
-            guard let window=capture.accepted(),
+            guard let window=corpus.accepted(capture),
                   let value=corpus.estimate(capture:capture,physicalUnit:corpus.physicalUnit,diffuser:corpus.diffuser,spectrum:corpus.spectrum,sameSetupConfirmed:true) else{return nil}
             points.append((index,value,window.start,window.end))
         }
