@@ -75,7 +75,9 @@ The shared `Tests/THCSignalTests/Fixtures/locked-profile.json` is deliberately
 synthetic and used by Swift tests and `scripts/test-ios-locked-profile.mjs`.
 It exercises consistent PPFD/DLI replay, rounded-EXIF separation, reboot
 chronology, corrupt profiles, wrong setups, range rejection and website event
-delivery/clearing. It is not a production calibration or physical accuracy
+delivery/clearing. The existing connected-reading Chrome suite also exercises
+V2 packet transfer through the actual page, calculated DLI and pause clearing
+with synthetic data. It is not a production calibration or physical accuracy
 result. Existing acquisition-only iPhone results do not validate this new
 fixed-setting calibration path or calibrated website delivery.
 

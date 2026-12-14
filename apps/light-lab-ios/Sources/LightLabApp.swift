@@ -364,7 +364,7 @@ struct MeterHome: View {
                         TextField("Exposure seconds", text: $seconds).keyboardType(.decimalPad)
                     }
                     Toggle("Continuous diagnostics", isOn: $continuous)
-                    Text("Automatic exposure adjusts shutter time at a fixed sensor ISO. Continuous diagnostic sessions stop after five minutes or when fresh frames are unavailable.")
+                    Text("Automatic diagnostics adjust shutter time and sensor ISO. Reference profiles keep their measured settings fixed. Sessions stop after five minutes or when fresh frames are unavailable.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
