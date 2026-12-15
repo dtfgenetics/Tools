@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import puppeteer from 'puppeteer-core';
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
 try{
@@ -36,6 +37,11 @@ try{
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual entry/);await p.click('#meterSaveReading');
  rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);
  await p.click('#phoneOptions > summary');
+ assert.equal(await p.$eval('#phoneLightSource',e=>e.value),'sensor');
+ assert.equal(await p.$eval('#phoneLightType',e=>e.value),'');
+ assert.equal(await p.$eval('#phoneReferenceLux',e=>e.closest('.field').hidden),true);
+ assert.equal(await p.$eval('#phoneReferenceLux',e=>getComputedStyle(e.closest('.field')).display),'none');
+ await p.select('#phoneLightSource','manual');await p.select('#phoneLightType','reference');
  for(const [id,value] of Object.entries({phoneLux:'15000',phoneReferenceLux:'10000',phoneReferencePpfd:'200',phoneReferenceContext:'Same fixture and reference meter'}))await p.type('#'+id,value);
  await p.click('#applyPhoneLux');assert.equal(await p.$eval('#ppfd',e=>e.value),'300');
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Lux reference.*snapshot/);
@@ -81,6 +87,26 @@ try{
  await p.select('#phoneLightType','red-blue');
  assert.equal(await p.$eval('#applyPhoneLux',e=>e.disabled),true);
  assert.match(await p.$eval('#phoneLightStatus',e=>e.textContent),/needs reference calibration/);
+ // Synthetic native V2 transport on the actual page, not an optical test.
+ const nativeFixture=JSON.parse(readFileSync(new URL('../light-engine/ios-signal/Tests/THCSignalTests/Fixtures/locked-profile.json',import.meta.url),'utf8'));
+ await p.evaluate(f=>{
+  const at=Date.now(),shift=at-f.capture.completedAtEpochMs;
+  for(const o of f.corpus.observations)o.capture.completedAtEpochMs+=shift;
+  f.capture.completedAtEpochMs=at;
+  document.dispatchEvent(new CustomEvent('lightlab:native-camera-capture',{detail:{schema:'thc-native-camera-reading@2',
+   id:'synthetic-native-browser-test',capturedAtEpochMs:at,calibrationEvidence:f.corpus,capture:f.capture}}));
+ },nativeFixture);
+ assert.equal(await p.$eval('#ppfd',e=>e.value),'225');
+ assert.equal(await p.$eval('#dliValue',e=>e.textContent),'9.7');
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Native camera reference.*snapshot/);
+ await p.evaluate(()=>document.dispatchEvent(new CustomEvent('lightlab:native-camera-state',{detail:{state:'paused'}})));
+ assert.equal(await p.$eval('#ppfd',e=>e.value),'');
+ assert.equal(await p.$eval('#dliValue',e=>e.textContent),'—');
+ assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/camera measurement paused/);
+ await p.$eval('#ppfd',e=>{e.value='400';e.dispatchEvent(new Event('input',{bubbles:true}))});
+ await p.evaluate(()=>document.dispatchEvent(new CustomEvent('lightlab:native-camera-state',{detail:{state:'paused'}})));
+ assert.equal(await p.$eval('#ppfd',e=>e.value),'400','native pause must preserve a later manual reading');
  assert.deepEqual(errors,[]);
+ console.log('Synthetic iPhone V2 browser transfer, calculated DLI and pause clearing passed.');
  console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
 }finally{await browser.close()}

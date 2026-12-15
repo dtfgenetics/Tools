@@ -64,7 +64,7 @@ struct IOSCanopyMap: View {
             guard !running,let index=grid?.armed else{return}
             guard confirmed,let report=camera.report,let data=report.data(using:.utf8),
                   let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data),
-                  let window=capture.accepted(),
+                  let window=draft.corpus.accepted(capture),
                   let estimate=draft.corpus.estimate(capture:capture,physicalUnit:draft.physicalUnit,diffuser:draft.diffuser,spectrum:draft.spectrum,sameSetupConfirmed:confirmed),
                   grid?.record(value:estimate,start:window.start,end:window.end)==true else {
                 grid?.cancel();notice="Point rejected: unstable, incomplete or outside reference profile.";return
@@ -83,7 +83,7 @@ struct IOSCanopyMap: View {
     private func capture(_ index:Int){
         guard confirmed,!camera.running,grid?.arm(index)==true else{return}
         notice="Collecting fresh point…"
-        camera.start(front:draft.front,seconds:draft.requested.seconds,iso:draft.requested.iso,continuous:false,automatic:false)
+        camera.start(front:draft.front,seconds:draft.requested.seconds,iso:draft.requested.iso,continuous:false,automatic:false,synchronized:draft.usesDeviceLock)
         if !camera.running {grid?.cancel();notice=camera.status}
     }
     private func stop(){grid?.cancel();camera.stop();confirmed=false}

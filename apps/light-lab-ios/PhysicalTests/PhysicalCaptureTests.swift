@@ -32,7 +32,8 @@ import UIKit
             XCTFail("No accepted real camera window: \(camera.status). Check actual illumination, metadata and camera support.")
             return
         }
-        XCTAssertEqual(packet["schema"] as? String, "thc-light-ios-bgra-series@1")
+        XCTAssertEqual(packet["schema"] as? String, "thc-light-ios-locked-bgra-series@1")
+        XCTAssertEqual(packet["exposureBasis"] as? String, "synchronized-device-lock@1")
         XCTAssertEqual(packet["status"] as? String, "uncalibrated")
         XCTAssertEqual((packet["samples"] as? [Any])?.count, 10)
         XCTAssertTrue((packet["hardware"] as? String)?.hasPrefix("iPhone") == true, "An actual iPhone model identifier is required.")

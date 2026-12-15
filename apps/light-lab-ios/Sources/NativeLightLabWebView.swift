@@ -12,12 +12,8 @@ struct NativeLightLabWebView: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: WKWebView, context: Context) {
-        guard context.coordinator.ready, let packet, context.coordinator.lastID != packet.id else { return }
-        context.coordinator.lastID = packet.id
-        Task { @MainActor in
-            do { try await NativeLightLabDelivery.deliver(packet, to: view) }
-            catch { /* A stale or failed delivery never creates a replacement reading. */ }
-        }
+        context.coordinator.packet=packet
+        context.coordinator.flush(view)
     }
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
         view.stopLoading()
@@ -26,7 +22,31 @@ struct NativeLightLabWebView: UIViewRepresentable {
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
         var ready = false
         var lastID: String?
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { ready = true }
+        var packet:NativeCameraPacket?
+        private var delivering=false
+        func flush(_ view:WKWebView) {
+            guard ready,!delivering else { return }
+            let next=packet
+            guard next?.id != lastID else { return }
+            delivering=true
+            Task { @MainActor in
+                do {
+                    if let next { try await NativeLightLabDelivery.deliver(next,to:view) }
+                    else { try await NativeLightLabDelivery.clear(view) }
+                    lastID=next?.id
+                } catch {
+                    // Failed transport must clear the last connected camera
+                    // reading. A later fresh packet can retry after navigation.
+                    try? await NativeLightLabDelivery.clear(view)
+                }
+                delivering=false
+                // Coalesce changes during delivery; never replay a failed id.
+                if packet?.id != next?.id { flush(view) }
+            }
+        }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            ready=true;lastID=nil;flush(webView)
+        }
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             guard let url = action.request.url, url.scheme == "https", url.host == "dtfseeds.com",

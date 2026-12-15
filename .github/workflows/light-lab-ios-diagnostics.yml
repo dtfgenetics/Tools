@@ -12,11 +12,18 @@ on:
       - 'light-engine/ios-signal/**'
       - '.github/workflows/light-lab-ios-diagnostics.yml'
   workflow_dispatch:
+    inputs:
+      upload_free_quota_artifacts:
+        description: 'Upload archives only after verifying available no-cost artifact storage'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   ios-diagnostics:
-    runs-on: macos-15
+    # Standard public-repository Intel runner; avoid arm64 capacity failures.
+    # The physical iOS target remains arm64 and is still compiled below.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -29,8 +36,21 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           swift test --package-path light-engine/ios-signal
-      - name: Install project generator
-        run: brew install xcodegen
+      - name: Install pinned universal project generator
+        # Homebrew no longer supplies an Intel bottle. Use the maintainer's
+        # MIT release (x86_64 + arm64), checking immutable bytes before use.
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 45 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.artifactbundle.zip \
+            --output "$archive"
+          printf '%s  %s\n' ff0f326038509375ba0406181d6c3c395250c0a451e0a4cf4e7f918a6ee27529 "$archive" | shasum -a 256 --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/lightlab-xcodegen"
+          generator="$RUNNER_TEMP/lightlab-xcodegen/xcodegen.artifactbundle/xcodegen-2.49.1-macosx/bin"
+          "$generator/xcodegen" --version
+          echo "$generator" >> "$GITHUB_PATH"
       - name: Generate and compile diagnostic iOS app
         working-directory: apps/light-lab-ios
         run: |
@@ -67,15 +87,19 @@ jobs:
           unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
           path: |
             ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
             ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
           path: |
             ${{ runner.temp }}/light-lab-ios-physical-tests-unsigned.zip
             ${{ runner.temp }}/IOS_DEVICE_TEST_SHA256SUMS

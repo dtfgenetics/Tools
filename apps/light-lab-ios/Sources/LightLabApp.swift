@@ -1,6 +1,7 @@
 import SwiftUI
 import AVFoundation
 import THCSignal
+import UniformTypeIdentifiers
 
 @main struct LightLabApp: App {
     var body: some Scene { WindowGroup { MeterHome() } }
@@ -10,8 +11,11 @@ private struct DiagnosticEnvelope: Decodable {
     let schema: String
     let status: String
     let samples: [CaptureSample]
+    let exposureBasis: String?
     var window: RelativeWindow? {
-        guard schema == "thc-light-ios-bgra-series@1", status == "uncalibrated" else { return nil }
+        guard status == "uncalibrated",
+              schema == "thc-light-ios-bgra-series@1" ||
+                (schema == "thc-light-ios-locked-bgra-series@1" && exposureBasis == "synchronized-device-lock@1") else { return nil }
         return RelativeWindow(samples.map(\.relativeSignal))
     }
 }
@@ -20,6 +24,18 @@ private struct SavedCapture: Codable, Identifiable {
     let id: UUID
     let date: Date
     let report: String
+}
+
+private struct PhoneProfileDocument:FileDocument {
+    static var readableContentTypes:[UTType] { [.json] }
+    var data:Data
+    init(data:Data=Data()) { self.data=data }
+    init(configuration:ReadConfiguration) throws {
+        guard let bytes=configuration.file.regularFileContents,
+              bytes.count <= IOSPhoneProfile.maximumBytes else { throw CocoaError(.fileReadCorruptFile) }
+        data=bytes
+    }
+    func fileWrapper(configuration:WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents:data) }
 }
 
 private enum LocalHistory {
@@ -69,6 +85,12 @@ struct MeterHome: View {
     @State private var profileSessionConfirmed = false
     @State private var showWebsite = false
     @State private var websitePacket: NativeCameraPacket?
+    @State private var captureDiagnosticsExpanded = false
+    @State private var phoneProfiles: [IOSPhoneProfile] = []
+    @AppStorage("lightLabSelectedPhoneProfile") private var selectedProfileID = ""
+    @State private var importPhoneProfile = false
+    @State private var exportPhoneProfile = false
+    @State private var profileDocument = PhoneProfileDocument()
 
     private func summary(_ report: String?) -> RelativeWindow? {
         guard let data = report?.data(using: .utf8) else { return nil }
@@ -102,11 +124,12 @@ struct MeterHome: View {
         }
         .sheet(isPresented:$calibrationLab){IOSCalibrationLab(draft:$calibrationDraft){d in activeCalibration=d;profileSessionConfirmed=false;tab=0}}
         .confirmationDialog("Confirm reference setup",isPresented:$confirmProfile,titleVisibility:.visible){
-            Button("Confirm and start"){if let d=activeCalibration {held=nil;profileSessionConfirmed=true;camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:true,automatic:false)}}
+            Button("Confirm and start"){if let d=activeCalibration {held=nil;profileSessionConfirmed=true;camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:true,automatic:false,synchronized:d.usesDeviceLock)}}
         } message:{Text("Confirm the same physical phone, camera, diffuser, spectrum and orientation. Experimental estimates are not certified.")}
         .task {
             do { history = try LocalHistory.load() }
             catch { notice = "Could not load local history: " + error.localizedDescription }
+            refreshPhoneProfiles(restoreSelection:true)
         }
         .onChange(of: phase) { _, value in
             // First-use camera consent temporarily makes the app inactive.
@@ -117,15 +140,32 @@ struct MeterHome: View {
             }
         }
         .onChange(of: tab) { _, value in if value != 0 { camera.stop(); held = nil } }
-        .onChange(of: camera.running) { _, value in if !value { held = nil;profileSessionConfirmed=false } }
+        .onChange(of: camera.running) { _, value in if !value { held = nil;profileSessionConfirmed=false;websitePacket=nil } }
         .onChange(of: camera.report) { _, value in
             if value == nil { held = nil; websitePacket = nil }
             guard showWebsite, camera.running, profileSessionConfirmed, held == nil,
                   let draft = activeCalibration, let data = value?.data(using: .utf8),
                   let capture = try? JSONDecoder().decode(IOSReferenceCapture.self, from: data) else { return }
-            websitePacket = NativeCameraPacket(capturedAt: Date(), corpus: draft.corpus,
+            let capturedAt=capture.completedAtEpochMs.map { Date(timeIntervalSince1970:Double($0)/1000) } ?? Date()
+            websitePacket = NativeCameraPacket(capturedAt: capturedAt, corpus: draft.corpus,
                 capture: capture, physicalUnit: draft.physicalUnit, diffuser: draft.diffuser,
                 spectrum: draft.spectrum, sameSetupConfirmed: true)
+        }
+        .fileImporter(isPresented:$importPhoneProfile,allowedContentTypes:[.json]) { result in
+            do {
+                let url=try result.get(),access=url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let metadata=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
+                guard metadata.isRegularFile == true,metadata.isSymbolicLink != true,
+                      let size=metadata.fileSize,size > 0,size <= IOSPhoneProfile.maximumBytes,
+                      let profile=IOSPhoneProfile.decode(try Data(contentsOf:url)) else { throw CocoaError(.fileReadCorruptFile) }
+                try LocalPhoneProfiles.save(profile)
+                selectedProfileID=profile.id;refreshPhoneProfiles(restoreSelection:true)
+                notice="Profile imported for this phone. Confirm its diffuser and light source before starting."
+            } catch { notice="Profile not imported. Its evidence and phone setup must match." }
+        }
+        .fileExporter(isPresented:$exportPhoneProfile,document:profileDocument,contentType:.json,defaultFilename:"Light-Lab-phone-profile") { result in
+            if case .failure = result { notice="Phone profile was not exported." }
         }
         .onDisappear { camera.stop() }
     }
@@ -196,6 +236,16 @@ struct MeterHome: View {
                     .padding(.horizontal)
                 }
                 if activeCalibration != nil {Button("Use relative meter"){camera.stop();held=nil;profileSessionConfirmed=false;activeCalibration=nil}.buttonStyle(.bordered)}
+                if let evidence = camera.captureEvidence {
+                    Button(captureDiagnosticsExpanded ? "Hide capture diagnostics" : "Capture diagnostics") {
+                        captureDiagnosticsExpanded.toggle()
+                    }.accessibilityIdentifier("captureDiagnosticsToggle")
+                    if captureDiagnosticsExpanded {
+                        Text(evidence).font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("cameraCaptureEvidence")
+                    }
+                }
                 if !notice.isEmpty { Text(notice).font(.footnote) }
                 Text("Physical light units require validated calibration. No photos are saved or uploaded.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -248,8 +298,63 @@ struct MeterHome: View {
         }.navigationTitle("History")
     }
 
+    private func refreshPhoneProfiles(restoreSelection:Bool=false) {
+        do {
+            let listing=try LocalPhoneProfiles.list();phoneProfiles=listing.profiles
+            if listing.rejected > 0 { notice="Some saved profiles no longer match this phone or have invalid evidence." }
+            if restoreSelection,!selectedProfileID.isEmpty { activateSelectedProfile(switchTab:false) }
+        } catch { phoneProfiles=[];notice="Could not read saved phone profiles." }
+    }
+    private func activateSelectedProfile(switchTab:Bool=true) {
+        guard !camera.running,let profile=phoneProfiles.first(where:{$0.id == selectedProfileID}),
+              profile.matches(physicalUnit:LocalPhoneIdentity.id,hardware:CameraDiagnostics.hardwareModel(),
+                              os:ProcessInfo.processInfo.operatingSystemVersionString),
+              let draft=IOSCalibrationDraft(profile:profile) else {
+            selectedProfileID="";activeCalibration=nil;profileSessionConfirmed=false
+            notice="No compatible saved profile. Use relative measurements or collect matching reference evidence.";return
+        }
+        activeCalibration=draft;profileSessionConfirmed=false;held=nil;websitePacket=nil
+        notice="Saved profile ready. Confirm the same diffuser and light source when starting."
+        if switchTab { tab=0 }
+    }
+    private func savePhoneProfile() {
+        guard !camera.running,let draft=activeCalibration,
+              let profile=IOSPhoneProfile(name:String(draft.spectrum.prefix(160)),corpus:draft.corpus) else {
+            notice="A screened synchronized reference calibration is required before saving.";return
+        }
+        do {
+            try LocalPhoneProfiles.save(profile);selectedProfileID=profile.id;refreshPhoneProfiles()
+            notice="Phone profile saved. It can be reused after restarting this app."
+        } catch { notice="Could not save a matching phone profile." }
+    }
+
     private var more: some View {
         Form {
+            Section("Saved phone profiles") {
+                if phoneProfiles.isEmpty { Text("No screened phone profiles saved yet.") }
+                else {
+                    Picker("Saved setup",selection:$selectedProfileID) {
+                        Text("Choose a profile").tag("")
+                        ForEach(phoneProfiles) { p in Text(p.name + " · " + p.corpus.basis.rawValue.uppercased()).tag(p.id) }
+                    }.disabled(camera.running)
+                    Button("Use saved setup") { activateSelectedProfile() }.disabled(camera.running || selectedProfileID.isEmpty)
+                    if let profile=phoneProfiles.first(where:{$0.id == selectedProfileID}),let data=profile.encoded() {
+                        Text(profile.corpus.diffuser + " · " + profile.corpus.spectrum).font(.footnote)
+                        Button("Export phone profile") { profileDocument=PhoneProfileDocument(data:data);exportPhoneProfile=true }
+                        Button("Delete selected profile",role:.destructive) {
+                            do {
+                                try LocalPhoneProfiles.remove(profile);selectedProfileID=""
+                                camera.stop();activeCalibration=nil;profileSessionConfirmed=false
+                                refreshPhoneProfiles()
+                            } catch { notice="Could not delete the phone profile." }
+                        }.disabled(camera.running)
+                    }
+                }
+                Button("Save active reference profile") { savePhoneProfile() }
+                    .disabled(camera.running || activeCalibration?.usesDeviceLock != true || activeCalibration?.corpus.rebuild()?.fit.screened != true)
+                Button("Import phone profile") { importPhoneProfile=true }.disabled(camera.running)
+                Text("Profiles apply to this phone, camera, diffuser and light source. Confirm the setup before each session. Profiles do not certify measurement accuracy.").font(.footnote)
+            }
             Section("Measurement setup") {
                 Toggle("Front camera", isOn: $front)
                 DisclosureGroup("Advanced capture settings") {
@@ -259,7 +364,7 @@ struct MeterHome: View {
                         TextField("Exposure seconds", text: $seconds).keyboardType(.decimalPad)
                     }
                     Toggle("Continuous diagnostics", isOn: $continuous)
-                    Text("Automatic exposure adjusts shutter time at a fixed sensor ISO. Continuous diagnostic sessions stop after five minutes or when fresh frames are unavailable.")
+                    Text("Automatic diagnostics adjust shutter time and sensor ISO. Reference profiles keep their measured settings fixed. Sessions stop after five minutes or when fresh frames are unavailable.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -267,7 +372,7 @@ struct MeterHome: View {
                 NavigationLink { IOSExternalMeterView() } label: { Label("External Bluetooth meter",systemImage:"antenna.radiowaves.left.and.right") }
                 NavigationLink("Experimental Bayer RAW diagnostics"){IOSBayerDiagnosticView()}
                 Button("Reference calibration laboratory"){camera.stop();held=nil;calibrationLab=true}
-                Text("Reference estimates require matching, screened evidence. Profiles are experimental and retained only during this app session.")
+                Text("Reference estimates require matching, screened evidence. Save a screened synchronized profile above to reuse it on this phone.")
             }
             Section("Advanced analysis") {
                 NavigationLink("Light variation") { IOSTemporalLab() }

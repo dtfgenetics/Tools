@@ -8,7 +8,7 @@ struct IOSCalibrationLab: View {
     @StateObject private var camera=CameraDiagnostics()
     @Binding var draft: IOSCalibrationDraft?
     let activate: (IOSCalibrationDraft) -> Void
-    @State private var phone=""
+    @State private var phone=LocalPhoneIdentity.id
     @State private var diffuser=""
     @State private var spectrum=""
     @State private var instrument=""
@@ -44,7 +44,7 @@ struct IOSCalibrationLab: View {
                         Button("Capture ten frames") {
                             guard let v=Double(reference),v.isFinite,v>0,confirmed else {notice="Enter a positive reference reading and confirm the setup.";return}
                             pending=v; notice="Collecting reference capture…"
-                            camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:false,automatic:false)
+                            camera.start(front:d.front,seconds:d.requested.seconds,iso:d.requested.iso,continuous:false,automatic:false,synchronized:d.usesDeviceLock)
                         }.disabled(camera.running || !confirmed)
                         if camera.running { Button("Cancel capture",role:.cancel){pending=nil;camera.stop();notice="Capture cancelled."} }
                         if d.phase == .fit {
@@ -66,7 +66,7 @@ struct IOSCalibrationLab: View {
                     }
                 } else {
                     Section("Reference setup") {
-                        TextField("Phone label (not serial number)",text:$phone)
+                        Text("This phone · " + CameraDiagnostics.hardwareModel())
                         TextField("Diffuser ID",text:$diffuser)
                         TextField("Lamp / spectrum ID",text:$spectrum)
                         TextField("Reference instrument",text:$instrument)
@@ -76,7 +76,7 @@ struct IOSCalibrationLab: View {
                         TextField("Fixed ISO",text:$iso).keyboardType(.decimalPad)
                         TextField("Fixed exposure (s)",text:$exposure).keyboardType(.decimalPad)
                         Button("Create calibration setup"){
-                            guard let i=Double(iso),let t=Double(exposure),let next=IOSCalibrationDraft(physicalUnit:phone,diffuser:diffuser,spectrum:spectrum,referenceInstrument:instrument,referenceCalibration:calibration,basis:basis,requested:Exposure(seconds:t,iso:i),front:front) else {notice="Complete all setup fields and enter valid fixed settings.";return}
+                            guard let i=Double(iso),let t=Double(exposure),let next=IOSCalibrationDraft(physicalUnit:phone,diffuser:diffuser,spectrum:spectrum,referenceInstrument:instrument,referenceCalibration:calibration,basis:basis,requested:Exposure(seconds:t,iso:i),front:front,usesDeviceLock:true) else {notice="Complete all setup fields and enter valid fixed settings. Local profile storage must be available.";return}
                             draft=next;notice="Setup created."
                         }
                     }
@@ -105,7 +105,7 @@ struct IOSCalibrationLab: View {
                         }
                         refreshArchives()
                     }
-                    Text("Archived evidence is for review and export only. It cannot activate a live profile.").font(.footnote)
+                    Text("Archives remain review-only. Screened synchronized captures can be saved as reusable profiles in More.").font(.footnote)
                 }.disabled(camera.running)
                 if !notice.isEmpty {Text(notice).font(.footnote)}
                 Text("Experimental processed-camera calibration, not a certified meter. Keep this app open for the same-clock experiment. Save completed evidence for later review. No photos are stored.").font(.footnote)
