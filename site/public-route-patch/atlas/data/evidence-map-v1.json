@@ -329,7 +329,6 @@
   "attributionPolicy": "explicit-system-id-only",
   "curatedAttribution": {
     "status": "atlas-relevance-curation-not-independent-scientific-review",
-    "claimBundleSource": "dtfgenetics/Thc-dataset/public/data/rag_claims_v1.json",
     "claimBundleBlob": "c48e3c15fbe431c6a1d1236cc948e59559826afa",
     "claims": [
       {
@@ -518,6 +517,7 @@
         ],
         "reason": "NCBI genotype-by-sequencing run metadata; no phenotypic or anatomical values inferred."
       }
-    ]
+    ],
+    "claimBundleSource": "/thc-grow-doc/data/rag_claims_v1.json"
   }
 }
