@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "title": "Plant Atlas anatomical observations: source-checked pilot",
+  "taxon": "Cannabis sativa L.",
+  "status": "source-checked-pending-independent-review",
+  "scope": "Published aggregate observations; not individual specimen measurements or species-wide reference intervals.",
+  "sources": [
+    {
+      "id": "punja-2023",
+      "doi": "10.1186/s42238-023-00178-9",
+      "pmid": "37016398",
+      "url": "https://doi.org/10.1186/s42238-023-00178-9",
+      "authors": "Punja, Sutton and Kim",
+      "year": 2023,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "id": "hesami-2023",
+      "doi": "10.3390/plants12203646",
+      "pmid": "37896109",
+      "url": "https://doi.org/10.3390/plants12203646",
+      "authors": "Hesami, Pepe and Jones",
+      "year": 2023,
+      "license": "CC-BY-4.0"
+    }
+  ],
+  "observations": [
+    {
+      "id": "punja-2023-head-diameter",
+      "sourceId": "punja-2023",
+      "structureId": "trichome-gland-head",
+      "trait": "glandular head diameter",
+      "statistic": "reported-range",
+      "min": 40,
+      "max": 110,
+      "unit": "um",
+      "genotypes": [
+        "Moby Dick",
+        "Space Queen"
+      ],
+      "tissue": "Female inflorescence bracts",
+      "stage": "Flower development; study sampled weeks 3–8",
+      "method": "Light and scanning electron microscopy",
+      "locator": "Abstract, Methods and Results",
+      "sampleSize": null,
+      "limitation": "Reported study range; no specimen-level data or universal reference interval inferred."
+    },
+    {
+      "id": "punja-2023-stalk-length",
+      "sourceId": "punja-2023",
+      "structureId": "trichome-stalk",
+      "trait": "trichome stalk length",
+      "statistic": "reported-range",
+      "min": 20,
+      "max": 1100,
+      "unit": "um",
+      "genotypes": [
+        "Moby Dick",
+        "Space Queen"
+      ],
+      "tissue": "Female inflorescence bracts",
+      "stage": "Flower development; study sampled weeks 3–8",
+      "method": "Light and scanning electron microscopy",
+      "locator": "Abstract, Methods and Results",
+      "sampleSize": null,
+      "limitation": "Reported study range; not a universal reference interval or a maturation threshold."
+    },
+    {
+      "id": "hesami-2023-leaflet-count-nodes-6-13",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "leaflets per leaf",
+      "statistic": "reported-count",
+      "value": 9,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded leaf",
+      "stage": "Nodes 6–13",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Sections 4.2 and 5",
+      "sampleSize": null,
+      "limitation": "Study-specific developmental observation; six leaves sampled at each time point, but no individual-level records are included here."
+    },
+    {
+      "id": "hesami-2023-leaflet-count-node-25",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "leaflets per leaf",
+      "statistic": "reported-count",
+      "value": 1,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded leaf",
+      "stage": "Node 25",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Sections 4.2 and 5",
+      "sampleSize": null,
+      "limitation": "Study-specific observation; not a general rule for all cannabis plants."
+    }
+  ]
+}
