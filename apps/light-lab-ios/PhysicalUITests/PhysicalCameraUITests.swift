@@ -4,8 +4,9 @@ import XCTest
 @MainActor final class PhysicalCameraUITests: XCTestCase {
     func testActualFrontCameraThroughUserControls() { capture(frontCamera: true) }
     func testActualBackCameraThroughUserControls() { capture(frontCamera: false) }
+    func testActualFixedSynchronizedRearCamera() { capture(frontCamera:false,freeze:true) }
 
-    private func capture(frontCamera: Bool) {
+    private func capture(frontCamera: Bool,freeze:Bool=false) {
         #if targetEnvironment(simulator)
         XCTFail("This optical acquisition test requires a physical iPhone.")
         return
@@ -54,7 +55,25 @@ import XCTest
             guard let value = signal.value as? String else { return false }
             return !value.isEmpty && value != "Unavailable"
         }, object: nil)
-        let outcome = XCTWaiter.wait(for: [acquired], timeout: 35)
+        var outcome = XCTWaiter.wait(for: [acquired], timeout: 35)
+        if freeze && outcome == .completed {
+            app.tabBars.buttons["More"].tap()
+            let freezeButton=app.buttons["freezeObservedExposure"]
+            XCTAssertTrue(freezeButton.waitForExistence(timeout:5))
+            for _ in 0..<4 where !freezeButton.isHittable { app.scrollViews.firstMatch.swipeUp() }
+            XCTAssertTrue(freezeButton.isEnabled,"No accepted synchronized window was available to freeze.")
+            freezeButton.tap()
+            app.tabBars.buttons["Meter"].tap()
+            XCTAssertTrue(app.staticTexts["diagnosticExposureMode"].waitForExistence(timeout:5))
+            XCTAssertTrue(start.waitForExistence(timeout:5))
+            XCTAssertEqual(signal.value as? String,"Unavailable","Freezing must invalidate the prior window.")
+            start.tap()
+            let fixed=XCTNSPredicateExpectation(predicate:NSPredicate { _,_ in
+                guard let value=signal.value as? String else { return false }
+                return !value.isEmpty && value != "Unavailable"
+            },object:nil)
+            outcome=XCTWaiter.wait(for:[fixed],timeout:35)
+        }
         if outcome != .completed {
             let failure = XCTAttachment(string: app.debugDescription)
             failure.name = "actual-camera-ui-at-failure"; failure.lifetime = .keepAlways; add(failure)
@@ -63,6 +82,7 @@ import XCTest
         // Preserve real numeric evidence even when no complete window is accepted.
         var auditSummary = "Unavailable: capture diagnostics control was not found."
         let disclosure = app.buttons["captureDiagnosticsToggle"]
+        if freeze { XCTAssertTrue(disclosure.exists,"Fixed capture requires readable synchronized evidence.") }
         if disclosure.exists {
             auditSummary = "Unavailable: capture diagnostics could not be read."
             for _ in 0..<2 where !disclosure.isHittable { app.scrollViews.firstMatch.swipeUp() }
@@ -73,6 +93,12 @@ import XCTest
                 let attachment = XCTAttachment(string: auditSummary)
                 attachment.name = frontCamera ? "actual-front-camera-audit" : "actual-back-camera-audit"
                 attachment.lifetime = .keepAlways; add(attachment)
+            }
+            if freeze {
+                let validation=app.staticTexts["cameraReferenceEvidenceStatus"]
+                XCTAssertTrue(validation.waitForExistence(timeout:3))
+                XCTAssertEqual(validation.label,"Synchronized capture evidence complete")
+                print("LIGHT_LAB_FIXED_CAPTURE_EVIDENCE \(validation.label). Actual camera controls only; no PPFD reference, calibration or injected frames.")
             }
             if disclosure.isHittable { disclosure.tap() }
         }

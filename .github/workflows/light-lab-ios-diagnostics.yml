@@ -36,6 +36,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           swift test --package-path light-engine/ios-signal
+          python3 apps/light-lab-ios/scripts/test-package-development.py
       - name: Install pinned universal project generator
         # Homebrew no longer supplies an Intel bottle. Use the maintainer's
         # MIT release (x86_64 + arm64), checking immutable bytes before use.
@@ -86,6 +87,31 @@ jobs:
           zip -yr "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
           unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
           (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
+      - name: Package owner-provisioned development app and fixed-capture test
+        working-directory: apps/light-lab-ios/device-build/Build/Products
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          packager="$GITHUB_WORKSPACE/apps/light-lab-ios/scripts/package-development.py"
+          release_dir="$RUNNER_TEMP/light-lab-ios-development"
+          # Ad-hoc integrity signing above does not supply an Apple provisioning
+          # profile. Phone owners must sign/provision the IPA for personal use.
+          python3 "$packager" --app Debug-iphoneos/THCLightLabDiagnostics.app --output "$release_dir" --revision "$EXPECTED_SHA"
+          runs=(./*.xctestrun)
+          test "${#runs[@]}" -eq 1
+          python3 "$packager" --select-fixed-test "${runs[0]}" --output FixedCapture.xctestrun
+          zip -yr "$release_dir/light-lab-ios-fixed-capture.zip" Debug-iphoneos FixedCapture.xctestrun PHYSICAL_TEST_STATUS.txt
+          python3 "$packager" --attach-cloud-test "$release_dir/light-lab-ios-fixed-capture.zip" --output "$release_dir"
+          cp "$GITHUB_WORKSPACE/docs/LIGHT_LAB_FREE_IPHONE_INSTALL.md" "$release_dir/INSTALL.md"
+          (cd "$release_dir" && shasum -a 256 --check SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
+        with:
+          name: thc-light-lab-ios-development-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
+          path: ${{ runner.temp }}/light-lab-ios-development/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
