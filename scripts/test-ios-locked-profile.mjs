@@ -75,6 +75,14 @@ doc.dispatchEvent(new TestEvent('lightlab:native-camera-capture',{detail:packet}
 assert.equal(element('ppfd').value,'225');
 doc.dispatchEvent(new TestEvent('lightlab:native-camera-capture',{detail:packet}));
 assert.match(element('readingSourceStatus').textContent,/rejected/);
+const nextSession=clone(packet);
+nextSession.id='new-capture-session';nextSession.capturedAtEpochMs+=10;
+nextSession.capture.completedAtEpochMs+=10;
+nextSession.capture.captureSessionID='22222222-2222-2222-2222-222222222222';
+doc.dispatchEvent(new TestEvent('lightlab:native-camera-capture',{detail:nextSession}));
+assert.match(element('readingSourceStatus').textContent,/Native camera reference/);
+doc.dispatchEvent(new TestEvent('lightlab:native-camera-capture',{detail:packet}));
+assert.match(element('readingSourceStatus').textContent,/rejected/,'An old capture must not become new again after changing sessions.');
 doc.dispatchEvent(new TestEvent('lightlab:native-camera-state',{detail:{state:'paused'}}));
 assert.equal(element('ppfd').value,'');
 assert.match(element('readingSourceStatus').textContent,/paused/);

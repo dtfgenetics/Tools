@@ -86,3 +86,10 @@ observations and independent holdouts, test actual native-to-website delivery
 and lifecycle behavior, and report supported setup/range and observed errors.
 Use existing free tools and quota only; no paid resources or equipment loan is
 required by this implementation, and none was arranged.
+
+The free Intel macOS app-build job uses the maintainer's MIT XcodeGen 2.49.1
+universal artifact rather than an unbounded Homebrew source installation.
+The archive's pinned SHA-256 is checked before extraction/execution; its
+manifest lists both x86_64 and arm64. The native app and device-test compilation
+gates remain intact, and native artifact uploads remain disabled by default.
+Upstream: https://github.com/yonaskolb/XcodeGen/releases/tag/2.49.1 .
