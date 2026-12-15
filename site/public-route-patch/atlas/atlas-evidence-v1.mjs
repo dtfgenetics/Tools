@@ -9,6 +9,19 @@ export function hasAtlasSystemAttribution(record,id){
  return !!scope && (scope.systemId===id ||
    (Array.isArray(scope.atlasSystemIds)&&scope.atlasSystemIds.includes(id)));
 }
+// The overlay preserves original published claim hashes and requires exact source identity.
+export function curatedClaimAttribution(claim, id, overlay){
+ return Array.isArray(overlay?.claims) && overlay.claims.some(entry =>
+  entry.claimHash===claim.claim_sha256 && entry.sourceId===claim.source_id &&
+  entry.citationLocator===claim.citation_locator && clean(entry.reason) &&
+  Array.isArray(entry.systemIds) && entry.systemIds.includes(id));
+}
+export function curatedRecordAttribution(record,id,overlay,datasetId){
+ return Array.isArray(overlay?.records) && overlay.records.some(entry =>
+  entry.datasetId===datasetId && entry.recordId===record.recordId &&
+  entry.sourceId===record.sourceId && entry.kind===record.kind && clean(entry.reason) &&
+  Array.isArray(entry.systemIds) && entry.systemIds.includes(id));
+}
 export async function loadAtlasEvidence({systemId,fetchImpl=globalThis.fetch}={}){
  const id=clean(systemId).toLowerCase(); if(!id)throw new Error('systemId is required');
  let map;
@@ -31,8 +44,8 @@ export async function loadAtlasEvidence({systemId,fetchImpl=globalThis.fetch}={}
   loadReviewedEvidence({fetchImpl}),
   fetchImpl(STRUCTURED_URL,{headers:{Accept:'application/json'}}).then(async r=>{if(!r.ok)throw new Error('Structured evidence HTTP '+r.status);const d=await r.json();const e=validateResearchEvidenceDataset(d);if(e.length)throw new Error(e.join('; '));return indexResearchEvidence(d);})
  ]);
- const reviewed=reviewedResult.status==='fulfilled'?reviewedResult.value.claims.filter(c=>hasAtlasSystemAttribution(c,id)):[];
- const structured=structuredResult.status==='fulfilled'?[...new Set(config.structuredKinds)].flatMap(kind=>researchEvidenceForKind(structuredResult.value,kind)).filter(r=>hasAtlasSystemAttribution(r,id)):[];
+ const reviewed=reviewedResult.status==='fulfilled'?reviewedResult.value.claims.filter(c=>hasAtlasSystemAttribution(c,id)||curatedClaimAttribution(c,id,map.curatedAttribution)):[];
+ const structured=structuredResult.status==='fulfilled'?[...new Set(config.structuredKinds)].flatMap(kind=>researchEvidenceForKind(structuredResult.value,kind)).filter(r=>hasAtlasSystemAttribution(r,id)||curatedRecordAttribution(r,id,map.curatedAttribution,structuredResult.value.datasetId)):[];
  return {reviewed,structured,config,status:{map:'mapped',reviewed:reviewedResult.status,structured:structuredResult.status}};
 }
 export function renderAtlasEvidencePanel(target,evidence){
