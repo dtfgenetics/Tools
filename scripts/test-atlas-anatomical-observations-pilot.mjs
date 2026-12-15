@@ -36,6 +36,13 @@ for (const row of data.observations) {
     assert.equal(row.unit, '1');
     assert.ok(Number.isInteger(row.value) && row.value >= 0);
     assert.ok(!('min' in row) && !('max' in row));
+  } else if (row.statistic === 'reported-mean-sd') {
+    assert.ok(['mm','um','1'].includes(row.unit), row.id + ': unsupported unit');
+    assert.ok(Number.isFinite(row.value) && row.value >= 0);
+    assert.ok(Number.isFinite(row.sd) && row.sd >= 0);
+    assert.ok(Number.isInteger(row.sampleSize) && row.sampleSize > 1);
+    assert.ok(nonempty(row.sampleUnit));
+    assert.ok(!('min' in row) && !('max' in row));
   } else assert.fail('Unknown statistic: ' + row.statistic);
 }
 console.log('Plant Atlas anatomical observations pilot: PASS');
