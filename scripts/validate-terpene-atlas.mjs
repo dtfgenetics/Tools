@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {loadAtlasDatasets} from '../site/public-route-patch/terpene-atlas/terpene-data-loader-v1.mjs';
-import {validateProfile,populationComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
+import {validateProfile,populationComparisonAllowed,resolveProfileMeasurement,analyteComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
 
 const root = process.cwd();
@@ -204,7 +204,17 @@ if (catalog?.compounds) {
 }
 
 const fixture={"sampleId":"test","displayName":"test","source":"test source","matrix":"inflorescence","method":"GC-MS","unit":"ppm","basis":"dry mass","measurements":[{"compoundId":"beta-myrcene","value":0}]};
+const limoneneBare=resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'limonene'},catalogById,normalization);
+const limoneneExplicit=resolveProfileMeasurement({reportedName:'(+)-limonene'},catalogById,normalization);
 const profileChecks=[
+['bare limonene stays partial',()=>limoneneBare.identityResolution==='partial'],
+['conflicting labels blocked',()=>resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'linalool'},catalogById,normalization).mode==='conflicting-identity'],
+['unknown reported label not resolved',()=>resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'unknown lab name'},catalogById,normalization).identityResolution==='unresolved'],
+['explicit limonene resolved',()=>limoneneExplicit.identityResolution==='resolved'],
+['bare comparison blocked',()=>!analyteComparisonAllowed(limoneneBare,{compoundId:'d-limonene',reportedName:'(+)-limonene'},catalogById,normalization)],
+['ambiguous population blocked',()=>!analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene',reportedName:'limonene'},catalogById,normalization)],
+['compatible resolved comparison',()=>analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene',reportedName:'(R)-limonene'},catalogById,normalization)],
+['missing population label blocked',()=>!analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene'},catalogById,normalization)],
 ["measured zero",()=>validateProfile(fixture).length===0],
 ["non-object",()=>validateProfile(null).length>0],
 ["non-array",()=>validateProfile({...fixture,measurements:{}}).length>0],
