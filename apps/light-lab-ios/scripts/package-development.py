@@ -59,6 +59,10 @@ def package(app: Path, output: Path, revision: str):
         raise ValueError("Wrong application identity or simulator build")
     if (app / "embedded.mobileprovision").exists():
         raise ValueError("Personal provisioning must not be published")
+    license_source = Path(__file__).resolve().parents[3] / "light-engine/ios-signal/LICENSE.canopy"
+    license_copy = app / "LICENSE.canopy"
+    if not license_copy.is_file() or license_copy.is_symlink() or license_copy.read_bytes() != license_source.read_bytes():
+        raise ValueError("App must bundle the unchanged Canopy MIT notice")
     binary = app / executable
     if binary.is_symlink() or binary.stat().st_size < 32:
         raise ValueError("Missing native executable")

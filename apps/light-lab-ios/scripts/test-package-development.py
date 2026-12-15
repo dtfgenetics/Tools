@@ -24,6 +24,8 @@ class PackageTests(unittest.TestCase):
         binary = app / "LightLab"
         binary.write_bytes(struct.pack("<II", 0xFEEDFACF, 0x0100000C) + bytes(64))
         binary.chmod(0o755)
+        source_notice = Path(__file__).resolve().parents[3] / "light-engine/ios-signal/LICENSE.canopy"
+        (app / "LICENSE.canopy").write_bytes(source_notice.read_bytes())
         return app
 
     def test_owner_signing_scope_and_byte_integrity(self):
@@ -42,7 +44,7 @@ class PackageTests(unittest.TestCase):
                 module.package(app, root / "out", "a" * 40)
 
     def test_rejects_simulator_provisioning_and_test_payload(self):
-        for change in ("simulator", "provisioning", "test", "cpu"):
+        for change in ("simulator", "provisioning", "test", "cpu", "missing-notice", "changed-notice"):
             with self.subTest(change=change), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 app = self.app(root)
@@ -54,6 +56,10 @@ class PackageTests(unittest.TestCase):
                     (app / "embedded.mobileprovision").write_text("never publish personal provisioning")
                 elif change == "test":
                     (app / "locked-profile.json").write_text("test fixture")
+                elif change == "missing-notice":
+                    (app / "LICENSE.canopy").unlink()
+                elif change == "changed-notice":
+                    (app / "LICENSE.canopy").write_text("incomplete notice")
                 else:
                     (app / "LightLab").write_bytes(bytes(64))
                 with self.assertRaises(ValueError):
