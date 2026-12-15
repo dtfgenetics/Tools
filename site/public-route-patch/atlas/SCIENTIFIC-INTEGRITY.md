@@ -19,3 +19,6 @@ For each proposed observation verify the primary source, exact locator, units, s
 
 ## Scope of this change
 The software enforces explicit evidence attribution and distinguishes load failure, unmapped systems, and zero attributed results. It does not establish coverage of the literature, verify the scientific content of external records, or provide an external scientific review.
+
+## Migration source
+The reviewed claim bundle was retrieved from `dtfgenetics/Thc-dataset/public/data/rag_claims_v1.json` at blob `c48e3c15fbe431c6a1d1236cc948e59559826afa`. Runtime metadata identifies the deployed endpoint; the original blob hash is preserved.
