@@ -75,6 +75,7 @@ struct MeterHome: View {
     @State private var seconds = "0.01"
     @State private var continuous = true
     @State private var automatic = true
+    @State private var synchronizedFixed = false
     @State private var held: String?
     @State private var history: [SavedCapture] = []
     @State private var notice = ""
@@ -97,6 +98,12 @@ struct MeterHome: View {
         return (try? JSONDecoder().decode(DiagnosticEnvelope.self, from: data))?.window
     }
     private var shownReport: String? { camera.running ? (held ?? camera.report) : nil }
+    private var observedPlan:FrozenCapturePlan? {
+        guard let data=camera.report?.data(using:.utf8),
+              let capture=try? JSONDecoder().decode(IOSReferenceCapture.self,from:data) else { return nil }
+        return FrozenCapturePlan(capture:capture,physicalUnit:LocalPhoneIdentity.id,
+            hardware:CameraDiagnostics.hardwareModel(),os:ProcessInfo.processInfo.operatingSystemVersionString)
+    }
 
     private func experimentalValue(_ report: String?) -> Double? {
         guard profileSessionConfirmed,let d=activeCalibration,let data=report?.data(using:.utf8),
@@ -194,6 +201,9 @@ struct MeterHome: View {
                     .accessibilityIdentifier("cameraCaptureStatus")
                     .font(.callout)
                     .multilineTextAlignment(.center)
+                if !automatic && synchronizedFixed && activeCalibration == nil {
+                    Text("Synchronized fixed capture").font(.footnote).accessibilityIdentifier("diagnosticExposureMode")
+                }
 
                 Button {
                     if camera.running { camera.stop(); held = nil }
@@ -203,7 +213,7 @@ struct MeterHome: View {
                         camera.start(front: front, seconds: 0.01, iso: 100, continuous: continuous, automatic: true)
                     } else if let i = Double(iso), let t = Double(seconds) {
                         held = nil
-                        camera.start(front: front, seconds: t, iso: i, continuous: continuous, automatic: false)
+                        camera.start(front: front, seconds: t, iso: i, continuous: continuous, automatic: false,synchronized:synchronizedFixed)
                     } else { camera.status = "Enter valid exposure settings in More." }
                 } label: {
                     Label(camera.running ? "Stop" : "Start measurement",
@@ -244,6 +254,8 @@ struct MeterHome: View {
                         Text(evidence).font(.caption.monospaced())
                             .textSelection(.enabled)
                             .accessibilityIdentifier("cameraCaptureEvidence")
+                        Text(observedPlan == nil ? "Capture evidence incomplete" : "Synchronized capture evidence complete")
+                            .font(.caption).accessibilityIdentifier("cameraReferenceEvidenceStatus")
                     }
                 }
                 if !notice.isEmpty { Text(notice).font(.footnote) }
@@ -357,11 +369,19 @@ struct MeterHome: View {
             }
             Section("Measurement setup") {
                 Toggle("Front camera", isOn: $front)
+                Button("Use latest camera settings") {
+                    guard let plan=observedPlan else { return }
+                    camera.stop();held=nil;activeCalibration=nil;profileSessionConfirmed=false;websitePacket=nil
+                    front=plan.front;seconds=String(plan.requested.seconds);iso=String(plan.requested.iso)
+                    automatic=false;synchronizedFixed=true;continuous=true
+                    notice="Observed settings selected for fixed diagnostics. No reference calibration is created."
+                }.accessibilityIdentifier("freezeObservedExposure").disabled(observedPlan == nil)
                 DisclosureGroup("Advanced capture settings") {
                     Toggle("Automatic exposure", isOn: $automatic)
                     if !automatic {
                         TextField("ISO", text: $iso).keyboardType(.decimalPad)
                         TextField("Exposure seconds", text: $seconds).keyboardType(.decimalPad)
+                        Toggle("Synchronized fixed diagnostics",isOn:$synchronizedFixed)
                     }
                     Toggle("Continuous diagnostics", isOn: $continuous)
                     Text("Automatic diagnostics adjust shutter time and sensor ISO. Reference profiles keep their measured settings fixed. Sessions stop after five minutes or when fresh frames are unavailable.")
