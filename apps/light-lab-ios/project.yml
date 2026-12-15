@@ -9,7 +9,10 @@ targets:
   THCLightLabDiagnostics:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - Sources
+      - path: ../../light-engine/ios-signal/LICENSE.canopy
+        buildPhase: resources
     dependencies:
       - package: THCSignal
     settings:
