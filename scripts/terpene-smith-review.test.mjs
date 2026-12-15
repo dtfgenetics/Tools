@@ -13,3 +13,6 @@ test('combined groups preserved',()=>assert.equal(r.counts.combinedMeasurements,
 test('quoted name',()=>assert.equal(r.candidateRows[0].reportedCultivarLabel,'name, test'));
 test('CSV escapes',()=>assert.equal(parseStudyCsv('"a""b",c\r\n1,2')[0][0],'a"b'));
 test('wrong source rejected',()=>assert.equal(verifyStudyBlob(Buffer.from(fixture)),false));
+
+test('conflicting source ID quarantines both rows',()=>{const [header,row]=fixture.trimEnd().split('\n');const conflict=row.replace('0.25','0.5');const out=auditStudyCsv(header+'\n'+row+'\n'+conflict+'\n');assert.equal(out.counts.eligible,0);assert.equal(out.counts.conflictingIds,1);assert.equal(out.counts.conflictingRows,2);});
+test('conflict also blocks an excluded variant',()=>{const [header,row]=fixture.trimEnd().split('\n');const out=auditStudyCsv(header+'\n'+row+'\n'+row.replace('FLOWER,TRUE','FLOWER,FALSE')+'\n');assert.equal(out.counts.eligible,0);assert.equal(out.counts.conflictingRows,2);});

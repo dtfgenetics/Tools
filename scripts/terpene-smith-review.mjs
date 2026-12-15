@@ -31,12 +31,15 @@ export function auditStudyCsv(csv){
  if(!header||new Set(header).size!==header.length||["u_id","strain_slug","product_category","has_terps",...columns].some(k=>!header.includes(k)))throw Error("Unexpected study schema");
  const ix=Object.fromEntries(header.map((k,i)=>[k,i]));
  const counts={rows:0,eligible:0,excluded:0,invalid:0,duplicateIds:0,withCultivarLabel:0,measurements:0,zeroValues:0,missingValues:0,combinedMeasurements:0};
- const seen=new Set(),candidateRows=[];
+ const seen=new Set(),candidateRows=[],firstRows=new Map(),conflictingIds=new Set();
+ for(const row of rows){if(row.length!==header.length)continue;const id=row[ix.u_id];if(!/^\d+$/.test(id))continue;const signature=JSON.stringify(row);if(firstRows.has(id)&&firstRows.get(id)!==signature)conflictingIds.add(id);else if(!firstRows.has(id))firstRows.set(id,signature);}
+ counts.conflictingRows=0;counts.conflictingIds=conflictingIds.size;
  for(const row of rows){
   if(row.length===1&&row[0]==="")continue;counts.rows++;
   if(row.length!==header.length){counts.invalid++;continue}
+  const id=row[ix.u_id];if(conflictingIds.has(id)){counts.conflictingRows++;continue}
   if(row[ix.has_terps]!=="TRUE"||row[ix.product_category]!=="FLOWER"){counts.excluded++;continue}
-  const id=row[ix.u_id];if(!/^\d+$/.test(id)){counts.invalid++;continue}
+  if(!/^\d+$/.test(id)){counts.invalid++;continue}
   if(seen.has(id)){counts.duplicateIds++;continue}
   const measurements=[];let missing=0,zero=0,combined=0,invalid=false;
   for(const col of columns){const raw=row[ix[col]].trim();if(raw===""){missing++;continue}
