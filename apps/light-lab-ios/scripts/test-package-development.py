@@ -63,7 +63,7 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             source = root / "source.xctestrun"
-            value = dict(TestConfigurations=[dict(TestTargets=[dict(
+            value = dict(__xctestrun_metadata__=dict(FormatVersion=2),TestConfigurations=[dict(TestTargets=[dict(
                 TestBundlePath="__TESTROOT__/THCLightLabPhysicalUITests.xctest", TestHostPath="keep-me")])])
             source.write_bytes(plistlib.dumps(value))
             module.select_fixed_test(source, root / "fixed.xctestrun")
@@ -75,13 +75,31 @@ class PackageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 module.select_fixed_test(root / "fixed.xctestrun", root / "overwrite.xctestrun")
 
+    def test_scheme_without_test_plan_uses_version_one(self):
+        target = dict(TestBundlePath="__TESTROOT__/THCLightLabPhysicalUITests.xctest")
+        for metadata in ({}, {"__xctestrun_metadata__": {"FormatVersion": 1}}):
+            with self.subTest(metadata=metadata), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                data = dict(metadata, THCLightLabPhysicalUITests=dict(target))
+                source = root / "source.xctestrun"
+                source.write_bytes(plistlib.dumps(data))
+                module.select_fixed_test(source, root / "fixed.xctestrun")
+                fixed = plistlib.loads((root / "fixed.xctestrun").read_bytes())
+                self.assertEqual(module.physical_target(fixed)["OnlyTestIdentifiers"], [module.FIXED_TEST])
+                self.assertEqual(plistlib.loads(source.read_bytes()), data)
+        for data in (dict(__xctestrun_metadata__=dict(FormatVersion=3)),
+                     dict(First=target, Second=target), dict(TestConfigurations=[])):
+            with self.assertRaises(ValueError):
+                module.physical_target(data)
+
     def test_cloud_candidate_hash_and_selection_are_bound(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             out = root / "out"
             manifest = module.package(self.app(root), out, "b" * 40)
             path = out / "cloud.zip"
-            data = dict(TestConfigurations=[dict(TestTargets=[dict(OnlyTestIdentifiers=[module.FIXED_TEST])])])
+            data = dict(__xctestrun_metadata__=dict(FormatVersion=2),TestConfigurations=[dict(TestTargets=[dict(
+                TestBundlePath="__TESTROOT__/THCLightLabPhysicalUITests.xctest",OnlyTestIdentifiers=[module.FIXED_TEST])])])
             with zipfile.ZipFile(path, "w") as archive:
                 archive.writestr("FixedCapture.xctestrun", plistlib.dumps(data))
             module.attach_cloud_test(path, out)

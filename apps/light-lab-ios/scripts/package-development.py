@@ -14,16 +14,30 @@ APP_ID = "com.dtfgenetics.lightlab.diagnostics"
 FIXED_TEST = "PhysicalCameraUITests/testActualFixedSynchronizedRearCamera"
 
 
-def select_fixed_test(source: Path, output: Path):
-    """Keep the default suite intact; create an explicit one-case lab variant."""
-    data = plistlib.loads(source.read_bytes())
-    configurations = data.get("TestConfigurations", [])
-    targets = [t for c in configurations for t in c.get("TestTargets", [])]
-    if len(configurations) != 1 or len(targets) != 1:
+def physical_target(data):
+    """Schemes without test plans emit v1; test plans emit v2 (Xcode contract)."""
+    version = data.get("__xctestrun_metadata__", {}).get("FormatVersion", 1)
+    if version == 1 and "TestConfigurations" not in data:
+        targets = [v for k, v in data.items() if not k.startswith("__")]
+    elif version == 2:
+        configurations = data.get("TestConfigurations", [])
+        if len(configurations) != 1:
+            raise ValueError("Expected one physical test configuration")
+        targets = configurations[0].get("TestTargets", [])
+    else:
+        raise ValueError("Unsupported xctestrun format")
+    if len(targets) != 1 or not isinstance(targets[0], dict):
         raise ValueError("Expected one generated physical UI test target")
     target = targets[0]
     if "THCLightLabPhysicalUITests" not in target.get("TestBundlePath", ""):
         raise ValueError("Unexpected test bundle")
+    return target
+
+
+def select_fixed_test(source: Path, output: Path):
+    """Keep the default suite intact; create an explicit one-case lab variant."""
+    data = plistlib.loads(source.read_bytes())
+    target = physical_target(data)
     if target.get("SkipTestIdentifiers") or target.get("OnlyTestIdentifiers"):
         raise ValueError("Do not overwrite an existing test selection")
     target["OnlyTestIdentifiers"] = [FIXED_TEST]
@@ -96,8 +110,8 @@ def attach_cloud_test(archive: Path, output: Path):
         if len(runs) != 1:
             raise ValueError("Expected one explicitly filtered xctestrun")
         data = plistlib.loads(source.read(runs[0]))
-        targets = [t for c in data.get("TestConfigurations", []) for t in c.get("TestTargets", [])]
-        if len(targets) != 1 or targets[0].get("OnlyTestIdentifiers") != [FIXED_TEST]:
+        target = physical_target(data)
+        if target.get("OnlyTestIdentifiers") != [FIXED_TEST] or target.get("SkipTestIdentifiers"):
             raise ValueError("Cloud candidate must select only the new fixed capture test")
     if archive.parent.resolve() != output.resolve():
         raise ValueError("Cloud archive must be in the release directory")
