@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseStudyCsv,auditStudyCsv,verifyStudyBlob} from './terpene-smith-review.mjs';
+const fixture="u_id,strain_slug,product_category,has_terps,tot_ocimene,camphene,g_terpinene,tot_nerolidol_ct,humulene,caryophyllene,limonene,linalool,myrcene,bisabolol,b_pinene,a_terpinene,terpinolene,a_pinene\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n2,,FLOWER,FALSE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n3,,FLOWER,TRUE,-1,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n";
+const r=auditStudyCsv(fixture);
+test('eligible row',()=>assert.equal(r.counts.eligible,1));
+test('duplicate ID',()=>assert.equal(r.counts.duplicateIds,1));
+test('unmeasured row excluded',()=>assert.equal(r.counts.excluded,1));
+test('invalid measurement',()=>assert.equal(r.counts.invalid,1));
+test('zero preserved',()=>assert.equal(r.counts.zeroValues,1));
+test('missing distinct from zero',()=>assert.equal(r.counts.missingValues,1));
+test('combined groups preserved',()=>assert.equal(r.counts.combinedMeasurements,2));
+test('quoted name',()=>assert.equal(r.candidateRows[0].reportedCultivarLabel,'name, test'));
+test('CSV escapes',()=>assert.equal(parseStudyCsv('"a""b",c\r\n1,2')[0][0],'a"b'));
+test('wrong source rejected',()=>assert.equal(verifyStudyBlob(Buffer.from(fixture)),false));
