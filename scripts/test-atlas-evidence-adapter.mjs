@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {loadAtlasEvidence,renderAtlasEvidencePanel,hasAtlasSystemAttribution} from '../site/public-route-patch/atlas/atlas-evidence-v1.mjs';
+import {loadAtlasEvidence,renderAtlasEvidencePanel,hasAtlasSystemAttribution,curatedClaimAttribution,curatedRecordAttribution} from '../site/public-route-patch/atlas/atlas-evidence-v1.mjs';
 const root = new URL('../site/public-route-patch/atlas/data/',import.meta.url);
 const read = name => JSON.parse(fs.readFileSync(new URL(name,root),'utf8'));
 const map=read('evidence-map-v1.json');
@@ -58,3 +58,25 @@ assert.match(target.innerHTML,/No explicitly attributed structured records/);
 renderAtlasEvidencePanel(target,leaf);
 assert.match(target.innerHTML,/Scientific review is separate/);
 console.log('Atlas evidence adapter behavior and full coverage: PASS');
+
+// Exact curated identity must not be replaced by a keyword, partial hash or changed source.
+const overlay=map.curatedAttribution;
+assert.equal(overlay.status,'atlas-relevance-curation-not-independent-scientific-review');
+assert.ok(overlay.claims.length>=17 && overlay.records.length>=2);
+assert.equal(new Set(overlay.claims.map(x=>x.claimHash)).size,overlay.claims.length);
+assert.equal(new Set(overlay.records.map(x=>x.datasetId+'|'+x.recordId)).size,overlay.records.length);
+for(const entry of [...overlay.claims,...overlay.records]){
+ assert.ok(entry.reason.trim() && entry.systemIds.length);
+ for(const id of entry.systemIds)assert.ok(Object.hasOwn(map.systems,id));
+}
+const ce=overlay.claims[0], re=overlay.records[0];
+assert.match(ce.claimHash,/^[a-f0-9]{64}$/);
+const original={claim_sha256:ce.claimHash,source_id:ce.sourceId,citation_locator:ce.citationLocator};
+assert.equal(curatedClaimAttribution(original,ce.systemIds[0],overlay),true);
+assert.equal(curatedClaimAttribution({...original,source_id:'different'},ce.systemIds[0],overlay),false);
+assert.equal(curatedClaimAttribution({...original,citation_locator:'different'},ce.systemIds[0],overlay),false);
+assert.equal(curatedClaimAttribution({...original,claim_sha256:ce.claimHash.slice(0,8)},ce.systemIds[0],overlay),false);
+assert.equal(curatedRecordAttribution(re,re.systemIds[0],overlay,re.datasetId),true);
+assert.equal(curatedRecordAttribution(re,re.systemIds[0],overlay,'different-dataset'),false);
+assert.equal(curatedRecordAttribution({...re,kind:'plant-trait'},re.systemIds[0],overlay,re.datasetId),false);
+console.log('Curated attribution identity: PASS');
