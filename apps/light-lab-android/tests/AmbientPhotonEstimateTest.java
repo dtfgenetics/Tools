@@ -16,6 +16,18 @@ public class AmbientPhotonEstimateTest {
         check(AmbientPhotonEstimate.ppfd(200000,1,2,1000000,1)==null);
         check(Math.abs(AmbientPhotonEstimate.ppfd(10000,1,2,100000,9)-143.34661309605815)<1e-9);
         check(AmbientPhotonEstimate.ppfd(10000,1,2,100000,11)==null);
-        System.out.println("Automatic ambient photon estimate bounds, freshness and DLI passed");
+        // Old on-change hardware event, freshly returned by a new listener request.
+        long event=1, request=5_000_000_000L, observed=request+100;
+        check(AmbientPhotonEstimate.stateAccepted(request,observed,event,event));
+        check(AmbientPhotonEstimate.ppfdFromState(10000,event,observed,observed+1,100000,1)==185);
+        check(AmbientPhotonEstimate.ppfdFromState(10000,event,observed,observed+2_000_000_000L,100000,1)==null);
+        check(!AmbientPhotonEstimate.stateAccepted(request,request+2_000_000_000L,event,event));
+        check(!AmbientPhotonEstimate.stateAccepted(request,request-1,event,event));
+        check(!AmbientPhotonEstimate.stateAccepted(request,observed,event,event+1));
+        check(!AmbientPhotonEstimate.stateAccepted(request,observed,observed+1,event));
+        check(AmbientPhotonEstimate.ppfdFromState(10000,observed+1,observed,observed+2,100000,1)==null);
+        check(AmbientPhotonEstimate.ppfdFromState(99000,event,observed,observed+1,100000,1)==null);
+        check(AmbientPhotonEstimate.ppfdFromState(10000,event,-1,observed,100000,1)==null);
+        System.out.println("Automatic ambient photon estimate bounds, state observation freshness and DLI passed");
     }
 }
