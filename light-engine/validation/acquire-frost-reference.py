@@ -18,6 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 NAME = "Data_Figures_AMT_FROST_Heusinkveld_et_al.202.xlsx.zip"
 URL = "https://zenodo.org/records/8197128/files/" + NAME + "?download=1"
 MD5 = "30094297a11a809e4b53c385444d52e7"
+SHA256 = "c37885752c2f7105a542313ab6f775ad01f615d5c70bca0643e89d0bc749c25b"
+WORKBOOK_SHA256 = "39e57e4bc6b2c3536213f1e044930ae360099637135499c16d8dd8f6fc1ad2d8"
 LIMIT = 24 * 1024 * 1024
 MAX_WORKBOOK = 64 * 1024 * 1024
 MAX_EXPANDED = 512 * 1024 * 1024
@@ -81,8 +83,10 @@ def acquire(directory):
             if response.status!=200 or not allowed_url(response.geturl()):
                 raise ValueError("Unexpected download response")
             with staged.open("xb") as output:
-                info=check_stream(response,expected_md5=MD5,limit=LIMIT,destination=output)
+                info=check_stream(response,expected_md5=MD5,limit=LIMIT,destination=output,expected_sha256=SHA256)
         inspection=inspect_archive(staged)
+        if inspection["workbookSha256"] != WORKBOOK_SHA256:
+            raise ValueError("Pinned workbook SHA-256 mismatch")
         os.link(staged,target)
     return {**info,**inspection}
 
@@ -90,7 +94,7 @@ def report(info):
     return {"schema":"thc-frost-reference-preview@1","doi":"10.5281/zenodo.8197128",
             "source":URL,"license":"CC-BY-4.0","author":"B. G. Heusinkveld",
             "status":"publisher-md5-matched-structure-preview-research-only",
-            "sha256PublisherPinned":False,"rowSchemaValidated":False,
+            "sha256PublisherPinned":False,"sha256ProjectPinned":True,"rowSchemaValidated":False,
             "deviceProfileEligible":False,"physicalDeviceValidated":False,**info}
 
 class Tests(unittest.TestCase):
@@ -131,8 +135,10 @@ def main():
         info=acquire(a.download)
     else:
         with a.verify.open("rb") as source:
-            info=check_stream(source,expected_md5=MD5,limit=LIMIT)
+            info=check_stream(source,expected_md5=MD5,limit=LIMIT,expected_sha256=SHA256)
         info.update(inspect_archive(a.verify))
+        if info["workbookSha256"] != WORKBOOK_SHA256:
+            raise ValueError("Pinned workbook SHA-256 mismatch")
     print(json.dumps(report(info),ensure_ascii=True,separators=(",",":")))
     return 0
 
