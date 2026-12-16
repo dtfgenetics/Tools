@@ -49,12 +49,12 @@ def extract(book):
         raise ValueError("Unexpected long-pass filter headers")
     s=book["Fig.6"]
     for first in (1,21):
-        if tuple(s.cell(6,c).value for c in range(first+1,first+19))!=CHANNELS:
+        if tuple(s.cell(5,c).value for c in range(first+1,first+19))!=CHANNELS:
             raise ValueError("Unexpected spectral response headers")
     if [book["Fig.8"].cell(5,c).value for c in (1,2,3)] != ["Wavelength [nm]","KG1","KG3"]:
         raise ValueError("Unexpected Schott headers")
     specs=[("longPassFilter","Fig.4",6,1356,1,1,("Transmission [%]",),"percent","measured"),
-           ("manufacturerResponse","Fig.6",7,756,1,18,CHANNELS,"normalized-response","manufacturer-derived"),
+           ("manufacturerResponse","Fig.6",6,756,1,18,CHANNELS,"normalized-response","manufacturer-derived"),
            ("measuredBareResponse","Fig.6",7,756,21,18,CHANNELS,"source-response-scale","measured"),
            ("manufacturerSchottFilters","Fig.8",6,756,1,2,("KG1","KG3"),"fraction","manufacturer-interpolated")]
     out={}
