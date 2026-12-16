@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeLightReading,snapshotLogFields} from '../site/public-route-patch/assets/thc-light-lab-reading-v1.mjs';
+import {normalizeLightReading,snapshotLogFields,lightLogProvenance,classifyLightLogRow,lightLogQuality} from '../site/public-route-patch/assets/thc-light-lab-reading-v1.mjs';
 // Exercise the actual inline grid resize handler: no spatial reinterpretation.
 {
  const {readFileSync}=await import('node:fs');
@@ -148,3 +148,35 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
  fixture={ppfd:500,hours:'',values:[]};diarySave();assert.match(entries.at(-1).notes,/DLI unavailable/);
 }
 console.log('Survey report and saved-metric validity passed: missing is not zero, selected schedule is authoritative.');
+
+{
+ const manual=(minute,value=500,patch={})=>({at:new Date(Date.UTC(2026,11,15,0,minute)).toISOString(),value,basis:'ppfd',method:'quantum',source:'manual',sourceLabel:'Meter A',provenance:lightLogProvenance('quantum'),...patch});
+ const modeled=manual(5,500,{source:'auto',provenance:lightLogProvenance('quantum',null,true)});
+ const snapshot=manual(5,500,{readingId:'copy-1',source:'camera',sourceType:'camera',provenance:lightLogProvenance('quantum',reading)});
+ const legacy=manual(5,500,{provenance:undefined});
+ assert.equal(classifyLightLogRow(modeled),'repeated-display-model');
+ assert.equal(classifyLightLogRow(snapshot),'copied-sensor-snapshot');
+ assert.equal(classifyLightLogRow(legacy),'legacy-or-unverified-provenance');
+ assert.equal(lightLogProvenance('estimate'),'operator-entered-estimate');
+ assert.equal(lightLogProvenance('map'),'operator-entered-estimate');
+ const dose=lightLogQuality([manual(0),manual(10)]);
+ assert.equal(dose.estimatedRecordedSpanDose,.3);
+ assert.equal(dose.coveredMs,600000);
+ assert.equal(dose.physicalAccuracyVerified,false);
+ assert.equal(dose.fullDayDLIVerified,false);
+ for(const middle of [modeled,snapshot,legacy,manual(5,500,{method:'estimate',provenance:'operator-entered-estimate'})]){
+  assert.equal(lightLogQuality([manual(0),middle,manual(10)]).estimatedRecordedSpanDose,null);
+ }
+ for(const last of [manual(16),manual(10,500,{sourceLabel:'Meter B'}),manual(10,500,{sourceLabel:''}),manual(10,500,{basis:'epar'}),manual(10,500,{method:'phone'})]){
+  assert.equal(lightLogQuality([manual(0),last]).segments,0);
+ }
+ assert.equal(lightLogQuality([manual(0,0),manual(10,0)]).estimatedRecordedSpanDose,0);
+ assert.equal(lightLogQuality([]).estimatedRecordedSpanDose,null);
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ assert.match(html,/quality=lightLogQuality\(/);
+ assert.match(html,/provenance:lightLogProvenance\(method.value,activeSnapshot,source==='auto'\)/);
+ assert.match(html,/Repeat displayed estimate \(not live\)/);
+ assert.match(html,/'verification','provenance','sensor_source'/);
+}
+console.log('Light logger provenance and bounded estimated dose: modeled, legacy, copied and incompatible readings cannot create an estimated dose segment.');
