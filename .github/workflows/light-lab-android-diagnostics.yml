@@ -81,6 +81,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python3 scripts/test-verify-owner-release.py
           python3 scripts/test-package-unsigned-release.py
+          python3 scripts/test-run-local-physical.py
           gradle --no-daemon :app:assembleRelease
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
