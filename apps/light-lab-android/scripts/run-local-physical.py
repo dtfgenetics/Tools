@@ -13,7 +13,7 @@ TEST = APP + ".test"
 RUNNER = TEST + "/androidx.test.runner.AndroidJUnitRunner"
 CASES = {
     "standalone": ("com.dtfgenetics.lightlab.PhysicalStandaloneMeterTest#physicalStandaloneStateAndLifecycle",
-                   "light_lab_standalone_evidence", "thc-android-standalone-physical-test@1"),
+                   "light_lab_standalone_evidence", "thc-android-standalone-physical-test@2"),
     "website": ("com.dtfgenetics.lightlab.PhysicalWebsiteMeterTest#physicalSensorUpdatesProductionMeterAndDli",
                 "light_lab_evidence", "thc-android-physical-acquisition-test@2"),
 }
@@ -73,7 +73,9 @@ def parse_instrumentation(output, case, returncode):
             passed = (evidence.get("positiveAcquisitionObserved") is True and evidence.get("lifecyclePassed") is True
                 and evidence.get("steadyOnChangeCaseObserved") is True
                 and isinstance(evidence.get("observations"), int) and evidence["observations"] >= 8
-                and isinstance(evidence.get("maximumHardwareAgeNs"), int) and evidence["maximumHardwareAgeNs"] >= 2_000_000_000)
+                and type(evidence.get("maximumRepeatedHardwareAgeNs")) is int and evidence["maximumRepeatedHardwareAgeNs"] >= 2_000_000_000
+                and type(evidence.get("unchangedHardwareTimestampAtLeastTwoSecondsObservations")) is int
+                and evidence["unchangedHardwareTimestampAtLeastTwoSecondsObservations"] >= 1)
         else:
             passed = evidence.get("physicalAcquisitionObserved") is True and evidence.get("lifecycleChecksPassed") is True
     return {"passed": bool(passed), "evidence": evidence, "evidenceCount": len(records),
