@@ -1,0 +1,314 @@
+{
+  "schema": "thc-light-ios-device-identities@1",
+  "source": {
+    "repository": "devicekit/DeviceKit",
+    "revision": "fab82bd988405367c915143e293479f481e93ba0",
+    "path": "Source/Device.swift.gyb",
+    "blobSha1": "af7f28214406a46491f4ab22dc36999e8dac578d",
+    "license": "MIT",
+    "notice": "Copyright (c) 2015 Dennis Weissmann\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.",
+    "scope": "iPhone identifiers with hardware major <=18; identity only"
+  },
+  "entries": [
+    {
+      "hardware": "iPhone3,1",
+      "name": "iPhone 4",
+      "technicalSpecifications": "https://support.apple.com/kb/SP587"
+    },
+    {
+      "hardware": "iPhone3,2",
+      "name": "iPhone 4",
+      "technicalSpecifications": "https://support.apple.com/kb/SP587"
+    },
+    {
+      "hardware": "iPhone3,3",
+      "name": "iPhone 4",
+      "technicalSpecifications": "https://support.apple.com/kb/SP587"
+    },
+    {
+      "hardware": "iPhone4,1",
+      "name": "iPhone 4s",
+      "technicalSpecifications": "https://support.apple.com/kb/SP643"
+    },
+    {
+      "hardware": "iPhone5,1",
+      "name": "iPhone 5",
+      "technicalSpecifications": "https://support.apple.com/kb/SP655"
+    },
+    {
+      "hardware": "iPhone5,2",
+      "name": "iPhone 5",
+      "technicalSpecifications": "https://support.apple.com/kb/SP655"
+    },
+    {
+      "hardware": "iPhone5,3",
+      "name": "iPhone 5c",
+      "technicalSpecifications": "https://support.apple.com/kb/SP684"
+    },
+    {
+      "hardware": "iPhone5,4",
+      "name": "iPhone 5c",
+      "technicalSpecifications": "https://support.apple.com/kb/SP684"
+    },
+    {
+      "hardware": "iPhone6,1",
+      "name": "iPhone 5s",
+      "technicalSpecifications": "https://support.apple.com/kb/SP685"
+    },
+    {
+      "hardware": "iPhone6,2",
+      "name": "iPhone 5s",
+      "technicalSpecifications": "https://support.apple.com/kb/SP685"
+    },
+    {
+      "hardware": "iPhone7,2",
+      "name": "iPhone 6",
+      "technicalSpecifications": "https://support.apple.com/kb/SP705"
+    },
+    {
+      "hardware": "iPhone7,1",
+      "name": "iPhone 6 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP706"
+    },
+    {
+      "hardware": "iPhone8,1",
+      "name": "iPhone 6s",
+      "technicalSpecifications": "https://support.apple.com/kb/SP726"
+    },
+    {
+      "hardware": "iPhone8,2",
+      "name": "iPhone 6s Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP727"
+    },
+    {
+      "hardware": "iPhone9,1",
+      "name": "iPhone 7",
+      "technicalSpecifications": "https://support.apple.com/kb/SP743"
+    },
+    {
+      "hardware": "iPhone9,3",
+      "name": "iPhone 7",
+      "technicalSpecifications": "https://support.apple.com/kb/SP743"
+    },
+    {
+      "hardware": "iPhone9,2",
+      "name": "iPhone 7 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP744"
+    },
+    {
+      "hardware": "iPhone9,4",
+      "name": "iPhone 7 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP744"
+    },
+    {
+      "hardware": "iPhone8,4",
+      "name": "iPhone SE",
+      "technicalSpecifications": "https://support.apple.com/kb/SP738"
+    },
+    {
+      "hardware": "iPhone10,1",
+      "name": "iPhone 8",
+      "technicalSpecifications": "https://support.apple.com/kb/SP767"
+    },
+    {
+      "hardware": "iPhone10,4",
+      "name": "iPhone 8",
+      "technicalSpecifications": "https://support.apple.com/kb/SP767"
+    },
+    {
+      "hardware": "iPhone10,2",
+      "name": "iPhone 8 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP768"
+    },
+    {
+      "hardware": "iPhone10,5",
+      "name": "iPhone 8 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP768"
+    },
+    {
+      "hardware": "iPhone10,3",
+      "name": "iPhone X",
+      "technicalSpecifications": "https://support.apple.com/kb/SP770"
+    },
+    {
+      "hardware": "iPhone10,6",
+      "name": "iPhone X",
+      "technicalSpecifications": "https://support.apple.com/kb/SP770"
+    },
+    {
+      "hardware": "iPhone11,2",
+      "name": "iPhone Xs",
+      "technicalSpecifications": "https://support.apple.com/kb/SP779"
+    },
+    {
+      "hardware": "iPhone11,4",
+      "name": "iPhone Xs Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP780"
+    },
+    {
+      "hardware": "iPhone11,6",
+      "name": "iPhone Xs Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP780"
+    },
+    {
+      "hardware": "iPhone11,8",
+      "name": "iPhone Xʀ",
+      "technicalSpecifications": "https://support.apple.com/kb/SP781"
+    },
+    {
+      "hardware": "iPhone12,1",
+      "name": "iPhone 11",
+      "technicalSpecifications": "https://support.apple.com/kb/SP804"
+    },
+    {
+      "hardware": "iPhone12,3",
+      "name": "iPhone 11 Pro",
+      "technicalSpecifications": "https://support.apple.com/kb/SP805"
+    },
+    {
+      "hardware": "iPhone12,5",
+      "name": "iPhone 11 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP806"
+    },
+    {
+      "hardware": "iPhone12,8",
+      "name": "iPhone SE (2nd generation)",
+      "technicalSpecifications": "https://support.apple.com/kb/SP820"
+    },
+    {
+      "hardware": "iPhone13,2",
+      "name": "iPhone 12",
+      "technicalSpecifications": "https://support.apple.com/kb/SP830"
+    },
+    {
+      "hardware": "iPhone13,1",
+      "name": "iPhone 12 mini",
+      "technicalSpecifications": "https://support.apple.com/kb/SP829"
+    },
+    {
+      "hardware": "iPhone13,3",
+      "name": "iPhone 12 Pro",
+      "technicalSpecifications": "https://support.apple.com/kb/SP831"
+    },
+    {
+      "hardware": "iPhone13,4",
+      "name": "iPhone 12 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP832"
+    },
+    {
+      "hardware": "iPhone14,5",
+      "name": "iPhone 13",
+      "technicalSpecifications": "https://support.apple.com/kb/SP851"
+    },
+    {
+      "hardware": "iPhone14,4",
+      "name": "iPhone 13 mini",
+      "technicalSpecifications": "https://support.apple.com/kb/SP847"
+    },
+    {
+      "hardware": "iPhone14,2",
+      "name": "iPhone 13 Pro",
+      "technicalSpecifications": "https://support.apple.com/kb/SP852"
+    },
+    {
+      "hardware": "iPhone14,3",
+      "name": "iPhone 13 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP848"
+    },
+    {
+      "hardware": "iPhone14,6",
+      "name": "iPhone SE (3rd generation)",
+      "technicalSpecifications": "https://support.apple.com/kb/SP867"
+    },
+    {
+      "hardware": "iPhone14,7",
+      "name": "iPhone 14",
+      "technicalSpecifications": "https://support.apple.com/kb/SP873"
+    },
+    {
+      "hardware": "iPhone14,8",
+      "name": "iPhone 14 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP874"
+    },
+    {
+      "hardware": "iPhone15,2",
+      "name": "iPhone 14 Pro",
+      "technicalSpecifications": "https://support.apple.com/kb/SP875"
+    },
+    {
+      "hardware": "iPhone15,3",
+      "name": "iPhone 14 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP876"
+    },
+    {
+      "hardware": "iPhone15,4",
+      "name": "iPhone 15",
+      "technicalSpecifications": "https://support.apple.com/kb/SP901"
+    },
+    {
+      "hardware": "iPhone15,5",
+      "name": "iPhone 15 Plus",
+      "technicalSpecifications": "https://support.apple.com/kb/SP902"
+    },
+    {
+      "hardware": "iPhone16,1",
+      "name": "iPhone 15 Pro",
+      "technicalSpecifications": "https://support.apple.com/kb/SP903"
+    },
+    {
+      "hardware": "iPhone16,2",
+      "name": "iPhone 15 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/kb/SP904"
+    },
+    {
+      "hardware": "iPhone17,3",
+      "name": "iPhone 16",
+      "technicalSpecifications": "https://support.apple.com/121029"
+    },
+    {
+      "hardware": "iPhone17,4",
+      "name": "iPhone 16 Plus",
+      "technicalSpecifications": "https://support.apple.com/121030"
+    },
+    {
+      "hardware": "iPhone17,1",
+      "name": "iPhone 16 Pro",
+      "technicalSpecifications": "https://support.apple.com/121031"
+    },
+    {
+      "hardware": "iPhone17,2",
+      "name": "iPhone 16 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/121032"
+    },
+    {
+      "hardware": "iPhone17,5",
+      "name": "iPhone 16e",
+      "technicalSpecifications": "https://support.apple.com/122208"
+    },
+    {
+      "hardware": "iPhone18,3",
+      "name": "iPhone 17",
+      "technicalSpecifications": "https://support.apple.com/125089"
+    },
+    {
+      "hardware": "iPhone18,1",
+      "name": "iPhone 17 Pro",
+      "technicalSpecifications": "https://support.apple.com/125090"
+    },
+    {
+      "hardware": "iPhone18,2",
+      "name": "iPhone 17 Pro Max",
+      "technicalSpecifications": "https://support.apple.com/125091"
+    },
+    {
+      "hardware": "iPhone18,4",
+      "name": "iPhone Air",
+      "technicalSpecifications": "https://support.apple.com/125092"
+    },
+    {
+      "hardware": "iPhone18,5",
+      "name": "iPhone 17e",
+      "technicalSpecifications": "https://support.apple.com/126470"
+    }
+  ]
+}
