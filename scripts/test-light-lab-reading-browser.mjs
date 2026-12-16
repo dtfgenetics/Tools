@@ -28,14 +28,14 @@ try{
  await p.click('#meterSaveReading');assert.match(await p.$eval('#meterSaveStatus',e=>e.textContent),/saved/);
  let rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
  assert.equal(rows.length,1);assert.equal(rows[0].source,'bluetooth');assert.equal(rows[0].sourceLabel,'Fixture reference meter');
- assert.equal(rows[0].verification,'instrument-reported-unverified');assert.ok(rows[0].readingId);assert.equal(rows[0].basis,'ppfd');
+ assert.equal(rows[0].provenance,'copied-sensor-snapshot');assert.equal(rows[0].verification,'instrument-reported-unverified');assert.ok(rows[0].readingId);assert.equal(rows[0].basis,'ppfd');
  await p.click('#meterSaveReading');assert.match(await p.$eval('#meterSaveStatus',e=>e.textContent),/already saved/);
  await p.click('[data-light-nav="history"]');await p.click('#startLightAutoLog');
  assert.match(await p.$eval('#lightLogStatus',e=>e.textContent),/copied snapshot/);assert.equal(await p.$eval('#lightLogCount',e=>e.textContent),'1');
  assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true);
  await p.click('[data-light-nav="meter"]');await p.$eval('#ppfd',e=>{e.value='750';e.dispatchEvent(new Event('input',{bubbles:true}))});
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual entry/);await p.click('#meterSaveReading');
- rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);
+ rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);assert.equal(rows[1].provenance,'operator-entered-estimate');
  await p.click('#phoneOptions > summary');
  assert.equal(await p.$eval('#phoneLightSource',e=>e.value),'sensor');
  assert.equal(await p.$eval('#phoneLightType',e=>e.value),'');
@@ -51,6 +51,7 @@ try{
  assert.equal(await p.$eval('#lightLogCount',e=>e.textContent),'3');assert.match(await p.$eval('#lightLogStatus',e=>e.textContent),/3 saved/);
  await p.$eval('#ppfd',e=>{e.value='100';e.dispatchEvent(new Event('input',{bubbles:true}))});await p.click('#startLightAutoLog');
  assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),false);
+ rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.at(-1).provenance,'repeated-display-model');assert.equal(await p.$eval('#lightLogIntegral',e=>e.textContent),'—');
  await p.click('[data-light-nav="more"]');await p.click('#instrumentsOptions > summary');await p.click('[data-ble-connect]');
  await p.waitForFunction(()=>document.querySelector('[data-ble-use]').disabled===false);await p.click('[data-ble-use]');
  await p.waitForFunction(()=>location.hash==='#meter');
