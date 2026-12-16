@@ -72,6 +72,26 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;34.0.0"
           gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Exercise owner signing verifier using disposable test key (never distribute)
+        working-directory: apps/light-lab-android
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          python3 scripts/test-verify-owner-release.py
+          gradle --no-daemon :app:assembleRelease
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          mapfile -d '' apks < <(find app/build/outputs/apk/release -type f -name '*-unsigned.apk' -print0)
+          test "${#apks[@]}" = 1
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias test-fixture -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=CI disposable fixture only'
+          keytool -exportcert -keystore "$work/fixture.p12" -storepass fixture-only -alias test-fixture -file "$work/cert.der"
+          cert="$(sha256sum "$work/cert.der" | cut -d ' ' -f1)"
+          "$tools/zipalign" -f 4 "${apks[0]}" "$work/aligned.apk"
+          "$tools/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias test-fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/signed.apk" "$work/aligned.apk"
+          python3 scripts/verify-owner-release.py "$work/signed.apk" --build-tools "$tools" --revision "$EXPECTED_SHA" --certificate-sha256 "$cert"
+          # The fixture certificate is NOT the owner key and the APK is never uploaded.
       - name: Preserve physical-device test APK (build only, not a hardware result)
         uses: actions/upload-artifact@v4
         with:
