@@ -90,3 +90,74 @@ element('ppfd').value='400';
 doc.dispatchEvent(new TestEvent('lightlab:native-camera-state',{detail:{state:'paused'}}));
 assert.equal(element('ppfd').value,'400','A phone pause must not erase a later manual reading.');
 console.log('Locked iPhone profile replay, PPFD/DLI, exposure binding, clock sessions and rejection cases passed (synthetic evidence only).');
+
+
+// Cross-platform laboratory qualification. The iOS replay stays identical to
+// the website decoder, and resets monotonic clocks only across native sessions.
+import {createHash} from 'node:crypto';
+import {reviewIosQualification} from '../light-engine/calibration/ios-qualification-review.mjs';
+const evidenceHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+function iosQualificationFixture(factor=1.01){
+ const source=clone(corpus),profileId=evidenceHash(source);
+ const last=source.observations.at(-1).capture.completedAtEpochMs;
+ let n=0;
+ function next(signal,phase){
+  const c=clone(capture),i=++n;
+  c.completedAtEpochMs=last+i*2000;
+  c.captureSessionID='33333333-3333-3333-3333-'+String(phase).padStart(12,'0');
+  const delta=((i-1)%9)*2;
+  c.appliedAtSeconds+=delta;
+  c.samples.forEach(s=>{s.relativeSignal=signal;s.timestampSeconds+=delta});
+  c.exifEvidence.forEach(e=>e.timestampSeconds+=delta);
+  return c;
+ }
+ const levels=[150,200,250];
+ const driftStudy={schema:'thc-light-ios-reference-drift-study@1',profileId,
+  referenceInstrument:source.referenceInstrument,referenceCalibration:source.referenceCalibration,
+  geometryId:'synthetic plane',thermalConditionId:'synthetic thermal state',sameGeometryConfirmed:true,
+  sameThermalStateConfirmed:true,independentSessionsConfirmed:true,referenceStabilityConfirmed:true,levels,
+  sessions:['baseline','followup'].map((phase,j)=>({id:'ios-drift-'+phase,phase,
+   checks:levels.flatMap((reference,levelIndex)=>Array.from({length:3},()=>{
+    const c=next(reference/100*(j?factor:1),j+1);
+    return {id:'ios-check-'+n,levelIndex,reference,sameSetupConfirmed:true,capture:c};
+   }))}))};
+ const measurement={id:'ios-final',session:'fresh-ios-review',sameSetupConfirmed:true,capture:next(2.25,3)};
+ const value=evaluateNativeCameraCapture(source,measurement.capture).value;
+ const categories=['repeatability','reference-instrument','spectral-mismatch','angular-response','response-model','environmental-drift'];
+ return {schema:'thc-light-ios-qualification-study@1',corpus:source,driftStudy,measurement,
+  uncertainty:{schema:'thc-light-independent-distributions@1',contextId:profileId,basis:'ppfd',value,
+   captureId:measurement.id,driftStudySha256:evidenceHash(driftStudy),
+   nonoverlapConfirmed:true,independenceConfirmed:true,independenceEvidence:'synthetic only',modelEvidence:'synthetic only',
+   components:categories.map((category,i)=>({category,evidenceId:'ios-fixture-'+i,method:'synthetic only',
+    relativeStandardPercent:1,distribution:'rectangular',distributionEvidence:'synthetic only'}))}};
+}
+const iosReview=reviewIosQualification(iosQualificationFixture());
+assert.equal(iosReview.status,'laboratory-review-complete-not-certified');
+assert.ok(Math.abs(iosReview.experimentalEstimate-225)<1e-8);
+assert.ok(iosReview.driftLevels.every(r=>Math.abs(r.relativeResponseChangePercent-1)<1e-8));
+assert.ok(iosReview.conditionalInterval.lower<225&&iosReview.conditionalInterval.upper>225);
+for(const flag of ['physicalSetupVerified','referenceTraceabilityVerified','physicalAccuracyVerified','runtimeActivationPermitted','publicReleaseApproved'])assert.equal(iosReview[flag],false);
+assert.equal(reviewIosQualification(iosQualificationFixture(1.05)).checks.at(-1).reason,'reference-recheck-required');
+for(const [stage,mutate] of [
+ ['input',x=>x.corpus.schema=undefined],
+ ['profile-capture',x=>x.measurement.capture.physicalUnitID='different'],
+ ['drift',x=>x.driftStudy.referenceCalibration='wrong'],
+ ['drift',x=>x.driftStudy.sessions[0].checks[0].sameSetupConfirmed=false],
+ ['drift',x=>x.driftStudy.sessions[0].checks[1].id=x.driftStudy.sessions[0].checks[0].id],
+ ['drift',x=>x.driftStudy.sessions[1].checks[0].capture.captureSessionID=x.driftStudy.sessions[0].checks[0].capture.captureSessionID],
+ ['drift',x=>x.driftStudy.sessions[0].checks[1].capture.samples.forEach((s,i)=>{s.timestampSeconds=x.driftStudy.sessions[0].checks[0].capture.samples[i].timestampSeconds})],
+ ['capture',x=>x.measurement.session='ios-drift-followup'],
+ ['capture',x=>x.measurement.id=x.driftStudy.sessions[1].checks.at(-1).id],
+ ['capture',x=>x.measurement.capture=clone(x.driftStudy.sessions[1].checks.at(-1).capture)],
+ ['uncertainty',x=>x.uncertainty.driftStudySha256='wrong'],
+ ['uncertainty',x=>x.uncertainty.value+=1],
+ ['uncertainty',x=>x.uncertainty.components.pop()]
+]){
+ const input=iosQualificationFixture();mutate(input);
+ const outcome=reviewIosQualification(input);
+ assert.equal(outcome.status,'evidence-incomplete');
+ assert.equal(outcome.checks.at(-1).stage,stage);
+ assert.equal(outcome.conditionalInterval,null);
+ assert.equal(outcome.runtimeActivationPermitted,false);
+}
+console.log('iOS V2 integrated qualification: reference drift, reboot-safe chronology, evidence-bound uncertainty and rejection cases passed (synthetic only).');
