@@ -37,3 +37,39 @@ Build the app and test APKs together with the existing Android diagnostics workf
 or a JVM pass does not run this test. Do not repeat unchanged dark-rack runs, enable billing or
 bypass free device-lab quota; wait for a genuinely suitable illumination setup and authorized
 physical execution. No new device execution is claimed by adding this test.
+
+## Free local USB physical testing (alternative to hosted device labs)
+
+The [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and
+[command-line instrumentation](https://developer.android.com/studio/test/command-line) provide
+a supported no-cloud-quota route. Use a consenting physical Android handset with USB debugging
+enabled by its owner, in stable, positive, nonsaturated illumination. Keep its sensor uncovered.
+Use Python 3.11+, ADB and Android SDK Build-Tools 34.0.0.
+
+Obtain the application and instrumentation APKs from the **same successful exact-main Android
+diagnostics run**. Check the application manifest/hash and independently confirm both artifact
+identities and source revision before extracting the APKs. Retain the original download metadata;
+the local report's source revision is a claim tied to that provenance, not cryptographically
+authenticated by the runner. Compute and retain the extracted APK SHA-256 values and check
+them against trusted artifact contents.
+
+```sh
+adb devices
+python3 apps/light-lab-android/scripts/run-local-physical.py \
+  --adb /path/to/platform-tools/adb --build-tools /path/to/build-tools/34.0.0 \
+  --serial AUTHORIZED_DEVICE --app /path/to/app-debug.apk \
+  --test /path/to/app-debug-androidTest.apk --app-sha256 APP_SHA256 \
+  --test-sha256 TEST_SHA256 --revision FULL_SOURCE_SHA \
+  --case standalone --output ./standalone-evidence --confirm-install
+```
+
+Repeat with `--case website --output ./website-evidence` if the production website is reachable.
+The runner verifies both APK hashes, expected package identities and matching verified signer
+certificates, rejects emulators, and requests installation/update only after explicit consent.
+It does not uninstall, clear application data, downgrade, grant permissions or modify device
+security settings. If a previous installation uses another key, stop; export its evidence before
+the owner decides whether to replace it. The runner keeps the instrumentation output and a JSON
+report. Its parser requires the exact test success result and complete matching physical evidence;
+missing or inconclusive evidence is a failure. The runner does not certify the instrument,
+replace a paired optical reference, or prove a measurement occurred merely from a synthetic
+parser test. Disable USB debugging when finished if no longer needed.
