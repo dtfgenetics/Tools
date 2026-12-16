@@ -105,14 +105,14 @@ jobs:
           python3 "$packager" --attach-cloud-test "$release_dir/light-lab-ios-fixed-capture.zip" --output "$release_dir"
           cp "$GITHUB_WORKSPACE/docs/LIGHT_LAB_FREE_IPHONE_INSTALL.md" "$release_dir/INSTALL.md"
           (cd "$release_dir" && shasum -a 256 --check SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-development-${{ github.event.pull_request.head.sha || github.sha }}
           retention-days: 1
           path: ${{ runner.temp }}/light-lab-ios-development/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
@@ -121,7 +121,7 @@ jobs:
             ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
             ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
         with:
           name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
