@@ -178,3 +178,21 @@ for(const [stage,mutate] of [
  assert.equal(result.runtimeActivationPermitted,false);
 }
 console.log('Integrated qualification review: rebuilt source evidence, same-profile drift and uncertainty, fresh capture and fail-closed release status passed.');
+
+// Rebuild the qualification review before fingerprinting; do not accept supplied pass flags.
+import {reviewPortableQualification} from './portable-qualification.mjs';
+const portableStudy=qualificationFixture();
+const portableResult=reviewPortableQualification(portableStudy);
+assert.equal(portableResult.review.status,'laboratory-review-complete-not-certified');
+assert.match(portableResult.studySha256,/^[0-9a-f]{64}$/);
+assert.match(portableResult.reviewSha256,/^[0-9a-f]{64}$/);
+assert.equal(portableResult.authenticityVerified,false);
+assert.equal(portableResult.runtimeActivationPermitted,false);
+assert.equal(portableResult.publicReleaseApproved,false);
+assert.deepEqual(reviewPortableQualification(portableStudy),portableResult);
+portableStudy.uncertainty.components.pop();
+const incompletePortable=reviewPortableQualification(portableStudy);
+assert.equal(incompletePortable.review.status,'evidence-incomplete');
+assert.equal(incompletePortable.review.conditionalInterval,null);
+assert.notEqual(incompletePortable.studySha256,portableResult.studySha256);
+console.log('Android portable qualification envelope regression passed.');
