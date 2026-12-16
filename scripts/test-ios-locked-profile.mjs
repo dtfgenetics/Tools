@@ -179,3 +179,20 @@ assert.equal(incompletePortable.review.status,'evidence-incomplete');
 assert.equal(incompletePortable.review.conditionalInterval,null);
 assert.notEqual(incompletePortable.studySha256,portableResult.studySha256);
 console.log('iOS portable qualification envelope regression passed.');
+
+
+import {reviewIosDeviceMeasurement} from '../light-engine/calibration/device-compatibility.mjs';
+const identityOnly=reviewIosDeviceMeasurement({...capture,hardware:'iPhone17,1'});
+assert.equal(identityOnly.identity.model,'iPhone 16 Pro');
+assert.equal(identityOnly.ppfd,null);
+assert.equal(identityOnly.physicalAccuracyVerified,false);
+assert.equal(reviewIosDeviceMeasurement({...capture,hardware:'iPhone16,2'}).identity.model,'iPhone 15 Pro Max');
+assert.equal(reviewIosDeviceMeasurement({...capture,hardware:'iPhone999,1'}).identity.model,null);
+const compatibleIos=reviewIosDeviceMeasurement(capture,corpus);
+assert.equal(compatibleIos.status,'experimental-reference-estimate');
+assert.ok(Math.abs(compatibleIos.ppfd-225)<1e-8);
+assert.equal(compatibleIos.runtimeActivationPermitted,false);
+assert.equal(reviewIosDeviceMeasurement({...capture,hardware:'iPhone17,1'},corpus).ppfd,null);
+assert.equal(reviewIosDeviceMeasurement({...capture,physicalUnitID:'other'},corpus).ppfd,null);
+assert.equal(reviewIosDeviceMeasurement({...capture,schema:'thc-light-ios-bgra-series@1'},corpus).ppfd,null);
+console.log('iOS device compatibility: pinned identity mapping and same-device V2 replay passed (synthetic only).');

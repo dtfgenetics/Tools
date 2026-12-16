@@ -206,6 +206,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
         liveReading=text(body,"Live signal: unavailable",25);
         text(body,"Physical units require a validated reference profile. Hardware lux is uncalibrated.",14);
         capabilityStatus=text(body,"Checking measurement sources…",14);
+        Button deviceInventory=new Button(this);deviceInventory.setText("Share device and sensor specifications");body.addView(deviceInventory);
+        deviceInventory.setOnClickListener(v->{try{
+            JSONObject report=DeviceInventory.collect(cameras,sensors,getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE));
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,report.toString());
+            startActivity(Intent.createChooser(share,"Share hardware metadata (not calibration)"));
+        }catch(Exception e){new AlertDialog.Builder(this).setTitle("Device inventory unavailable").setMessage("Hardware metadata could not be read: "+e.getClass().getSimpleName()).setPositiveButton("OK",null).show();}});
         sourceRecommendation=new Button(this);sourceRecommendation.setText("Choose recommended measurement source");body.addView(sourceRecommendation);sourceRecommendation.setOnClickListener(v->chooseRecommendedSource());
         choice=new Spinner(this); body.addView(choice);
         live=new Button(this);live.setText("Start live meter");body.addView(live);live.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=true;requestedBurst=false;begin();});

@@ -196,3 +196,39 @@ assert.equal(incompletePortable.review.status,'evidence-incomplete');
 assert.equal(incompletePortable.review.conditionalInterval,null);
 assert.notEqual(incompletePortable.studySha256,portableResult.studySha256);
 console.log('Android portable qualification envelope regression passed.');
+
+
+// Device metadata must agree with the existing capture and holdout model.
+// This fixture is synthetic and does not establish real phone accuracy.
+import {inspectAndroidInventory,reviewAndroidDeviceMeasurement} from './device-compatibility.mjs';
+const inventory={schema:'thc-light-android-device-inventory@1',metadataOnly:true,physicalAccuracyVerified:false,
+ manufacturer:p.context.manufacturer,model:p.context.deviceModel,deviceCode:'synthetic',product:'synthetic',
+ firmwareFingerprint:p.context.firmwareFingerprint,sdk:35,osRelease:'synthetic',bleHardware:true,ambientSensor:null,
+ cameras:[{cameraId:p.context.cameraId,raw:true,manualSensor:true,minIso:50,maxIso:400,
+  minExposureNs:1000,maxExposureNs:100000000,fullArrayWidth:p.context.width,fullArrayHeight:p.context.height,
+  rawSizes:[[p.context.width,p.context.height]],fullArrayAdvertised:true,cfa:p.context.cfa,whiteLevel:p.context.whiteLevel,
+  timestampSource:1,diagnosticCandidate:true,liveRawCandidate:true,stationaryDoseCandidate:true}]};
+assert.equal(inspectAndroidInventory(inventory).recommendedMode,'relative-raw');
+assert.equal(inspectAndroidInventory(inventory).ppfd,null);
+const deviceEstimate=reviewAndroidDeviceMeasurement(inventory,corpus,p,setup,capture(9,25));
+assert.equal(deviceEstimate.status,'experimental-reference-estimate');
+assert.equal(deviceEstimate.ppfd,250);
+assert.equal(deviceEstimate.physicalAccuracyVerified,false);
+assert.equal(deviceEstimate.runtimeActivationPermitted,false);
+assert.equal(reviewAndroidDeviceMeasurement(inventory,corpus,p,setup,capture(9,55)).ppfd,null);
+for(const mutate of [x=>x.model='other',x=>x.firmwareFingerprint='other',x=>x.cameras[0].cfa=1,
+ x=>x.cameras[0].minIso=200]){
+ const input=structuredClone(inventory);mutate(input);
+ const result=reviewAndroidDeviceMeasurement(input,corpus,p,setup,capture(9,25));
+ assert.equal(result.ppfd,null);assert.equal(result.reason,'profile-hardware-mismatch');
+}
+for(const mutate of [x=>x.cameras.push(x.cameras[0]),x=>x.cameras[0].liveRawCandidate=false,
+ x=>x.cameras[0].rawSizes=[],x=>x.physicalAccuracyVerified=true,x=>x.cameras[0].minIso='50']){
+ const input=structuredClone(inventory);mutate(input);
+ assert.equal(inspectAndroidInventory(input).status,'unavailable');
+}
+const ambientOnly={...inventory,cameras:[],ambientSensor:{name:'fixture ALS',vendor:'fixture',version:1,
+ maximumLux:10000,resolutionLux:1,reportingMode:1,minimumDelayUs:0}};
+assert.equal(inspectAndroidInventory(ambientOnly).recommendedMode,'hardware-lux');
+assert.equal(inspectAndroidInventory(ambientOnly).ppfd,null);
+console.log('Android device compatibility: exact hardware, recomputed capability policy and existing reference replay passed (synthetic only).');
