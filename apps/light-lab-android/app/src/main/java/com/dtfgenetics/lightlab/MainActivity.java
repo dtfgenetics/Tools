@@ -49,6 +49,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Double dli=AmbientPhotonEstimate.dli(estimate,hours);
         ambientPhoton.setText(String.format(Locale.US,"Estimated PPFD: %.1f µmol/m²/s\nEstimated stable-light DLI: %s\nSource-based lux conversion; phone accuracy unverified. Not reference-calibrated or measured full-day dose.",estimate,dli==null?"enter 1–24 light hours":String.format(Locale.US,"%.2f mol/m²/day",dli)));
     }
+    // Read-only, UI-thread diagnostic snapshot; preserves real hardware and observation clocks.
+    long[] ambientStateTiming(){
+        return new long[]{lastAmbientNs,lastAmbientObservedNs};
+    }
     private void clearAmbientRequest(){
         ambientTimer.removeCallbacks(ambientWatchdog);
         if(sensors!=null&&pendingAmbient!=null)sensors.unregisterListener(pendingAmbient);
@@ -191,14 +195,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Button website=new Button(this);website.setText("Open website with phone sensor");body.addView(website);
         website.setOnClickListener(v->startActivity(new Intent(this,WebsiteMeterActivity.class)));
         text(body,"Free offline light meter • experimental",16);
-        ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
+        ambient=text(body,"Ambient sensor: —",18); ambient.setTag("light-lab-ambient-state"); level=text(body,"Tilt: —",18);
         text(body,"Automatic lux-based PPFD estimate · optional",20);
         text(body,"Choose your light type. The phone reads the light automatically. Keep its light sensor uncovered at plant height. Results are estimates; red/blue and unknown lights need reference calibration.",14);
-        ambientSpectrum=new Spinner(this);
+        ambientSpectrum=new Spinner(this);ambientSpectrum.setTag("light-lab-ambient-spectrum");
         ambientSpectrum.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Choose light type","Sunlight / daylight","Fluorescent (cool white)","HPS / sodium (standard)","HPS / sodium (double-ended)","Metal halide","Ceramic metal halide (4200 K)","Ceramic metal halide (3100 K)","White LED — warm (around 3000 K)","White LED — neutral (around 4000 K)","White LED — cool (around 6500 K)","Red/blue LED or other — calibration needed"}));body.addView(ambientSpectrum);
         text(body,"Light hours per day (for estimated DLI)",14);
-        ambientHours=new EditText(this);ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
-        ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);
+        ambientHours=new EditText(this);ambientHours.setTag("light-lab-ambient-hours");ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
+        ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);ambientPhoton.setTag("light-lab-ambient-photon");
         liveReading=text(body,"Live signal: unavailable",25);
         text(body,"Physical units require a validated reference profile. Hardware lux is uncalibrated.",14);
         capabilityStatus=text(body,"Checking measurement sources…",14);
