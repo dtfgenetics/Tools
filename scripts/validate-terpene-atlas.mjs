@@ -5,6 +5,8 @@ import {loadAtlasDatasets} from '../site/public-route-patch/terpene-atlas/terpen
 import {validateProfile,populationComparisonAllowed,resolveProfileMeasurement,analyteComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
 
+import {runTerpeneV2Cases} from './terpene-data-v2-cases.mjs';
+
 const root = process.cwd();
 const sourceRoot = path.join(root, 'site/public-route-patch/terpene-atlas');
 const dataRoot = path.join(sourceRoot, 'data');
@@ -247,6 +249,8 @@ const loaderCases=[
   ['malformed null data',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>null);return Object.keys(r.data).length===0&&Object.keys(r.failures).length===2;}]
 ];
 for(const [name,check] of loaderCases)if(!await check())errors.push('Terpene data loading regression: '+name);
+
+for(const result of runTerpeneV2Cases())if(!result.pass)errors.push('V2 scientific contract: '+result.name+(result.error?' — '+result.error:''));
 
 if (errors.length) {
   console.error(`Terpene Atlas validation failed with ${errors.length} issue(s):`);
