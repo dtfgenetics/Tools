@@ -7,6 +7,7 @@ on:
       - 'light-engine/validation/audit-expanded-workbook.py'
       - 'light-engine/validation/benchmark-expanded-transfer.py'
       - 'light-engine/validation/reference-transfer-adaptation.py'
+      - 'light-engine/validation/benchmark-grouped-qualification.py'
       - '.github/workflows/light-lab-expanded-workbook.yml'
   workflow_dispatch:
 permissions:
@@ -33,6 +34,7 @@ jobs:
       - run: python light-engine/validation/audit-expanded-workbook.py --self-test
       - run: python light-engine/validation/benchmark-expanded-transfer.py --self-test
       - run: python light-engine/validation/reference-transfer-adaptation.py --self-test
+      - run: python light-engine/validation/benchmark-grouped-qualification.py --self-test
       - name: Acquire publisher-pinned bytes and audit workbook
         run: |
           set -eu
@@ -43,3 +45,4 @@ jobs:
           python light-engine/validation/audit-expanded-workbook.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
           python light-engine/validation/benchmark-expanded-transfer.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
           python light-engine/validation/reference-transfer-adaptation.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
+          python light-engine/validation/benchmark-grouped-qualification.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
