@@ -61,6 +61,17 @@ def extract(book):
     for key,sheet,start,stop,first,count,names,unit,origin in specs:
         table=curve(book[sheet],start,stop,first,count,names)
         out[key]={**table,"sourceValueUnit":unit,"origin":origin}
+    # ASD FieldSpec spectral irradiance: published source observations, not
+    # a phone calibration or an independently reported quantum-meter PPFD.
+    s=book["Fig.11"]
+    if [s.cell(5,c).value for c in (1,2,3)] != ["Wavelength [nm]","Signal [W nm-1 m-2]","Signal [W nm-1 m-2]"]:
+        raise ValueError("Unexpected FieldSpec irradiance headers")
+    dates=tuple(str(s.cell(4,c).value).strip() for c in (2,3))
+    if dates!=("20220311 13:35 UTC","20220515 14:24 UTC"):
+        raise ValueError("Unexpected FieldSpec observation times")
+    out["fieldSpecIrradiance"]={**curve(s,6,2156,1,2,dates),
+        "sourceValueUnit":"W/m2/nm","origin":"measured-ASD-FieldSpec",
+        "location":"Veenkampen weather station, Wageningen, Netherlands"}
     return out
 
 class Tests(unittest.TestCase):
