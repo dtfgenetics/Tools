@@ -1,0 +1,291 @@
+{
+  "schemaVersion": 1,
+  "title": "Plant Atlas anatomical observations: source-checked pilot",
+  "taxon": "Cannabis sativa L.",
+  "status": "source-checked-pending-independent-review",
+  "scope": "Published aggregate observations; not individual specimen measurements or species-wide reference intervals.",
+  "sources": [
+    {
+      "id": "punja-2023",
+      "doi": "10.1186/s42238-023-00178-9",
+      "pmid": "37016398",
+      "url": "https://doi.org/10.1186/s42238-023-00178-9",
+      "authors": "Zamir K. Punja; Darren B. Sutton; Tommy Kim",
+      "year": 2023,
+      "license": "CC-BY-4.0",
+      "title": "Glandular trichome development, morphology, and maturation are influenced by plant age and genotype in high THC-containing cannabis (Cannabis sativa L.) inflorescences",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "hesami-2023",
+      "doi": "10.3390/plants12203646",
+      "pmid": "37896109",
+      "url": "https://doi.org/10.3390/plants12203646",
+      "authors": "Mohsen Hesami; Marco Pepe; Andrew Maxwell Phineas Jones",
+      "year": 2023,
+      "license": "CC-BY-4.0",
+      "title": "Morphological Characterization of Cannabis sativa L. Throughout Its Complete Life Cycle",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    }
+  ],
+  "observations": [
+    {
+      "id": "punja-2023-head-diameter",
+      "sourceId": "punja-2023",
+      "structureId": "trichome-gland-head",
+      "trait": "glandular head diameter",
+      "statistic": "reported-range",
+      "min": 40,
+      "max": 110,
+      "unit": "um",
+      "genotypes": [
+        "Moby Dick",
+        "Space Queen"
+      ],
+      "tissue": "Female inflorescence bracts",
+      "stage": "Flower development; range reported across study observations",
+      "method": "Light and scanning electron microscopy",
+      "locator": "Abstract, Results; Methods, scanning electron microscopy",
+      "sampleSize": null,
+      "limitation": "Reported study range; no specimen-level data or universal reference interval inferred."
+    },
+    {
+      "id": "punja-2023-stalk-length",
+      "sourceId": "punja-2023",
+      "structureId": "trichome-stalk",
+      "trait": "trichome stalk length",
+      "statistic": "reported-range",
+      "min": 20,
+      "max": 1100,
+      "unit": "um",
+      "genotypes": [
+        "Moby Dick",
+        "Space Queen"
+      ],
+      "tissue": "Female inflorescence bracts",
+      "stage": "Flower development; range reported across study observations",
+      "method": "Light and scanning electron microscopy",
+      "locator": "Abstract, Results; Methods, scanning electron microscopy",
+      "sampleSize": null,
+      "limitation": "Reported study range; not a universal reference interval or a maturation threshold."
+    },
+    {
+      "id": "hesami-2023-leaflet-count-nodes-6-13",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "leaflets per leaf",
+      "statistic": "reported-count",
+      "value": 9,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "Nodes 6–13",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1, Figure 1, Table S1; Methods §4.2; Conclusions §5",
+      "sampleSize": null,
+      "limitation": "Study-specific developmental observation; six leaves sampled at each time point, but no individual-level records are included here.",
+      "samplingContext": "Six leaves from six randomly selected plants at each time point"
+    },
+    {
+      "id": "hesami-2023-leaflet-count-node-25",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "leaflets per leaf",
+      "statistic": "reported-count",
+      "value": 1,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "Node 25",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1, Figure 1, Table S1; Methods §4.2; Conclusions §5",
+      "sampleSize": null,
+      "limitation": "Study-specific observation; not a general rule for all cannabis plants.",
+      "samplingContext": "Six leaves from six randomly selected plants at each time point"
+    },
+    {
+      "id": "hesami-2023-terminal-width-L1",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "terminal leaflet width",
+      "statistic": "reported-mean-sd",
+      "value": 19.92,
+      "sd": 1.48,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L1",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2B; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-terminal-width-L9",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "terminal leaflet width",
+      "statistic": "reported-mean-sd",
+      "value": 29.49,
+      "sd": 1.54,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L9",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2B; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-terminal-width-L25",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "terminal leaflet width",
+      "statistic": "reported-mean-sd",
+      "value": 6.4,
+      "sd": 0.39,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L25",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2B; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-third-right-length-L5",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "third right lateral leaflet length",
+      "statistic": "reported-mean-sd",
+      "value": 23.24,
+      "sd": 2.84,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L5",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2A; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-third-right-length-L13",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "third right lateral leaflet length",
+      "statistic": "reported-mean-sd",
+      "value": 75.48,
+      "sd": 1.7,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L13",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2A; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-third-right-length-L19",
+      "sourceId": "hesami-2023",
+      "structureId": "leaflet",
+      "trait": "third right lateral leaflet length",
+      "statistic": "reported-mean-sd",
+      "value": 24.5,
+      "sd": 2.05,
+      "unit": "mm",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L19",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2A; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L1",
+      "sourceId": "hesami-2023",
+      "structureId": "leaf-margin",
+      "trait": "terminal leaflet serration count",
+      "statistic": "reported-mean-sd",
+      "value": 22,
+      "sd": 0,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L1",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2E; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L14",
+      "sourceId": "hesami-2023",
+      "structureId": "leaf-margin",
+      "trait": "terminal leaflet serration count",
+      "statistic": "reported-mean-sd",
+      "value": 35.67,
+      "sd": 0.82,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L14",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2E; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L25",
+      "sourceId": "hesami-2023",
+      "structureId": "leaf-margin",
+      "trait": "terminal leaflet serration count",
+      "statistic": "reported-mean-sd",
+      "value": 6,
+      "sd": 0,
+      "unit": "1",
+      "genotypes": [
+        "White Widow"
+      ],
+      "tissue": "Youngest fully expanded true leaf",
+      "stage": "L25",
+      "method": "Digital photography and ImageJ 1.53e",
+      "locator": "Results §2.1; Figure 2E; Methods §4.2",
+      "sampleSize": 6,
+      "sampleUnit": "leaves from six randomly selected plants at each time point",
+      "limitation": "Published aggregate mean and standard deviation from one cultivar and study protocol; not an individual measurement or species reference interval."
+    }
+  ]
+}
