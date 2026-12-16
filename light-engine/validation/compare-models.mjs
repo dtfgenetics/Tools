@@ -29,6 +29,56 @@ function fitRidge(records,lambda){
  const predict=r=>ym+feature(r).reduce((s,v,i)=>s+(v-centers[i])/scales[i]*beta[i],0);
  return {model:{lambda,offsets,centers,scales,intercept:ym,standardizedCoefficients:beta},predict};
 }
+// PLS1 (single response) via successive covariance directions and deflation.
+// Independent implementation of the mathematical algorithm; no upstream GPL source.
+export const MAX_PLS_COMPONENTS=5;
+const dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0);
+function fitPlsPath(records){
+ const dark=records.filter(r=>!r.lampOn),light=eligible(records);
+ if(!dark.length||light.length<12)throw Error("Insufficient development observations");
+ const offsets=CHANNELS.map((_,i)=>med(dark.map(r=>r.channels[i])));
+ const feature=r=>r.channels.map((v,i)=>Math.max(0,v-offsets[i]));
+ const x=light.map(feature),y=light.map(r=>r.referencePPFD),ym=average(y);
+ const centers=CHANNELS.map((_,i)=>average(x.map(r=>r[i])));
+ const scales=centers.map((m,i)=>Math.sqrt(average(x.map(r=>(r[i]-m)**2)))||1);
+ const z=x.map(r=>r.map((v,i)=>(v-centers[i])/scales[i]));
+ let residual=z.map(r=>[...r]),response=y.map(v=>v-ym);
+ const energy=z.reduce((sum,r)=>sum+dot(r,r),0);
+ const responseEnergy=dot(response,response);
+ const directions=[],loadings=[],path=[],beta=CHANNELS.map(()=>0);
+ for(let k=0;k<MAX_PLS_COMPONENTS;k++){
+  const w=CHANNELS.map((_,j)=>residual.reduce((sum,r,i)=>sum+r[j]*response[i],0));
+  const wn=Math.sqrt(dot(w,w));
+  if(!Number.isFinite(wn)||wn<=1e-12*Math.sqrt(energy*responseEnergy))break;
+  const unit=w.map(v=>v/wn),t=residual.map(r=>dot(r,unit)),tt=dot(t,t);
+  if(!Number.isFinite(tt)||tt<=1e-12*energy)break;
+  const p=CHANNELS.map((_,j)=>residual.reduce((sum,r,i)=>sum+r[j]*t[i],0)/tt);
+  const q=dot(t,response)/tt;
+  const direction=unit.map((v,j)=>v-directions.reduce((sum,d,i)=>sum+d[j]*dot(loadings[i],unit),0));
+  for(let j=0;j<beta.length;j++)beta[j]+=q*direction[j];
+  if(!beta.every(Number.isFinite))throw Error("Nonfinite PLS coefficients");
+  directions.push(direction);loadings.push(p);
+  const coefficients=[...beta];
+  const predict=r=>ym+feature(r).reduce((sum,v,i)=>sum+(v-centers[i])/scales[i]*coefficients[i],0);
+  path.push({model:{components:k+1,offsets,centers,scales,intercept:ym,standardizedCoefficients:coefficients},predict});
+  residual=residual.map((r,i)=>r.map((v,j)=>v-t[i]*p[j]));
+  response=response.map((v,i)=>v-t[i]*q);
+ }
+ return path;
+}
+function selectPls(dev,cycles){
+ const folds=cycles.map(cycle=>({
+  models:fitPlsPath(dev.filter(r=>r.cycle!==cycle)),
+  validation:eligible(dev.filter(r=>r.cycle===cycle))
+ }));
+ const final=fitPlsPath(dev),count=Math.min(final.length,...folds.map(f=>f.models.length));
+ if(!count)return {status:"insufficient-development-rank",selection:[],selectedModel:null};
+ const selection=Array.from({length:count},(_,i)=>({components:i+1,
+  meanCycleRMSE:average(folds.map(f=>metrics(f.validation,f.models[i].predict).rmse))}));
+ const best=selection.reduce((a,b)=>b.meanCycleRMSE<a.meanCycleRMSE?b:a);
+ return {status:"research-only",selection,selectedModel:final[best.components-1].model,predict:final[best.components-1].predict};
+}
+
 function eligible(rows){
  const days=new Map();
  for(const r of rows){if(!days.has(r.cycle))days.set(r.cycle,[]);if(r.lampOn)days.get(r.cycle).push(r)}
@@ -54,14 +104,16 @@ export function compareModels(rows){
  const best=selection.reduce((a,b)=>b.meanCycleRMSE<a.meanCycleRMSE?b:a);
  const final=fitRidge(dev,best.lambda),test=eligible(held);
  const dose=(records,fn)=>records.slice(1).reduce((s,r,i)=>s+(fn(r)+fn(records[i]))/2*(r.elapsedSeconds-records[i].elapsedSeconds)/1e6,0);
- const dli=HOLDOUT.map(cycle=>{
+ const evaluateDli=predict=>HOLDOUT.map(cycle=>{
   const records=held.filter(r=>r.cycle===cycle).sort((a,b)=>a.elapsedSeconds-b.elapsedSeconds);
-  const reference=dose(records,r=>r.referencePPFD),estimated=dose(records,r=>Math.max(0,final.predict(r)));
+  const reference=dose(records,r=>r.referencePPFD),estimated=dose(records,r=>Math.max(0,predict(r)));
   return {cycle,reference,estimated,percentError:reference>0?100*(estimated-reference)/reference:null,observedSpanSeconds:85800};
  });
+ const pls=selectPls(dev,cycles);
+ const plsResult=pls.predict?{status:pls.status,selection:pls.selection,selectedModel:pls.selectedModel,holdout:metrics(test,pls.predict),dli:evaluateDli(pls.predict)}:pls;
  return {status:"research-model-comparison-not-device-calibration",sourceId:baseline.sourceId,
   developmentCycles:cycles,holdoutCycles:[...HOLDOUT],selectionMethod:"leave-one-development-cycle-out; mean cycle RMSE",
   selection,selectedModel:final.model,
   baseline:{holdout:baseline.holdout,dli:baseline.dli},
-  ridge:{holdout:metrics(test,final.predict),dli},physicalDeviceValidated:false};
+  ridge:{holdout:metrics(test,final.predict),dli:evaluateDli(final.predict)},pls:plsResult,physicalDeviceValidated:false};
 }
