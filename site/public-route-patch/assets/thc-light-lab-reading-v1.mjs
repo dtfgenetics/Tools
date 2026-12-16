@@ -27,7 +27,7 @@ export function lightLogProvenance(method, snapshot=null, automated=false){
 }
 export function classifyLightLogRow(row){
  if(row?.source==='auto')return 'repeated-display-model';
- if(row?.source==='manual'&&typeof row.readingId==='string'&&row.readingId&&SOURCES.has(row.sourceType)&&row.provenance==='copied-sensor-snapshot')return row.provenance;
+ if(SOURCES.has(row?.source)&&row.source===row.sourceType&&typeof row.readingId==='string'&&row.readingId&&row.provenance==='copied-sensor-snapshot')return row.provenance;
  if(row?.source==='manual'&&!row.readingId&&row.provenance===lightLogProvenance(row.method))return row.provenance;
  return 'legacy-or-unverified-provenance';
 }
