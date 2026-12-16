@@ -24,8 +24,7 @@ It uses the actual MainActivity controls and real OS TYPE_LIGHT callbacks, never
 never injects a sensor reading, and refuses emulators. Choose a consenting handset with stable,
 nonzero, nonsaturated illumination. The test selects the neutral white LED estimate and 12-hour
 schedule, checks displayed PPFD/DLI arithmetic and the accuracy warning, then samples for 12 seconds.
-It requires at least eight new OS observations and evidence of an unchanged hardware timestamp
-more than two seconds old. This distinguishes the repaired on-change case from a continuously
+It requires at least eight new distinct OS callback timestamps after the initial observation and evidence of a newly observed, unchanged hardware timestamp that is itself at least two seconds old. The V2 test records the maximum age among repeated hardware timestamps and the count of repeats at least two seconds old; the local runner requires both. An old event in one callback and a different repeated event in another cannot jointly satisfy the gate. This distinguishes the repaired on-change case from a continuously
 changing light field. It also checks unsupported spectrum rejection, pause clearing and a fresh
 post-resume observation. Missing positive illumination or the unchanged-event condition is a
 failed/inconclusive acceptance test, not a reason to weaken the gate.
