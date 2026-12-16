@@ -152,7 +152,7 @@ console.log('Survey report and saved-metric validity passed: missing is not zero
 {
  const manual=(minute,value=500,patch={})=>({at:new Date(Date.UTC(2026,11,15,0,minute)).toISOString(),value,basis:'ppfd',method:'quantum',source:'manual',sourceLabel:'Meter A',provenance:lightLogProvenance('quantum'),...patch});
  const modeled=manual(5,500,{source:'auto',provenance:lightLogProvenance('quantum',null,true)});
- const snapshot=manual(5,500,{readingId:'copy-1',sourceType:'camera',provenance:lightLogProvenance('quantum',reading)});
+ const snapshot=manual(5,500,{readingId:'copy-1',source:'camera',sourceType:'camera',provenance:lightLogProvenance('quantum',reading)});
  const legacy=manual(5,500,{provenance:undefined});
  assert.equal(classifyLightLogRow(modeled),'repeated-display-model');
  assert.equal(classifyLightLogRow(snapshot),'copied-sensor-snapshot');
@@ -176,7 +176,7 @@ console.log('Survey report and saved-metric validity passed: missing is not zero
  const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
  assert.match(html,/quality=lightLogQuality\(/);
  assert.match(html,/provenance:lightLogProvenance\(method.value,activeSnapshot,source==='auto'\)/);
- assert.match(html,/confirm\('This repeats the displayed value as a modeled estimate, not a live measurement/);
+ assert.match(html,/Repeat displayed estimate \(not live\)/);
  assert.match(html,/'verification','provenance','sensor_source'/);
 }
 console.log('Light logger provenance and bounded estimated dose: modeled, legacy, copied and incompatible readings cannot create an estimated dose segment.');
