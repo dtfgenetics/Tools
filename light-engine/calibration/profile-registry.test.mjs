@@ -138,3 +138,43 @@ for(const mutate of [
  assert.equal(result.status,'unavailable');assert.equal(result.runtimeActivationPermitted,false);
 }
 console.log('Reference drift: fresh paired sessions, matched reference levels, drift screen and fail-closed evidence checks passed.');
+
+
+import {reviewMeasurementQualification} from './qualification-review.mjs';
+function qualificationFixture(){
+ const drift=driftStudy(1.01);
+ const categories=['repeatability','reference-instrument','spectral-mismatch','angular-response','response-model','environmental-drift'];
+ return {schema:'thc-light-qualification-study@1',corpus:structuredClone(corpus),entry:structuredClone(p),driftStudy:drift,
+  measurement:{setup:structuredClone(setup),capture:{...capture(27,25),session:'fresh-qualification'}},
+  uncertainty:{schema:'thc-light-independent-distributions@1',contextId:p.profileId,basis:'ppfd',value:250,
+   captureId:'id-27',driftStudySha256:screenReferenceDrift(corpus,p,drift).studySha256,
+   nonoverlapConfirmed:true,independenceConfirmed:true,independenceEvidence:'synthetic only',modelEvidence:'synthetic only',
+   components:categories.map((category,i)=>({category,evidenceId:'qualification-fixture-'+i,
+    relativeStandardPercent:1,method:'synthetic only',distribution:'rectangular',distributionEvidence:'synthetic only'}))}};
+}
+const review=reviewMeasurementQualification(qualificationFixture());
+assert.equal(review.status,'laboratory-review-complete-not-certified');
+assert.equal(review.experimentalEstimate,250);
+assert.equal(review.checks.length,4);
+assert.ok(review.conditionalInterval.lower<250&&review.conditionalInterval.upper>250);
+for(const flag of ['physicalSetupVerified','referenceTraceabilityVerified','physicalAccuracyVerified','runtimeActivationPermitted','publicReleaseApproved'])assert.equal(review[flag],false);
+for(const [stage,mutate] of [
+ ['profile',x=>x.entry.profileId='forged'],
+ ['drift',x=>x.driftStudy=driftStudy(1.05)],
+ ['capture',x=>x.measurement.capture=x.driftStudy.sessions[1].checks.at(-1).capture],
+ ['capture',x=>x.measurement.capture.session='drift-followup'],
+ ['capture',x=>x.measurement.capture=capture(28,55)],
+ ['uncertainty',x=>x.uncertainty.value=251],
+ ['uncertainty',x=>x.uncertainty.basis='lux'],
+ ['uncertainty',x=>x.uncertainty.captureId='another'],
+ ['uncertainty',x=>x.uncertainty.driftStudySha256='another'],
+ ['uncertainty',x=>x.uncertainty.components.pop()],
+ ['uncertainty',x=>x.uncertainty.independenceConfirmed=false]
+]){
+ const input=qualificationFixture();mutate(input);const result=reviewMeasurementQualification(input);
+ assert.equal(result.status,'evidence-incomplete');
+ assert.equal(result.checks.at(-1).stage,stage);
+ assert.equal(result.conditionalInterval,null);
+ assert.equal(result.runtimeActivationPermitted,false);
+}
+console.log('Integrated qualification review: rebuilt source evidence, same-profile drift and uncertainty, fresh capture and fail-closed release status passed.');
