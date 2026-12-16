@@ -26,19 +26,70 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private EditText ambientHours;
     private TextView ambientPhoton;
     private double lastAmbientLux=Double.NaN,ambientMaximum=Double.NaN;
-    private long lastAmbientNs=-1;
+    private long lastAmbientNs=-1,lastAmbientObservedNs=-1,previousAmbientHardwareNs=-1;
+    private SensorEventListener pendingAmbient;
+    private long ambientRequestedNs;
+    private final Runnable nextAmbient=()->requestAmbientState();
+    private final Runnable ambientWatchdog=()->{
+        clearAmbientRequest();
+        invalidateAmbient("Ambient sensor did not respond. Retrying.");
+        if(visible)ambientTimer.postDelayed(nextAmbient,500);
+    };
     private final Handler ambientTimer=new Handler(Looper.getMainLooper());
     private final Runnable ambientRefresh=new Runnable(){public void run(){
         if(!visible)return;
+        if(lastAmbientObservedNs>=0&&SystemClock.elapsedRealtimeNanos()-lastAmbientObservedNs>=2_000_000_000L)invalidateAmbient("Ambient sensor state expired.");
         renderAmbientPhoton();ambientTimer.postDelayed(this,500);
     }};
     private void renderAmbientPhoton(){
         if(ambientPhoton==null)return;
-        Double estimate=AmbientPhotonEstimate.ppfd(lastAmbientLux,lastAmbientNs,SystemClock.elapsedRealtimeNanos(),ambientMaximum,ambientSpectrum.getSelectedItemPosition());
-        if(estimate==null){ambientPhoton.setText("PPFD estimate unavailable: select a supported spectrum and expose the sensor to light. Stale or saturated samples are rejected.");return;}
+        Double estimate=AmbientPhotonEstimate.ppfdFromState(lastAmbientLux,lastAmbientNs,lastAmbientObservedNs,SystemClock.elapsedRealtimeNanos(),ambientMaximum,ambientSpectrum.getSelectedItemPosition());
+        if(estimate==null){ambientPhoton.setText("PPFD estimate unavailable: select a supported spectrum and expose the sensor to light. Stale or saturated state observations are rejected.");return;}
         double hours;try{hours=Double.parseDouble(ambientHours.getText().toString());}catch(Exception e){hours=Double.NaN;}
         Double dli=AmbientPhotonEstimate.dli(estimate,hours);
         ambientPhoton.setText(String.format(Locale.US,"Estimated PPFD: %.1f µmol/m²/s\nEstimated stable-light DLI: %s\nSource-based lux conversion; phone accuracy unverified. Not reference-calibrated or measured full-day dose.",estimate,dli==null?"enter 1–24 light hours":String.format(Locale.US,"%.2f mol/m²/day",dli)));
+    }
+    private void clearAmbientRequest(){
+        ambientTimer.removeCallbacks(ambientWatchdog);
+        if(sensors!=null&&pendingAmbient!=null)sensors.unregisterListener(pendingAmbient);
+        pendingAmbient=null;
+    }
+    private void invalidateAmbient(String message){
+        lastAmbientNs=-1;lastAmbientObservedNs=-1;lastAmbientLux=Double.NaN;ambientMaximum=Double.NaN;
+        if(ambient!=null)ambient.setText(message);
+        renderAmbientPhoton();
+    }
+    private void requestAmbientState(){
+        if(!visible)return;
+        clearAmbientRequest();
+        Sensor light=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+        if(light==null){invalidateAmbient("Ambient sensor unavailable");return;}
+        ambientRequestedNs=SystemClock.elapsedRealtimeNanos();
+        pendingAmbient=new SensorEventListener(){
+            @Override public void onSensorChanged(SensorEvent e){
+                if(!visible||pendingAmbient!=this||e.sensor!=light||e.values.length==0)return;
+                long now=SystemClock.elapsedRealtimeNanos();
+                if(!AmbientPhotonEstimate.stateAccepted(ambientRequestedNs,now,e.timestamp,previousAmbientHardwareNs))return;
+                double lux=e.values[0],maximum=light.getMaximumRange();
+                clearAmbientRequest();
+                previousAmbientHardwareNs=e.timestamp;
+                if(!Double.isFinite(lux)||lux<0||!Double.isFinite(maximum)||maximum<=0||lux>=maximum*.99){
+                    invalidateAmbient("Ambient sensor saturated or invalid");
+                }else{
+                    lastAmbientLux=lux;ambientMaximum=maximum;lastAmbientNs=e.timestamp;lastAmbientObservedNs=now;
+                    ambient.setText(String.format(Locale.US,"Current hardware state: %.2f lx (uncalibrated; event age %.1f s)",lux,(now-e.timestamp)/1e9));
+                    renderAmbientPhoton();
+                }
+                if(visible)ambientTimer.postDelayed(nextAmbient,500);
+            }
+            @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
+        };
+        // A fresh listener request can receive the OS's last on-change state.
+        // The original hardware timestamp is never replaced with callback time.
+        if(!sensors.registerListener(pendingAmbient,light,SensorManager.SENSOR_DELAY_NORMAL,ambientTimer)){
+            clearAmbientRequest();invalidateAmbient("Ambient sensor registration failed.");return;
+        }
+        ambientTimer.postDelayed(ambientWatchdog,2000);
     }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
@@ -322,12 +373,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         output.setText("No supported measurement source detected.");
     }
     private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
-    @Override protected void onResume(){super.onResume();visible=true;lastAmbientNs=-1;ambientTimer.removeCallbacks(ambientRefresh);ambientTimer.post(ambientRefresh); register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
+    @Override protected void onResume(){super.onResume();visible=true;previousAmbientHardwareNs=-1;invalidateAmbient("Waiting for hardware sensor state");ambientTimer.removeCallbacksAndMessages(null);ambientTimer.post(ambientRefresh);ambientTimer.post(nextAmbient);register(Sensor.TYPE_GRAVITY,level);}
     private void register(int type,TextView label){Sensor s=sensors==null?null:sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
-    @Override protected void onPause(){visible=false;ambientTimer.removeCallbacks(ambientRefresh);lastAmbientNs=-1;ambientPhoton.setText("PPFD estimate paused");if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
+    @Override protected void onPause(){visible=false;ambientTimer.removeCallbacksAndMessages(null);clearAmbientRequest();invalidateAmbient("Ambient sensor: paused");ambientPhoton.setText("PPFD estimate paused");if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
     @Override public void onSensorChanged(SensorEvent e){
         if(!visible)return;
-        if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];lastAmbientLux=v;lastAmbientNs=e.timestamp;ambientMaximum=e.sensor.getMaximumRange();renderAmbientPhoton();ambient.setText(MeasurementCapabilities.ambientReadingValid(v,e.timestamp,SystemClock.elapsedRealtimeNanos())?"Last hardware report: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
         if(e.sensor.getType()==Sensor.TYPE_GRAVITY&&e.values.length>=3){double x=e.values[0],y=e.values[1],z=e.values[2],norm=Math.sqrt(x*x+y*y+z*z);if(norm>0&&Double.isFinite(norm))level.setText(String.format(Locale.US,"Plane tilt: %.1f°",Math.toDegrees(Math.acos(Math.min(1,Math.abs(z)/norm)))));}
     }
     @Override public void onAccuracyChanged(Sensor s,int a){}
@@ -338,7 +388,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(!externalMeter.permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},44);externalStatus.setText("Grant nearby-device access, then tap Find again.");return;}
         externalMeter.discover();
     }
-    @Override protected void onDestroy(){activityDestroyed=true;importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
+    @Override protected void onDestroy(){activityDestroyed=true;visible=false;ambientTimer.removeCallbacksAndMessages(null);clearAmbientRequest();importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
         int spatial=requestedSpatial;requestedSpatial=0;boolean dark=requestedDarkSpatial;requestedDarkSpatial=false;boolean darkPair=requestedDarkPair;requestedDarkPair=false;
         if(importingCorpus){output.setText("Finish calibration import review first.");return;}
