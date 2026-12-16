@@ -63,11 +63,41 @@ def extract(book):
         out[key]={**table,"sourceValueUnit":unit,"origin":origin}
     return out
 
+class Tests(unittest.TestCase):
+    def test_curve_preserves_source_values(self):
+        b=openpyxl.Workbook()
+        s=b.active
+        s.append(["Wavelength [nm]","Response"])
+        s.append([400,-0.01])
+        s.append([410,None])
+        s.append([420,1.02])
+        s.append(["note","not a reading"])
+        r=curve(s,2,5,1,1,("Response",))
+        self.assertEqual(r["summary"]["rows"],3)
+        self.assertEqual(r["summary"]["columns"][0]["negativeCount"],1)
+        self.assertEqual(r["summary"]["columns"][0]["missingCount"],1)
+        self.assertEqual(r["summary"]["skippedNonWavelengthRows"],[5])
+        self.assertEqual(r["rows"][2]["values"],[1.02])
+        self.assertEqual(r["rows"][1]["values"],[None])
+        b.close()
+
+    def test_no_numeric_wavelengths(self):
+        b=openpyxl.Workbook()
+        b.active.append(["invalid",1])
+        with self.assertRaises(ValueError):
+            curve(b.active,1,1,1,1,("Response",))
+        b.close()
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("archive",type=Path)
-    p.add_argument("--output",type=Path,required=True)
+    p.add_argument("archive",type=Path,nargs="?")
+    p.add_argument("--output",type=Path)
+    p.add_argument("--self-test",action="store_true")
     a=p.parse_args()
+    if a.self_test:
+        return 0 if unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests)).wasSuccessful() else 1
+    if not a.archive or not a.output:
+        p.error("Archive and --output are required")
     with a.archive.open("rb") as stream:
         source["check_stream"](stream,expected_md5=source["MD5"],limit=source["LIMIT"],expected_sha256=source["SHA256"])
     source["inspect_archive"](a.archive)
@@ -91,4 +121,4 @@ def main():
         "tables":{k:{a:b for a,b in v.items() if a!="rows"} for k,v in tables.items()}},allow_nan=False))
 
 if __name__=="__main__":
-    main()
+    raise SystemExit(main())
