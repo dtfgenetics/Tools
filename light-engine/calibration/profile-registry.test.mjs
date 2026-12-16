@@ -94,3 +94,47 @@ assert.equal(estimateWithRegistry(narrow,narrowEntry,{...measurement,signal:2000
 assert.equal(estimateWithRegistry(narrow,narrowEntry,{...measurement,signal:27000}).value,270);
 assert.equal(evaluateRegistryCapture(narrow,narrowEntry,setup,capture(9,40)).reason,'outside-holdout-range');
 console.log('14 independent holdout coverage regressions passed');
+
+
+// Reference drift screening: two fresh sessions, three matched reference levels,
+// three nonoverlapping capture windows per level. Synthetic fixtures only.
+import {screenReferenceDrift} from './reference-drift.mjs';
+function driftStudy(factor=1){
+ let n=9;
+ return {schema:'thc-light-reference-drift-study@1',profileId:p.profileId,
+  referenceInstrument:corpus.referenceInstrument,referenceCalibrationId:corpus.referenceCalibrationId,
+  geometryId:'synthetic fixed plane',thermalConditionId:'synthetic fixed temperature',
+  sameGeometryConfirmed:true,sameThermalStateConfirmed:true,independentSessionsConfirmed:true,referenceStabilityConfirmed:true,
+  levels:[200,300,400],sessions:['baseline','followup'].map((phase,j)=>({
+   id:'drift-'+phase,phase,checks:[20,30,40].flatMap((level,levelIndex)=>Array.from({length:3},()=>({
+    levelIndex,reference:level*10,capture:{...capture(n++,level*(j?factor:1)),session:'drift-'+phase}
+   })))
+  }))};
+}
+const stableDrift=screenReferenceDrift(corpus,p,driftStudy(1.01));
+assert.equal(stableDrift.screeningPassed,true);
+assert.ok(stableDrift.byLevel.every(r=>Math.abs(r.relativeResponseChangePercent-1)<1e-9));
+assert.equal(stableDrift.runtimeActivationPermitted,false);
+assert.equal(stableDrift.driftStandardUncertainty,null);
+assert.equal(stableDrift.calibrationAdjustment,null);
+const shifted=screenReferenceDrift(corpus,p,driftStudy(1.05));
+assert.equal(shifted.status,'reference-recheck-required');
+assert.equal(shifted.screeningPassed,false);
+assert.ok(shifted.byLevel.every(r=>Math.abs(r.relativeResponseChangePercent-5)<1e-9));
+for(const mutate of [
+ s=>s.profileId='wrong',
+ s=>s.referenceCalibrationId='changed',
+ s=>s.sameThermalStateConfirmed=false,
+ s=>s.levels=[200,201,400],
+ s=>s.sessions[0].id='fit-session',
+ s=>s.sessions[1].checks[0].reference=300,
+ s=>s.sessions[1].checks[0].capture.captureId=s.sessions[0].checks[0].capture.captureId,
+ s=>s.sessions[1].checks[0].capture.series=s.sessions[0].checks[0].capture.series,
+ s=>s.sessions[0].checks.pop(),
+ s=>s.sessions[1].checks[0].capture.sameSetupConfirmed=false
+]){
+ const study=driftStudy();mutate(study);
+ const result=screenReferenceDrift(corpus,p,study);
+ assert.equal(result.status,'unavailable');assert.equal(result.runtimeActivationPermitted,false);
+}
+console.log('Reference drift: fresh paired sessions, matched reference levels, drift screen and fail-closed evidence checks passed.');
