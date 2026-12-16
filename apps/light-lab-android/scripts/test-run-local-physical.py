@@ -16,7 +16,8 @@ def evidence(case):
     result = {"schema": runner.CASES[case][2], "injectedReadings": False, "ppfdAccuracyVerified": False}
     if case == "standalone":
         result.update(positiveAcquisitionObserved=True, lifecyclePassed=True, steadyOnChangeCaseObserved=True,
-                      observations=12, maximumHardwareAgeNs=3000000000)
+                      observations=12, maximumHardwareAgeNs=3000000000, maximumRepeatedHardwareAgeNs=3000000000,
+                      unchangedHardwareTimestampAtLeastTwoSecondsObservations=2)
     else:
         result.update(physicalAcquisitionObserved=True, lifecycleChecksPassed=True)
     return result
@@ -48,7 +49,7 @@ class Tests(unittest.TestCase):
         case = "standalone"
         for patch in [{"injectedReadings":True},{"ppfdAccuracyVerified":True},
                       {"steadyOnChangeCaseObserved":False},{"observations":7},
-                      {"maximumHardwareAgeNs":1000},{"lifecyclePassed":False}]:
+                      {"maximumRepeatedHardwareAgeNs":1000},{"unchangedHardwareTimestampAtLeastTwoSecondsObservations":0},{"maximumRepeatedHardwareAgeNs":None},{"lifecyclePassed":False}]:
             self.assertFalse(runner.parse_instrumentation(output(case,{**evidence(case),**patch}),case,0)["passed"])
 
 

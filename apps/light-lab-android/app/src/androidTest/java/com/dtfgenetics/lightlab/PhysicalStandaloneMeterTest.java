@@ -93,13 +93,14 @@ public final class PhysicalStandaloneMeterTest {
         assertNotNull("Physical device lacks TYPE_LIGHT",sensor);
         AtomicReference<JSONObject> last=new AtomicReference<>(new JSONObject());
         boolean acquired=false,lifecycle=false,steady=false;
-        int observations=0,unchanged=0; long previousObserved=-1,previousHardware=-1,maxHardwareAge=0;
+        int observations=0,unchanged=0,unchangedOld=0; long previousObserved=-1,previousHardware=-1,maxHardwareAge=0,maxRepeatedHardwareAge=0;
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             scenario.onActivity(a->{
                 control(a,"light-lab-ambient-spectrum",Spinner.class).setSelection(9);
                 control(a,"light-lab-ambient-hours",EditText.class).setText("12");
             });
             JSONObject first=waitForPositive(scenario,last);verifyArithmetic(first);acquired=true;
+            previousObserved=first.getLong("observedNs");previousHardware=first.getLong("hardwareNs");
             long deadline=SystemClock.elapsedRealtime()+12000;
             while(SystemClock.elapsedRealtime()<deadline){
                 JSONObject s=read(scenario);last.set(s);
@@ -110,15 +111,19 @@ public final class PhysicalStandaloneMeterTest {
                 assertTrue("Hardware time regressed",hardware>=previousHardware);
                 if(observed>previousObserved){
                     observations++;
-                    if(hardware==previousHardware)unchanged++;
+                    if(hardware==previousHardware){
+                        unchanged++;
+                        maxRepeatedHardwareAge=Math.max(maxRepeatedHardwareAge,observed-hardware);
+                        if(observed-hardware>=2_000_000_000L)unchangedOld++;
+                    }
                     maxHardwareAge=Math.max(maxHardwareAge,observed-hardware);
                 }
                 previousObserved=observed;previousHardware=hardware;
                 Thread.sleep(250);
             }
-            assertTrue("Too few independent OS callback observations",observations>=8);
+            assertTrue("Too few distinct OS callback observation timestamps",observations>=8);
             // A changing field may never return an old event. Do not falsely claim the on-change case.
-            steady=unchanged>0&&maxHardwareAge>=2_000_000_000L;
+            steady=unchangedOld>0&&maxRepeatedHardwareAge>=2_000_000_000L;
             scenario.onActivity(a->control(a,"light-lab-ambient-spectrum",Spinner.class).setSelection(11));
             Thread.sleep(1000);
             JSONObject unsupported=read(scenario);last.set(unsupported);
@@ -137,11 +142,12 @@ public final class PhysicalStandaloneMeterTest {
             lifecycle=true;
             assertTrue("On-change steady-light case was not observed; use stable illumination before retrying",steady);
         }finally{
-            JSONObject evidence=new JSONObject().put("schema","thc-android-standalone-physical-test@1")
+            JSONObject evidence=new JSONObject().put("schema","thc-android-standalone-physical-test@2")
                 .put("model",Build.MODEL).put("android",Build.VERSION.RELEASE).put("sensor",sensor.getName())
                 .put("reportingMode",sensor.getReportingMode()).put("positiveAcquisitionObserved",acquired)
                 .put("observations",observations).put("unchangedHardwareTimestampObservations",unchanged)
-                .put("maximumHardwareAgeNs",maxHardwareAge).put("steadyOnChangeCaseObserved",steady)
+                .put("maximumHardwareAgeNs",maxHardwareAge).put("maximumRepeatedHardwareAgeNs",maxRepeatedHardwareAge)
+                .put("unchangedHardwareTimestampAtLeastTwoSecondsObservations",unchangedOld).put("steadyOnChangeCaseObserved",steady)
                 .put("lifecyclePassed",lifecycle).put("lastSnapshot",last.get())
                 .put("injectedReadings",false).put("ppfdAccuracyVerified",false);
             Log.i("LightLabPhysical",evidence.toString());
