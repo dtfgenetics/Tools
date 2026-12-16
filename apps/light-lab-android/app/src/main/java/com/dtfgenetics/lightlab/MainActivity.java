@@ -33,7 +33,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private final Runnable ambientWatchdog=()->{
         clearAmbientRequest();
         invalidateAmbient("Ambient sensor did not respond. Retrying.");
-        if(visible)ambientTimer.postDelayed(nextAmbient,500);
+        if(this.visible)this.ambientTimer.postDelayed(nextAmbient,500);
     };
     private final Handler ambientTimer=new Handler(Looper.getMainLooper());
     private final Runnable ambientRefresh=new Runnable(){public void run(){
