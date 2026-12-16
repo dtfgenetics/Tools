@@ -1,0 +1,39 @@
+name: Light Lab expanded workbook admission
+on:
+  pull_request:
+    paths:
+      - 'scripts/acquire-light-reference.py'
+      - 'light-engine/validation/inspect-expanded-workbook.py'
+      - 'light-engine/validation/audit-expanded-workbook.py'
+      - '.github/workflows/light-lab-expanded-workbook.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Confirm exact source
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openpyxl==3.1.5 defusedxml==0.7.1
+      - run: python scripts/acquire-light-reference.py --self-test
+      - run: python light-engine/validation/inspect-expanded-workbook.py --self-test
+      - run: python light-engine/validation/audit-expanded-workbook.py --self-test
+      - name: Acquire publisher-pinned bytes and audit workbook
+        run: |
+          set -eu
+          cache="$(mktemp -d)"
+          trap 'rm -rf "$cache"' EXIT
+          python scripts/acquire-light-reference.py --download "$cache"
+          python light-engine/validation/inspect-expanded-workbook.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
+          python light-engine/validation/audit-expanded-workbook.py "$cache/Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
