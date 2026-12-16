@@ -15,3 +15,25 @@ References: [AOSP SensorService current-state delivery](https://android.googleso
 5. Record phone model, Android/WebView versions, sensor model/range, fixture spectrum, geometry and any diffuser. Repeat at multiple intensities against a traceable quantum PAR meter at the same plane, with independent holdout readings. Report actual errors; do not claim a calibrated device profile from a spectrum choice or a successful software test.
 
 No physical phone or reference instrument has been validated by CI. Emulator reports and fake bridge messages do not satisfy these acceptance checks. iPhone Safari does not gain native capture from this Android companion; the existing iOS companion needs installation and matching measured calibration evidence.
+
+## Standalone on-change acceptance (separate from the website)
+
+The standalone meter repair in Tools #547 now has its own physical instrumentation case:
+`com.dtfgenetics.lightlab.PhysicalStandaloneMeterTest#physicalStandaloneStateAndLifecycle`.
+It uses the actual MainActivity controls and real OS TYPE_LIGHT callbacks, never enters lux/PPFD,
+never injects a sensor reading, and refuses emulators. Choose a consenting handset with stable,
+nonzero, nonsaturated illumination. The test selects the neutral white LED estimate and 12-hour
+schedule, checks displayed PPFD/DLI arithmetic and the accuracy warning, then samples for 12 seconds.
+It requires at least eight new OS observations and evidence of an unchanged hardware timestamp
+more than two seconds old. This distinguishes the repaired on-change case from a continuously
+changing light field. It also checks unsupported spectrum rejection, pause clearing and a fresh
+post-resume observation. Missing positive illumination or the unchanged-event condition is a
+failed/inconclusive acceptance test, not a reason to weaken the gate.
+
+Collect `light_lab_standalone_evidence` and `LightLabPhysical` log output with the exact app/test APK
+hashes, source revision and physical execution URL. The evidence separately records acquisition,
+steady-state and lifecycle outcomes and always reports optical accuracy unverified.
+Build the app and test APKs together with the existing Android diagnostics workflow. An APK build
+or a JVM pass does not run this test. Do not repeat unchanged dark-rack runs, enable billing or
+bypass free device-lab quota; wait for a genuinely suitable illumination setup and authorized
+physical execution. No new device execution is claimed by adding this test.
