@@ -58,3 +58,30 @@ update and measurement acceptance are verified. This does not certify PPFD accur
 CI builds an unsigned release variant and exercises the verifier against a disposable signing
 fixture. It never uploads the fixture keystore or APK and never claims the fixture is an owner-signed
 release. No signing secrets or account changes are required to run this regression.
+
+## Prebuilt unsigned owner handoff
+
+The Android diagnostics workflow also packages the **aligned, unsigned release APK** on successful
+canonical-main builds. Look for `thc-light-lab-unsigned-owner-<full SHA>` in the corresponding
+GitHub Actions run. Do not install it directly. No owner secret is available to the workflow.
+
+Only the original unsigned aligned bytes are preserved, not the temporary CI-signed fixture.
+The packaging gate rejects a debuggable package, wrong identity, and unexpected signing records;
+the workflow signs a separate copy with a disposable test certificate and verifies that the
+original aligned bytes did not change. Download only from a successful run of the exact main
+revision you intend to qualify, and check the included manifest and SHA256SUMS.
+
+From the extracted artifact, after confirming its provenance:
+
+```sh
+sha256sum --check SHA256SUMS
+# Inspect manifest.json and confirm the full commit, application ID and version.
+TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+"$TOOLS/zipalign" -c 4 thc-light-lab-unsigned-SHORT_SHA.apk
+"$TOOLS/apksigner" sign --ks /secure/owner-keystore.p12 --ks-key-alias OWNER_ALIAS --out /secure/output/light-lab.apk thc-light-lab-unsigned-SHORT_SHA.apk
+python3 /path/to/Tools/apps/light-lab-android/scripts/verify-owner-release.py /secure/output/light-lab.apk --build-tools "$TOOLS" --revision FULL_SHA --certificate-sha256 OWNER_PINNED_CERT_SHA256
+```
+
+The owner no longer needs to rebuild the application to sign these exact qualified candidate
+bytes. Retain the trusted certificate and signed APK hash. Actual installation, in-place updates,
+physical measurements and public distribution remain independent acceptance gates.
