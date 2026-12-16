@@ -57,7 +57,7 @@ export function reviewIosQualification(input){
   const rows=levels.map(()=>[]);
   for(const c of s.checks){
    if(!Number.isInteger(c?.levelIndex)||c.levelIndex<0||c.levelIndex>=levels.length||
-      !positive(c.reference)||Math.abs(c.reference/levels[c.levelIndex]-1)>.02)return reject('drift','reference-level-mismatch');
+      c.sameSetupConfirmed!==true||!positive(c.reference)||Math.abs(c.reference/levels[c.levelIndex]-1)>.02)return reject('drift','reference-level-mismatch');
    const value=admit(c.capture,c.id,phase);
    if(value===null)return reject('drift','capture-replay-or-chronology-rejected');
    rows[c.levelIndex].push(value/c.reference);
