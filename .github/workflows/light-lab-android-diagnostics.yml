@@ -78,7 +78,9 @@ jobs:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           python3 scripts/test-verify-owner-release.py
+          python3 scripts/test-package-unsigned-release.py
           gradle --no-daemon :app:assembleRelease
           work="$(mktemp -d)"
           trap 'rm -rf "$work"' EXIT
@@ -89,9 +91,18 @@ jobs:
           keytool -exportcert -keystore "$work/fixture.p12" -storepass fixture-only -alias test-fixture -file "$work/cert.der"
           cert="$(sha256sum "$work/cert.der" | cut -d ' ' -f1)"
           "$tools/zipalign" -f 4 "${apks[0]}" "$work/aligned.apk"
+          "$tools/zipalign" -c 4 "$work/aligned.apk"
+          sha256sum "$work/aligned.apk" > "$work/aligned.sha"
+          if "$tools/apksigner" verify "$work/aligned.apk" >/dev/null 2>&1; then
+            echo "Release build unexpectedly signed" >&2; exit 1
+          fi
           "$tools/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias test-fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/signed.apk" "$work/aligned.apk"
           python3 scripts/verify-owner-release.py "$work/signed.apk" --build-tools "$tools" --revision "$EXPECTED_SHA" --certificate-sha256 "$cert"
-          # The fixture certificate is NOT the owner key and the APK is never uploaded.
+          # The fixture certificate is NOT the owner key and the signed APK is never uploaded.
+          sha256sum --check "$work/aligned.sha"
+          "$tools/aapt" dump badging "$work/aligned.apk" > "$work/unsigned-badging.txt"
+          python3 scripts/package-unsigned-release.py "$work/aligned.apk" "$RUNNER_TEMP/lightlab-unsigned-owner" "$EXPECTED_SHA" "$work/unsigned-badging.txt"
+          (cd "$RUNNER_TEMP/lightlab-unsigned-owner" && sha256sum --check SHA256SUMS)
       - name: Preserve physical-device test APK (build only, not a hardware result)
         uses: actions/upload-artifact@v4
         with:
@@ -125,5 +136,13 @@ jobs:
         with:
           name: thc-light-lab-experimental-android-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/lightlab-distribution/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve unsigned owner-signing handoff (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: thc-light-lab-unsigned-owner-${{ github.sha }}
+          path: ${{ runner.temp }}/lightlab-unsigned-owner/
           if-no-files-found: error
           retention-days: 30
