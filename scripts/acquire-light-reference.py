@@ -15,10 +15,11 @@ DOI = "10.5281/zenodo.22004997"
 NAME = "Final Dataset_PPFD Monitoring_Dataset_v1.0.xlsx"
 URL = "https://zenodo.org/records/22004997/files/Final%20Dataset_PPFD%20Monitoring_Dataset_v1.0.xlsx?download=1"
 MD5 = "6b0833b0efe8c11eeca91ecb4e4bffd0"
+SHA256 = "1befcdf33532ec36f9f0dd7b7bf18fe929db2c1c3546d2967628d65c611d8868"
 MAX_BYTES = 40 * 1024 * 1024
 
 
-def check_stream(source, expected_md5=MD5, limit=MAX_BYTES, destination=None):
+def check_stream(source, expected_md5=MD5, limit=MAX_BYTES, destination=None, expected_sha256=None):
     legacy = hashlib.md5(usedforsecurity=False)  # Publisher's transfer checksum, not authentication.
     strong = hashlib.sha256()
     total = 0
@@ -32,6 +33,10 @@ def check_stream(source, expected_md5=MD5, limit=MAX_BYTES, destination=None):
             destination.write(chunk)
     if total == 0 or legacy.hexdigest() != expected_md5:
         raise ValueError("Empty workbook or publisher checksum mismatch")
+    if expected_sha256 is None and expected_md5 == MD5:
+        expected_sha256 = SHA256
+    if expected_sha256 is not None and strong.hexdigest() != expected_sha256:
+        raise ValueError("Pinned SHA-256 mismatch")
     return {"bytes": total, "md5": legacy.hexdigest(), "sha256": strong.hexdigest()}
 
 
@@ -83,6 +88,12 @@ class IntegrityTests(unittest.TestCase):
         self.assertEqual(copied.getvalue(), payload)
         self.assertEqual(info["sha256"], hashlib.sha256(payload).hexdigest())
         self.assertEqual(info["bytes"], len(payload))
+
+    def test_strong_checksum(self):
+        payload = b"synthetic fixture"
+        expected = hashlib.md5(payload, usedforsecurity=False).hexdigest()
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            check_stream(io.BytesIO(payload), expected, expected_sha256="0" * 64)
 
     def test_changed_bytes(self):
         with self.assertRaisesRegex(ValueError, "checksum mismatch"):
