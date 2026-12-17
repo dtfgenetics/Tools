@@ -68,6 +68,27 @@ for(const critical of [
     'canonical PPFD source must still implement '+critical);
 }
 
+// Verify each parent imports the exact content version of its child.
+let parentSource=ppfdSource;
+for(const name of ['calibration-ui','calibration-session','browser-calibration']){
+ const path='/assets/thc-light-lab-'+name+'-v1.mjs';
+ const source=await read('site/public-route-patch'+path);
+ const digest=createHash('sha256').update(source.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+ const url=path+'?v='+digest;
+ const reference=name==='calibration-ui'?'src="'+url+'"':"from '"+url.replace('/assets/','./')+"'";
+ assert.ok(parentSource.includes(reference),'stale calibration reference: '+reference);
+ assert.ok(verifier.includes("'"+path+"'"),'missing calibration byte check: '+path);
+ parentSource=source;
+}
+assert.ok(verifier.includes('...calibrationAssets') && verifier.includes('expected current calibration import'));
+
+const opticalModule = await read('site/public-route-patch/assets/thc-light-lab-optical-v1.mjs');
+const opticalVersion = createHash('sha256').update(opticalModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-optical-v1.mjs?v="+opticalVersion+"'"));
+for (const fragment of ["HEAD:' + opticalPath", 'path: opticalUrl', 'exactBytes: expectedOptical', 'expected current versioned camera import']) {
+ assert.ok(verifier.includes(fragment),'missing camera release check: '+fragment);
+}
+
 const readingModule = await read('site/public-route-patch/assets/thc-light-lab-reading-v1.mjs');
 const version = createHash('sha256').update(readingModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
 assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-reading-v1.mjs?v="+version+"'"));

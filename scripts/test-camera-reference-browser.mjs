@@ -72,9 +72,21 @@ try{
  for(const x of [50,100,150])await take(x,x*5);
  await page.click('#cameraCalHoldout');for(const x of [60,75,90,110,140])await take(x,x*5);
  await page.click('#cameraCalValidate');assert.match(await page.$eval('#cameraCalStatus',e=>e.textContent),/Screening passed/);
+ // Start with an in-range estimate, then verify the UI withdraws it at both
+ // extremes even though both signals still fall inside the original fit.
  await page.evaluate(()=>{window.__signal=100});
  await page.waitForFunction(()=>document.querySelector('#cameraCalResult').textContent.startsWith('500.0'),{timeout:10000});
- await page.click('#cameraCalConfirm');await page.click('#cameraCalUse');
+ await page.click('#cameraCalConfirm');
+ assert.equal(await page.$eval('#cameraCalUse',e=>e.disabled),false);
+ for(const x of [55,145]){
+  await page.evaluate(x=>{window.__signal=x},x);
+  await page.waitForFunction(()=>document.querySelector('#cameraCalResult').textContent.includes('outside the checked range'),{timeout:10000});
+  assert.equal(await page.$eval('#cameraCalUse',e=>e.disabled),true);
+  assert.equal(await page.$eval('#ppfd',e=>e.value),'');
+ }
+ await page.evaluate(()=>{window.__signal=100});
+ await page.waitForFunction(()=>document.querySelector('#cameraCalResult').textContent.startsWith('500.0'),{timeout:10000});
+ await page.click('#cameraCalUse');
  assert.equal(await page.$eval('#ppfd',e=>e.value),'500');assert.equal(await page.$eval('#dliValue',e=>e.textContent),'21.6');
  assert.equal(await page.$eval('#method',e=>e.value),'estimate');
  await page.click('#meterSaveReading');assert.match(await page.$eval('#meterSaveStatus',e=>e.textContent),/saved/i);
