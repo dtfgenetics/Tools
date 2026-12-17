@@ -312,6 +312,8 @@ $('startPhoneLux').addEventListener('click',()=>{
  if(!window.isSecureContext||typeof SensorClass!=='function'){phoneError='This browser does not expose an ambient-light sensor. Switch to manual lux; no simulated reading is provided.';renderPhoneLight();return}
  try{
   const active=new SensorClass({frequency:2});phoneSensor=active;phoneLastValidAt=performance.now();
+  let lastCalibrationHardwareNs=null,lastCalibrationBrowserMs=null;
+  const native=typeof window.LightLabNativeAmbientSensor==='function'&&active instanceof window.LightLabNativeAmbientSensor;
   active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
    const lux=active.illuminance;
    const valid=typeof lux==='number'&&Number.isFinite(lux)&&lux>=0;
@@ -320,7 +322,29 @@ $('startPhoneLux').addEventListener('click',()=>{
    phoneSampleWindow(valid?lux:null,at);
    phoneLux.value=valid?String(lux):'';
    renderPhoneLight();
-   if(valid&&typeof CustomEvent==='function')document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux}}))});
+   // A repeated native on-change state can update the display, but cannot
+   // manufacture a fresh calibration sample. Browser event timestamps must
+   // likewise be real, advancing acquisition timestamps, not arrival clocks.
+   if(!valid||typeof CustomEvent!=='function')return;
+   const now=performance.now();
+   let evidence=null;
+   if(native){
+    const stamp=active.sensorTimestampNs,age=active.hardwareAgeMs;
+    if(typeof stamp==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(stamp)&&
+       BigInt(stamp)<=9223372036854775807n&&Number.isFinite(age)&&age>=0&&
+       Number.isFinite(at)&&at>=0&&at<=now&&age+now-at<1500&&
+       (lastCalibrationHardwareNs===null||BigInt(stamp)>lastCalibrationHardwareNs)){
+     lastCalibrationHardwareNs=BigInt(stamp);evidence={kind:'android-hardware-event',timestamp:stamp};
+    }
+   }else{
+    const stamp=active.timestamp;
+    if(Number.isFinite(stamp)&&stamp>=0&&stamp<=now&&now-stamp<1500&&
+       (lastCalibrationBrowserMs===null||stamp>lastCalibrationBrowserMs)){
+     lastCalibrationBrowserMs=stamp;evidence={kind:'browser-sensor-event',timestamp:stamp};
+    }
+   }
+   if(evidence)document.dispatchEvent(new CustomEvent('lightlab:lux-reading',{detail:{lux,evidence}}));
+  });
   active.addEventListener('error',event=>{if(phoneSensor!==active)return;phoneError=event?.error?.name==='AbortError'?'Phone measurement paused. Tap Start sensor to take a fresh reading.':'Sensor access failed or was denied. Switch to manual lux.';stopPhoneSensor()});
   active.start();if(phoneSensor!==active)return;
   $('startPhoneLux').disabled=true;$('stopPhoneLux').disabled=false;
