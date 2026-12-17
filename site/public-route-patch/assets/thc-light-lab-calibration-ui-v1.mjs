@@ -1,4 +1,4 @@
-import {createSession,saveArchive,readArchive,clearArchive} from './thc-light-lab-calibration-session-v1.mjs';
+import {createSession,saveArchive,readArchive,clearArchive} from './thc-light-lab-calibration-session-v1.mjs?v=1381883215cb98e7';
 const el=id=>document.getElementById(id);
 const get=id=>el(id).value.trim();
 const fields=['luxCalSpectrum','luxCalDiffuser','luxCalGeometry','luxCalInstrument','luxCalReferenceId'];

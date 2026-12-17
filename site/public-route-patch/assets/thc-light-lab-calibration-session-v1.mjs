@@ -1,4 +1,4 @@
-import {buildBrowserLuxProfile,estimateBrowserLuxPpfd,eventStamp} from './thc-light-lab-browser-calibration-v1.mjs';
+import {buildBrowserLuxProfile,estimateBrowserLuxPpfd,eventStamp} from './thc-light-lab-browser-calibration-v1.mjs?v=bfcd577a2e53afed';
 function sessionModule(buildProfile,estimate){
  const KEY='thc-light-lab-lux-calibration-archive-v1',LIMIT=500000;
  const fields=['localDeviceId','sensorId','browserBuild','diffuserId','spectrumId','geometryId','referenceInstrument','referenceCalibrationId'];
