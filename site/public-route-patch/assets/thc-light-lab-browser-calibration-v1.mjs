@@ -49,13 +49,15 @@ function browserLuxCalibration(){
   }
   errors.sort((a,b)=>a-b);
   const mape=errors.reduce((a,b)=>a+b,0)/errors.length,p95=errors[Math.ceil(.95*errors.length)-1],max=errors.at(-1);
-  return {schema:'thc-browser-lux-profile@1',context:Object.fromEntries([...keys,'method'].map(k=>[k,corpus.context[k]])),points,holdout:{count:errors.length,mape,p95,max},screeningPassed:mape<=10&&p95<=15,status:'experimental-screening-not-certification'};
+  return {schema:'thc-browser-lux-profile@1',context:Object.fromEntries([...keys,'method'].map(k=>[k,corpus.context[k]])),points,holdout:{count:errors.length,mape,p95,max,minimumSignal:Math.min(...holdout.map(h=>h.signal)),maximumSignal:Math.max(...holdout.map(h=>h.signal))},screeningPassed:mape<=10&&p95<=15,status:'experimental-screening-not-certification'};
  }
  function evaluate(corpus,capture){
   const p=build(corpus);
   if(!p?.screeningPassed)return null;
   const r=derive(capture,p.context);
   if(!r||corpus.captures.some(c=>c.id===r.id||c.session===r.session)||r.start<=corpus.captures.at(-1).samples.at(-1).timeMs)return null;
+  // Fit endpoints alone are not independent validation evidence.
+  if(r.signal<p.holdout.minimumSignal||r.signal>p.holdout.maximumSignal)return null;
   const value=interpolate(p.points,r.signal);
   return value===null||!Number.isFinite(value)?null:{value,basis:'ppfd',status:'experimental-reference-estimate-not-certified',physicalSetupVerified:false,holdout:p.holdout};
  }
