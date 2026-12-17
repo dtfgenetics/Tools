@@ -7,7 +7,7 @@ try{
   class MockSensor extends EventTarget{
    start(){window.__testSensor=this}
    stop(){if(window.__testSensor===this)window.__testSensor=null}
-   reading(lux){this.illuminance=lux;this.dispatchEvent(new Event('reading'))}
+   reading(lux,stamp=performance.now()){this.illuminance=lux;this.timestamp=stamp;this.dispatchEvent(new Event('reading'))}
   }
   Object.defineProperty(window,'AmbientLightSensor',{value:MockSensor,configurable:true});
  });
@@ -24,6 +24,18 @@ try{
   for(let i=0;i<5;i++){await new Promise(r=>setTimeout(r,300));await page.evaluate(v=>window.__testSensor.reading(v),lux)}
   await page.waitForFunction(()=>!document.querySelector('#luxCalCapture').textContent.includes('waiting')&&document.querySelector('#luxCalConfirm').checked===false);
  }
+ // Repeated callbacks for the same browser sample do not complete a window.
+ await page.type('#luxCalReference','100');
+ await page.click('#luxCalConfirm');await page.click('#luxCalCapture');
+ await page.evaluate(()=>{window.__stamp=performance.now();window.__testSensor.reading(1000,window.__stamp)});
+ for(let i=0;i<5;i++){await new Promise(r=>setTimeout(r,300));await page.evaluate(()=>window.__testSensor.reading(1000,window.__stamp))}
+ assert.match(await page.$eval('#luxCalProgress',e=>e.textContent),/Fit 0/);
+ assert.match(await page.$eval('#luxCalStatus',e=>e.textContent),/1 \/ 5/);
+ // Finish with distinct, timely hardware timestamps rather than cached values.
+ // The earlier gap exceeds the 1.5 second window; reset and recollect.
+ await page.click('#luxCalReset');
+ await page.click('#luxCalBegin');
+ await page.$eval('#luxCalReference',e=>e.value='');
  await take(1000,100);await take(2000,200);await take(3000,300);
  assert.match(await page.$eval('#luxCalProgress',e=>e.textContent),/Fit 3/);
  await page.click('#luxCalHoldout');for(const v of [1200,1500,1800,2200,2800])await take(v,v/10);
