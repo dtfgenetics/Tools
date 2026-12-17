@@ -42,6 +42,20 @@ try {
    });
    await page.goto(origin+'/atlas/anatomy-explorer/',{waitUntil:'networkidle2'});
    await page.waitForSelector('#leaf-tissue-controls button[data-tissue="palisade"]',{visible:true});
+   // Copied links and open-in-new-tab must lead to the same state as an ordinary click.
+   await page.click('#options button[data-id="leaf-module"]');
+   assert.equal(new URL(page.url()).searchParams.get('organ'),'leaf-module');
+   const tissueHref=await page.$eval('#scale-navigation [data-scale-level="tissue"]',a=>a.href);
+   assert.equal(new URL(tissueHref).searchParams.get('organ'),'leaf-module','native scale link follows latest selected organ');
+   assert.equal(new URL(tissueHref).hash,'#leaf-tissue');
+   const fresh=await context.newPage();
+   try{
+    await fresh.goto(tissueHref,{waitUntil:'domcontentloaded'});
+    assert.equal(await fresh.$eval('#options button[data-id="leaf-module"]',b=>b.getAttribute('aria-pressed')),'true','deep link preserves organ in a fresh tab');
+    assert.equal(await fresh.$eval('#leaf-tissue',el=>el.hidden),false);
+    assert.equal(await fresh.$eval('#cell-detail',el=>el.hidden),true);
+   }finally{await fresh.close();}
+
    const pointerResults=await page.evaluate(async()=>{
     const src=document.querySelector('script[src*="leaf-section-viewer.mjs"]').src;
     const {createLeafTapTracker}=await import(src);
