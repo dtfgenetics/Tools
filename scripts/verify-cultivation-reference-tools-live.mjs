@@ -27,6 +27,12 @@ const lightReadingUrl = '/assets/thc-light-lab-reading-v1.mjs?v=' + lightReading
 const expectedLightPage = execFileSync('git', ['show', 'HEAD:site/public-route-patch/ppfd-chart/index.html'], { cwd: canonicalRoot }).toString('utf8');
 if (!expectedLightPage.includes("from '" + lightReadingUrl + "'")) throw new Error('Canonical Light Lab import does not match its committed module hash');
 
+const opticalPath = 'site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
+const expectedOptical = execFileSync('git', ['show', 'HEAD:' + opticalPath], { cwd: canonicalRoot });
+const opticalVersion = createHash('sha256').update(expectedOptical).digest('hex').slice(0, 16);
+const opticalUrl = '/assets/thc-light-lab-optical-v1.mjs?v=' + opticalVersion;
+if (!expectedLightPage.includes("from '" + opticalUrl + "'")) throw new Error('Light Lab camera import does not match its committed module hash');
+
 const routes = [
   { path: '/tools/', markers: ['Cultivation reference tools', 'Plant Atlas', 'Terpene Atlas', 'pH Meter', 'TDS / EC Meter', 'VPD Chart', 'PPFD / DLI', 'Tool count updates automatically'] },
   { path: '/science-labs/', markers: ['THC Interactive Science Labs', '<h1>Explore the science of a living plant.</h1>', 'thc:lab-change', 'science-deep-dive.js', 'quantitative-labs.js', 'diagnostic-lab.js', 'Scientific interpretation', 'Evidence boundaries'] },
@@ -87,6 +93,7 @@ const assets = [
   { path: '/assets/thc-cultivation-math-v1.mjs', markers: ['export function dliFromPpfd', 'export function serialDilution', 'export function deliveredCfmForAirChanges', 'export function relativeHumidityForLeafVpd'] },
   { path: '/assets/thc-measurement-core-v1.mjs', markers: ['export function evaluateBandSeries', 'export function normalizeHeader'] },
   { path: '/assets/thc-light-lab-math-v1.mjs', markers: ['calculateStableLight', 'calculateVariableLight', 'dliRangeForMap'] },
+  { path: opticalUrl, markers: ['createCameraReferenceSession', 'outside-validation-range'], exactBytes: expectedOptical },
   { path: lightReadingUrl, markers: ['normalizeLightReading', 'spectrum-estimate-unverified'], exactBytes: expectedLightReading },
   { path: '/assets/vendor/papaparse-5.7.0.min.js', markers: ['Papa'] },
   { path: '/assets/vendor/uplot-1.6.32.min.js', markers: ['uPlot'] },
@@ -141,6 +148,9 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
   }
   if (route.path === '/ppfd-chart/' && !body.includes("from '" + lightReadingUrl + "'")) {
     errors.push(`${route.path}: expected current versioned measurement import ${lightReadingUrl}`);
+  }
+  if (route.path === '/ppfd-chart/' && !body.includes("from '" + opticalUrl + "'")) {
+    errors.push(`${route.path}: expected current versioned camera import ${opticalUrl}`);
   }
   for (const marker of route.markers) {
     if (!body.toLowerCase().includes(marker.toLowerCase())) {

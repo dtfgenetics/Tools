@@ -96,7 +96,7 @@
 <p class="session-status" id="phoneCameraStatus" role="status" aria-live="polite">Camera off. No images are saved or uploaded.</p>
 <section class="panel" aria-labelledby="cameraReferenceTitle">
 <h3 id="cameraReferenceTitle">Measure with a reference-calibrated camera · experimental</h3>
-<p class="muted">Requires this browser to report fixed exposure, ISO and white balance. Use a fixed diffuser, unchanged light spectrum and geometry, and a calibrated PAR reference meter. Fit at least three intensities, then collect five new validation readings spanning the fitted range. Keep the same settings throughout. Calibration lasts only until camera settings or setup change, the camera stops, or this page closes.</p>
+<p class="muted">Requires this browser to report fixed exposure, ISO and white balance. Use a fixed diffuser, unchanged light spectrum and geometry, and a calibrated PAR reference meter. Fit at least three intensities, then collect five new validation readings spanning the fitted range. Estimates are available only between the lowest and highest independently checked image brightness values. Keep the same settings throughout. Calibration lasts only until camera settings or setup change, the camera stops, or this page closes.</p>
 <div class="fields">
 <div class="field"><label for="cameraCalDiffuser">Diffuser identity</label><input id="cameraCalDiffuser" maxlength="160" placeholder="Exact diffuser and attachment"></div>
 <div class="field"><label for="cameraCalSpectrum">Light source / spectrum</label><input id="cameraCalSpectrum" maxlength="160" placeholder="Fixture and spectrum setting"></div>
@@ -503,7 +503,7 @@ if(!measurementDate.value)measurementDate.value=new Date().toISOString().slice(0
 const photoperiodHandoff=THC.load('thc-photoperiod-light-handoff-v1',null);if(photoperiodHandoff?.version===1&&photoperiodHandoff.schedule){const s=photoperiodHandoff.schedule,clockH=Number(s.h),effectiveH=Number.isFinite(Number(s.effectiveHours))?Number(s.effectiveHours):clockH,p=Number(s.p);if(Number.isFinite(effectiveH)&&effectiveH>=1&&effectiveH<=24)hours.value=String(effectiveH);if(Number.isFinite(p)&&p>=0&&p<=3000)ppfd.value=String(p);if([...stage.options].some(o=>o.value===s.stage))stage.value=s.stage;surveyNotes.value=('Photoperiod handoff: '+String(s.name||'Lighting schedule')+' · clock '+(Number.isFinite(clockH)?clockH:'—')+' h · lights on '+String(s.on||'—')+' · lights off '+String(s.off||'—')+' · linear dawn/dusk ramps '+String(s.dawnRampMinutes??0)+'/'+String(s.duskRampMinutes??0)+' min · using '+String(effectiveH)+' full-output-equivalent h for stable-PPFD DLI. '+surveyNotes.value).slice(0,800);THC.save('thc-photoperiod-light-handoff-v1',null);sessionStatus.textContent='Loaded Photoperiod Planner handoff using full-output-equivalent hours when ramps were supplied. Verify actual ramp shape, PPFD measurement method and canopy context before saving a Light Lab survey.'}
 document.addEventListener('lightlab:measurement-transfer',event=>{
  const reading=normalizeLightReading(event.detail,performance.now());
- if(!reading){$('readingSourceStatus').textContent='Transfer rejected. Collect a fresh PPFD (400–700 nm) reading within 0–3000.';return}
+ if(!reading){event.preventDefault?.();$('readingSourceStatus').textContent='Transfer rejected. Collect a fresh PPFD (400–700 nm) reading within 0–3000.';return}
  if(lightAutoTimer){clearInterval(lightAutoTimer);lightAutoTimer=null;$('startLightAutoLog').disabled=false;$('stopLightAutoLog').disabled=true;}
  activeSnapshot=reading;applyingSnapshot=true;
  try{ppfd.value=String(Number(reading.value.toFixed(3)));method.value='estimate';logMeasurementType.value=loggerBasis(reading);sensorModel.value=reading.label.slice(0,100);ppfd.dispatchEvent(new Event('input',{bubbles:true}));}
@@ -621,7 +621,7 @@ diary.addEventListener('click',()=>{
 });
 </script>
 <script type="module">
-import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession} from '/assets/thc-light-lab-optical-v1.mjs';
+import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession} from '/assets/thc-light-lab-optical-v1.mjs?v=ac2baff77a6d5755';
 (() => {
   const el=id=>document.getElementById(id);
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
@@ -741,7 +741,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
   const setup=()=>({diffuser:el('cameraCalDiffuser').value.trim(),spectrum:el('cameraCalSpectrum').value.trim(),geometry:el('cameraCalGeometry').value.trim(),reference:el('cameraCalInstrument').value.trim()});
   const calibrationStatus=message=>{el('cameraCalStatus').textContent=message};
   function resetCameraCalibration(message){cameraCalibration=null;cameraEstimate=null;el('cameraCalConfirm').checked=false;if(message)calibrationStatus(message);renderCameraCalibration()}
-  function renderCameraCalibration(){
+  function renderCameraCalibration(sampleTime=null){
     const key=cameraSettingsKey(exposureInfo(track()).settings);
     if(cameraCalibration&&!cameraCalibration.matches(key,setup())){cameraCalibration=null;cameraEstimate=null;calibrationStatus('Camera settings or setup changed. Repeat reference calibration.');}
     const s=cameraCalibration?.state();
@@ -750,7 +750,17 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
     el('cameraCalHoldout').disabled=s?.phase!=='fit'||s.fitCount<3;
     el('cameraCalValidate').disabled=s?.phase!=='holdout'||s.holdoutCount<5;
     el('cameraCalProgress').textContent='Fit '+(s?.fitCount||0)+' / 3 · Validation '+(s?.holdoutCount||0)+' / 5'+(s?.phase==='ready'?' · screened':'');
-    if(!s||!cameraEstimate||performance.now()-cameraEstimate.capturedAt>1500)cameraEstimate=null;
+    if(s&&Number.isFinite(sampleTime)){
+      const result=cameraCalibration.evaluate(frames,key,sampleTime);
+      cameraEstimate=result.estimate;
+      if(result.reason==='outside-validation-range'){
+        const {min,max}=s.checkedRange;
+        el('cameraCalUse').disabled=true;
+        el('cameraCalResult').textContent='Image brightness outside the checked range ('+min.toFixed(1)+'–'+max.toFixed(1)+' on a 0–255 scale). No PPFD estimate. Return to that range or recalibrate across more intensities.';
+        return;
+      }
+    }
+    if(!s||!cameraEstimate||performance.now()-cameraEstimate.capturedAt>=1500)cameraEstimate=null;
     el('cameraCalUse').disabled=!cameraEstimate||!el('cameraCalConfirm').checked;
     el('cameraCalResult').textContent=cameraEstimate?cameraEstimate.value.toFixed(1)+' µmol/m²/s · experimental camera reference estimate, not certified':'No camera PPFD estimate.';
   }
@@ -784,10 +794,9 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
   el('cameraCalConfirm').addEventListener('change',renderCameraCalibration);
   el('cameraCalUse').addEventListener('click',()=>{
     renderCameraCalibration();if(!cameraEstimate||!el('cameraCalConfirm').checked){calibrationStatus('Confirm unchanged setup before using a fresh estimate.');return}
-    el('ppfd').value=String(Math.round(cameraEstimate.value));el('method').value='estimate';el('logMeasurementType').value='ppfd';el('logMeasurementType').dispatchEvent(new Event('change'));
-    el('sensorModel').value=('Experimental camera reference: '+setup().reference).slice(0,100);
-    el('ppfd').dispatchEvent(new Event('input',{bubbles:true}));
-    document.dispatchEvent(new CustomEvent('lightlab:measurement-transfer',{detail:{id:'camera-'+generation+'-'+cameraEstimate.capturedAt,source:'camera',basis:'ppfd',value:cameraEstimate.value,label:('Camera reference: '+setup().reference).slice(0,160),receivedAt:cameraEstimate.capturedAt,expiresAt:cameraEstimate.capturedAt+1500,capturedAt:new Date(Date.now()-(performance.now()-cameraEstimate.capturedAt)).toISOString()}}));
+    // The shared receiver checks freshness and retains the fractional value and source.
+    const accepted=document.dispatchEvent(new CustomEvent('lightlab:measurement-transfer',{cancelable:true,detail:{id:'camera-'+generation+'-'+cameraEstimate.capturedAt,source:'camera',basis:'ppfd',value:cameraEstimate.value,label:('Camera reference: '+setup().reference).slice(0,160),receivedAt:cameraEstimate.capturedAt,expiresAt:cameraEstimate.capturedAt+1500,capturedAt:new Date(Date.now()-(performance.now()-cameraEstimate.capturedAt)).toISOString()}}));
+    if(!accepted){calibrationStatus('Transfer unavailable. Collect a fresh stable reading.');return}
     el('logNote').value='Camera reference estimate; snapshot, not continuous measurement';
     calibrationStatus('Camera estimate copied to DLI as a snapshot. Measure again for a new position or time.');
   });
@@ -857,8 +866,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       frames.push({...diagnostic,timeMs:now});if(frames.length>8)frames.shift();
       brightness.textContent=diagnostic.mean.toFixed(1);
       clipping.textContent=(100*diagnostic.nearWhiteFraction).toFixed(1)+'%';
-      renderCameraCalibration();
-      cameraEstimate=cameraCalibration?.measure(frames,cameraSettingsKey(exposureInfo(track()).settings),now)||null;renderCameraCalibration();
+      renderCameraCalibration(now);
       const summary=summarizeOpticalWindow(frames);
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
       say('Camera active. Image diagnostics are not lux or PPFD; use the reference calibration section for an experimental PPFD estimate.');

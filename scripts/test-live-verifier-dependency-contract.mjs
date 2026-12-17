@@ -68,6 +68,13 @@ for(const critical of [
     'canonical PPFD source must still implement '+critical);
 }
 
+const opticalModule = await read('site/public-route-patch/assets/thc-light-lab-optical-v1.mjs');
+const opticalVersion = createHash('sha256').update(opticalModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-optical-v1.mjs?v="+opticalVersion+"'"));
+for (const fragment of ["HEAD:' + opticalPath", 'path: opticalUrl', 'exactBytes: expectedOptical', 'expected current versioned camera import']) {
+ assert.ok(verifier.includes(fragment),'missing camera release check: '+fragment);
+}
+
 const readingModule = await read('site/public-route-patch/assets/thc-light-lab-reading-v1.mjs');
 const version = createHash('sha256').update(readingModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
 assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-reading-v1.mjs?v="+version+"'"));
