@@ -5,6 +5,9 @@ on:
       - 'light-engine/validation/acquire-frost-reference.py'
       - 'light-engine/validation/audit-frost-optics.py'
       - 'light-engine/validation/benchmark-frost-response.mjs'
+      - 'light-engine/validation/benchmark-cie-source-conversion.mjs'
+      - 'light-engine/calibration/spectral-reference.mjs'
+      - 'light-engine/calibration/data/led-presets.json'
       - 'light-engine/calibration/core.mjs'
       - 'light-engine/validation/benchmark-frost-crosstalk.py'
       - 'light-engine/validation/inspect-expanded-workbook.py'
@@ -36,6 +39,7 @@ jobs:
         with:
           node-version: '20'
       - run: node light-engine/validation/benchmark-frost-response.mjs --self-test
+      - run: node light-engine/validation/benchmark-cie-source-conversion.mjs --self-test
       - run: python light-engine/validation/benchmark-frost-crosstalk.py --self-test
       - name: Acquire independent measured dataset and inspect source structure
         run: |
@@ -49,6 +53,16 @@ jobs:
           node light-engine/validation/benchmark-frost-response.mjs "$RUNNER_TEMP/thc-frost-curves/optical-curves.json" > "$RUNNER_TEMP/thc-frost-curves/response-benchmark.json"
           cat "$RUNNER_TEMP/thc-frost-curves/response-benchmark.json"
           python light-engine/validation/benchmark-frost-crosstalk.py "$RUNNER_TEMP/thc-frost-curves/optical-curves.json" --output "$RUNNER_TEMP/thc-frost-curves/crosstalk-research.json"
+      - name: Verify source-specific conversion against official spectra
+        run: |
+          set -eu
+          cie="$(mktemp -d)"
+          trap 'rm -rf "$cie"' EXIT
+          for file in CIE_std_illum_D65.csv CIE_std_illum_A_1nm.csv CIE_illum_LEDs.csv CIE_sle_photopic.csv; do
+            curl --fail --silent --show-error --proto '=https' --max-time 60 --max-filesize 200000 --output "$cie/$file" "https://files.cie.co.at/Publications-datasets/$file"
+          done
+          node light-engine/validation/benchmark-cie-source-conversion.mjs "$cie" "$RUNNER_TEMP/thc-frost-curves/optical-curves.json" > "$RUNNER_TEMP/thc-frost-curves/source-conversion-audit.json"
+          cat "$RUNNER_TEMP/thc-frost-curves/source-conversion-audit.json"
       - uses: actions/upload-artifact@v7
         with:
           name: frost-optical-curves-${{ github.event.pull_request.head.sha || github.sha }}
