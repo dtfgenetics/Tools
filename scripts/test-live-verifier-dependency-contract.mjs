@@ -68,6 +68,19 @@ for(const critical of [
     'canonical PPFD source must still implement '+critical);
 }
 
+const calibrationBlock=verifier.match(/const calibrationAssets = ([\s\S]*?)\nconst assets = /)?.[1];
+assert.ok(calibrationBlock && verifier.includes('...calibrationAssets'));
+const calibrationSources=vm.runInNewContext(calibrationBlock,{
+ execFileSync:(command,args)=>{assert.equal(command,'git');assert.equal(args[0],'show');return args[1]},
+ canonicalRoot:'.'
+});
+assert.deepEqual(Array.from(calibrationSources,a=>a.path),[
+ '/assets/thc-light-lab-calibration-ui-v1.mjs',
+ '/assets/thc-light-lab-calibration-session-v1.mjs',
+ '/assets/thc-light-lab-browser-calibration-v1.mjs',
+]);
+for(const asset of calibrationSources)assert.equal(asset.exactBytes,'HEAD:site/public-route-patch'+asset.path);
+
 const opticalModule = await read('site/public-route-patch/assets/thc-light-lab-optical-v1.mjs');
 const opticalVersion = createHash('sha256').update(opticalModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
 assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-optical-v1.mjs?v="+opticalVersion+"'"));

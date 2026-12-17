@@ -78,7 +78,17 @@ if (errors.length) {
   process.exit(1);
 }
 
+// Check the unmodified URLs the browser fetches for the calibration chain.
+const calibrationAssets = [
+  '/assets/thc-light-lab-calibration-ui-v1.mjs',
+  '/assets/thc-light-lab-calibration-session-v1.mjs',
+  '/assets/thc-light-lab-browser-calibration-v1.mjs',
+].map(path => ({
+  path, markers: [],
+  exactBytes: execFileSync('git', ['show', 'HEAD:site/public-route-patch' + path], { cwd: canonicalRoot }),
+}));
 const assets = [
+  ...calibrationAssets,
   { path: '/science-labs/science-deep-dive.js', markers: ['THC Science Labs:', 'thc:lab-change'] },
   { path: '/science-labs/quantitative-labs.js', markers: ['THC quantitative science exercises', 'thc:lab-change'] },
   { path: '/science-labs/diagnostic-lab.js', markers: ['THC differential reasoning practicum', 'thc:lab-change'] },
