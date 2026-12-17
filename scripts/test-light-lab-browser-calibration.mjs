@@ -8,6 +8,15 @@ function runChecks(assert,build,evaluate){
  assert(p?.screeningPassed===true);assert(p.holdout.mape===0);assert(p.holdout.count===5);
  const fresh=row(9,2500,0,'fit','new-capture');
  assert(evaluate(corpus,fresh)?.value===250);
+ assert(p.holdout.minimumSignal===1200);
+ assert(p.holdout.maximumSignal===2800);
+ assert(evaluate(corpus,row(9,1200,0,'fit','new-capture'))?.value===120);
+ assert(evaluate(corpus,row(9,2800,0,'fit','new-capture'))?.value===280);
+ for(const lux of [1000,1199,2801,3000])assert(evaluate(corpus,row(9,lux,0,'fit','new-capture'))===null);
+ // Recompute the admitted range from the original samples, not caller flags.
+ const narrow={...corpus,captures:corpus.captures.map((c,i)=>i===7?row(8,2600,260,'holdout','test-b'):c)};
+ assert(build(narrow).holdout.maximumSignal===2600);
+ assert(evaluate(narrow,row(9,2700,0,'fit','new-capture'))===null);
  assert(evaluate(corpus,row(9,3500,0,'fit','new-capture'))===null);
  assert(evaluate(corpus,{...fresh,context:{...context,spectrumId:'different'}})===null);
  assert(evaluate(corpus,{...fresh,context:{...context,method:'camera'}})===null);
