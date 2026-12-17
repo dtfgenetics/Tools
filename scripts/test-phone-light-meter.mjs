@@ -38,7 +38,7 @@ class Sensor {
   addEventListener(name,fn){this.handlers[name]=fn}
   start(){active=this}
   stop(){stopped=true}
-  read(value){this.illuminance=value;this.handlers.reading()}
+  read(value,timestamp=now){this.timestamp=timestamp;this.illuminance=value;this.handlers.reading()}
 }
 const doc=new Element(),win=new Element();
 win.isSecureContext=true;
@@ -103,6 +103,12 @@ doc.addEventListener('lightlab:lux-reading',event=>published.push(event.detail.l
 doc.hidden=false;
 $('startPhoneLux').fire('click');
 active.read(12000);
+const initialStamp=now;
+now+=500;
+// Delivery time alone cannot turn duplicate or unusable events into evidence.
+for(const stamp of [initialStamp,initialStamp-1,now-1500,now+1,NaN,null]){
+ active.read(11900,stamp);
+}
 active.read(NaN);
 assert.deepEqual(published,[12000]);
 assert.equal($('applyPhoneLux').disabled,true);
