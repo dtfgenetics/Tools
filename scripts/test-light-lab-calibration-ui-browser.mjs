@@ -29,6 +29,9 @@ try{
  await page.click('#luxCalHoldout');for(const v of [1200,1500,1800,2200,2800])await take(v,v/10);
  await page.click('#luxCalValidate');assert.match(await page.$eval('#luxCalStatus',e=>e.textContent),/Screening passed/);
  await page.click('#luxCalSave');assert.match(await page.$eval('#luxCalArchiveStatus',e=>e.textContent),/saved locally/);
+ await take(2900,null);
+ assert.match(await page.$eval('#luxCalStatus',e=>e.textContent),/outside-validated-range/);
+ assert.equal(await page.$eval('#luxCalUse',e=>e.disabled),true);
  await take(2500,null);assert.match(await page.$eval('#luxCalResult',e=>e.textContent),/250/);
  await page.click('#luxCalUse');assert.equal(await page.$eval('#ppfd',e=>e.value),'250');
  assert.equal(await page.$eval('#method',e=>e.value),'estimate');
