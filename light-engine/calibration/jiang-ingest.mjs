@@ -4,8 +4,9 @@ import { pathToFileURL } from 'node:url';
 
 export const source = Object.freeze({
   doi: '10.5281/zenodo.3245883',
-  url: 'https://zenodo.org/records/3245883/files/camspec_database.txt',
+  url: 'https://zenodo.org/api/records/3245883/files/camspec_database.txt/content',
   license: 'CC-BY-NC-SA-4.0',
+  bytes: 24473,
   md5: 'dcf7ce9ec9f2c87b87014f5cc46f8c15',
   redistributionApproved: false
 });
@@ -13,6 +14,7 @@ export const source = Object.freeze({
 export function parseJiang(bytes) {
   if (createHash('md5').update(bytes).digest('hex') !== source.md5)
     throw new Error('Source checksum mismatch');
+  if (bytes.byteLength !== source.bytes) throw new Error('Source size mismatch');
   const lines = new TextDecoder('utf-8', {fatal:true}).decode(bytes).trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   if (lines.length !== 112) throw new Error('Expected 28 four-line records');
   const names = new Set();
