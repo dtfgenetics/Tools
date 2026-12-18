@@ -34,6 +34,7 @@ public final class CalibrationEvidenceValidator {
         Set<Double> fitLevels=new HashSet<>(), validationLevels=new HashSet<>();
         long lastFit=0, firstValidation=Long.MAX_VALUE;
         double lo=Double.POSITIVE_INFINITY, hi=0, lr=Double.POSITIVE_INFINITY, hr=0, xy=0, xx=0;
+        double fitLo=Double.POSITIVE_INFINITY, fitHi=0, fitLr=Double.POSITIVE_INFINITY, fitHr=0;
         for(int phase=0;phase<2;phase++) {
             for(Point p:phase==0?fit:validation) {
                 check(p!=null && positive(p.index) && positive(p.reference),"Invalid point");
@@ -42,6 +43,8 @@ public final class CalibrationEvidenceValidator {
                 if(phase==0) {
                     lastFit=Math.max(lastFit,p.timestamp); xy+=p.index*p.reference; xx+=p.index*p.index;
                     fitLevels.add(p.reference);
+                    fitLo=Math.min(fitLo,p.index); fitHi=Math.max(fitHi,p.index);
+                    fitLr=Math.min(fitLr,p.reference); fitHr=Math.max(fitHr,p.reference);
                 } else {
                     firstValidation=Math.min(firstValidation,p.timestamp); validationLevels.add(p.reference);
                     lo=Math.min(lo,p.index); hi=Math.max(hi,p.index);
@@ -64,7 +67,10 @@ public final class CalibrationEvidenceValidator {
         double m=sum/validation.size(), p95=errors.get((int)Math.ceil(.95*errors.size())-1);
         check(Double.isFinite(fs) && Double.isFinite(vs) && Double.isFinite(m) && Double.isFinite(p95),"Nonfinite residual");
         check(m<=.05 && p95<=.10,"Validation error exceeds limits");
-        check(lo<hi && lr<hr,"Degenerate validation range");
+        // Do not authorize extrapolation beyond either fit or independent validation.
+        lo=Math.max(lo,fitLo); hi=Math.min(hi,fitHi);
+        lr=Math.max(lr,fitLr); hr=Math.min(hr,fitHr);
+        check(lo<hi && lr<hr,"No nondegenerate shared fit and validation range");
         return new Screening(k,Math.sqrt(fs/fit.size()),Math.sqrt(vs/validation.size()),m,p95,lo,hi,lr,hr);
     }
 }
