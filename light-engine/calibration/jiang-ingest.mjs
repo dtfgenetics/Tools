@@ -1,0 +1,40 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+export const source = Object.freeze({
+  doi: '10.5281/zenodo.3245883',
+  url: 'https://zenodo.org/records/3245883/files/camspec_database.txt',
+  license: 'CC-BY-NC-SA-4.0',
+  md5: 'dcf7ce9ec9f2c87b87014f5cc46f8c15',
+  redistributionApproved: false
+});
+
+export function parseJiang(bytes) {
+  if (createHash('md5').update(bytes).digest('hex') !== source.md5)
+    throw new Error('Source checksum mismatch');
+  const lines = new TextDecoder('utf-8', {fatal:true}).decode(bytes).trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if (lines.length !== 112) throw new Error('Expected 28 four-line records');
+  const names = new Set();
+  const sha256 = createHash('sha256').update(bytes).digest('hex');
+  return Array.from({length:28}, (_,i)=>{
+    const [name,...rows] = lines.slice(i*4,i*4+4);
+    if (!name || names.has(name)) throw new Error('Invalid camera identity');
+    names.add(name);
+    const channels = rows.map(row=>{
+      const tokens = row.split(/\s+/);
+      const values = tokens.map(Number);
+      if(values.length !== 33 || values.some(v=>!Number.isFinite(v)||v<0||v>1.000001) || Math.abs(Math.max(...values)-1)>0.000001)
+        throw new Error('Invalid normalized channel: '+name);
+      return values;
+    });
+    return {deviceModel:name, source:{...source,sha256}, wavelengthsNm:Array.from({length:33},(_,j)=>400+10*j), red:channels[0],green:channels[1],blue:channels[2], units:'relative', normalization:'independent-channel-peak', absoluteCalibration:null, absolutePPFDEnabled:false, physicalValidation:false};
+  });
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
+  if(process.argv.length!==3) throw new Error('Usage: node jiang-ingest.mjs LOCAL_SOURCE_FILE');
+  const records=parseJiang(await readFile(process.argv[2]));
+  // Do not export restricted numerical data by default.
+  console.log(JSON.stringify({source,cameras:records.map(r=>r.deviceModel),count:records.length,sha256:records[0].source.sha256,absolutePPFDEnabled:false},null,2));
+}
