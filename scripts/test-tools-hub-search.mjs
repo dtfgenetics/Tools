@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const page=readFileSync(new URL('../site/public-route-patch/tools/index.html',import.meta.url),'utf8');
-for(const token of ['id="toolSearchEmpty"','id="toolSearchReset"','aria-describedby="toolSearchHelp toolSearchStatus"','No tools matched that search.','Try a broader subject','event.key===\'Escape\'','reset?.addEventListener','empty.classList.toggle(\'tool-hidden\',visible.length>0)','empty.classList.add(\'tool-hidden\')']){
+for(const token of ['id="toolSearchEmpty"','id="toolSearchReset"','aria-describedby="toolSearchHelp toolSearchStatus"','No tools matched that search.','Try a broader subject','event.key===\'Escape\'','reset?.addEventListener','empty.classList.toggle(\'tool-hidden\',visible.length>0)','empty.classList.toggle(\'tool-hidden\',!selectedCategory()||visible.length>0)']){
  assert.ok(page.includes(token),'Missing tools search usability contract: '+token);
 }
 const input=page.match(/<input[^>]*id="toolSearch"[^>]*>/);
@@ -28,6 +28,8 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
  const handlers=new Map(),events=new Map(),visited=[];
  const input={value:'',addEventListener(n,fn){handlers.set('input:'+n,fn);},focus(){this.focused=true;}};
  const status={textContent:''},empty={classList:classes()};
+ const category={value:'',addEventListener(n,fn){handlers.set('category:'+n,fn);}};
+ const categoryControls={classList:classes()};categoryControls.classList.add('tool-hidden');
  const reset={classList:classes(),addEventListener(n,fn){handlers.set('reset:'+n,fn);}};
  const best={classList:classes(),textContent:'',href:null,setAttribute(name,value){if(name==='href')this.href=value;},removeAttribute(name){if(name==='href')this.href=null;}};
  const card=(title,href)=>({textContent:title,classList:classes(),querySelector(s){
@@ -36,12 +38,16 @@ function fixture(spec=[['Root Zone Temperature','/fixture-temperature/'],['Root 
    return null;
  }});
  const cards=spec.map(([title,href])=>card(title,href));
- const panel={appendChild(c){const i=cards.indexOf(c);if(i>=0)cards.splice(i,1);cards.push(c);}};
- const group={classList:classes(),open:false,querySelectorAll:s=>s==='.measure-panel article'?cards:[],querySelector:s=>s==='.measure-panel'?panel:null};
- const document={getElementById:id=>({toolSearch:input,toolSearchStatus:status,toolSearchEmpty:empty,toolSearchReset:reset,toolSearchBest:best})[id]||null,querySelectorAll:s=>s==='#expanded-tools .tool-group'?[group]:[],addEventListener(n,fn){events.set(n,fn);}};
+ const groups=[...new Set(spec.map(item=>item[2]||'records'))].map(id=>{
+   const members=cards.filter((_,index)=>(spec[index][2]||'records')===id);
+   const panel={appendChild(c){const i=members.indexOf(c);if(i>=0)members.splice(i,1);members.push(c);}};
+   return {dataset:{toolCategory:id},classList:classes(),open:false,querySelectorAll:s=>s==='.measure-panel article'?members:[],querySelector:s=>s==='.measure-panel'?panel:null};
+ });
+ const group=groups[0];
+ const document={getElementById:id=>({toolSearch:input,toolSearchStatus:status,toolSearchEmpty:empty,toolSearchReset:reset,toolSearchBest:best,toolCategory:category,toolCategoryControls:categoryControls})[id]||null,querySelectorAll:s=>s==='#expanded-tools .tool-group'?groups:[],addEventListener(n,fn){events.set(n,fn);}};
  const window={location:{assign(url){visited.push(url);}}};
  vm.runInNewContext(script,{document,window});
- return {input,status,empty,reset,best,cards,group,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
+ return {input,status,empty,reset,best,cards,group,groups,category,categoryControls,handlers,events,visited,event(key){return {key,preventDefault(){this.prevented=true;}};}};
 }
 {
  const t=fixture();
@@ -164,7 +170,7 @@ console.log('Tools search commerce-hold keyboard guard passed.');
 {
  // Search status and visible cards must never recommend an unsafe destination.
  const t=fixture([['External Best','//attacker.example/'],['Local Best','/ph-meter/']]);
- assert.equal(t.status.textContent,'1 tools available');
+ assert.equal(t.status.textContent,'1 tool available');
  t.input.value='External Best';
  t.handlers.get('input:input')();
  assert.equal(t.status.textContent,'No matching tools');
@@ -182,7 +188,7 @@ console.log('Unsafe tool cards excluded from visible results and best-match stat
 // Unsafe cards must not remain visible when excluded from search inventory.
 {
  const t=fixture([['External','//attacker.example/'],['Checkout','/checkout/'],['Safe','/vpd-chart/']]);
- assert.equal(t.status.textContent,'1 tools available');
+ assert.equal(t.status.textContent,'1 tool available');
  assert.equal(t.cards[0].classList.contains('tool-hidden'),true);
  assert.equal(t.cards[1].classList.contains('tool-hidden'),true);
  assert.equal(t.cards[2].classList.contains('tool-hidden'),false);
@@ -290,3 +296,51 @@ console.log('Search-first directory and supporting content order passed.');
  t.handlers.get('reset:click')();assert.equal(t.input.value,'');assert.ok(t.input.focused);assert.ok(t.reset.classList.contains('tool-hidden'));
 }
 console.log('Touch search actions, stale destination protection, and input composition checks passed.');
+
+// Category controls are progressive enhancement: all original native groups remain accessible without JS.
+assert.match(page, /id="toolCategoryControls" class="tool-category-controls tool-hidden"/);
+assert.match(page, /<label for="toolCategory">Browse by category<\/label>/);
+const options=[...expanded.matchAll(/<option value="([^"]*)">/g)].map(m=>m[1]).filter(Boolean);
+const categories=[...expanded.matchAll(/<details class="tool-group" data-tool-category="([^"]+)"/g)].map(m=>m[1]);
+assert.deepEqual(options,categories,'Each category choice must map exactly once to a directory group');
+assert.equal(new Set(categories).size,4,'All four original tool groups must remain accessible');
+assert.match(page,/\.tool-category-controls select\{[^}]*min-height:46px/);
+{
+ const t=fixture([['Alpha Archive','/fixture-alpha/','records'],['Alpha Index','/fixture-beta/','environment'],['Gamma Index','/fixture-gamma/','environment']]);
+ assert.equal(t.status.textContent,'3 tools available');
+ assert.ok(!t.categoryControls.classList.contains('tool-hidden'),'Category controls are revealed after initialization');
+ t.groups[0].open=true;
+ t.category.value='environment';
+ t.handlers.get('category:change')();
+ assert.equal(t.status.textContent,'2 tools in selected category');
+ assert.ok(t.groups[0].classList.contains('tool-hidden'));
+ assert.ok(!t.groups[1].classList.contains('tool-hidden')&&t.groups[1].open);
+ assert.equal(t.best.href,null,'Category selection alone must not choose an arbitrary best tool');
+ t.input.value='alpha';
+ t.handlers.get('input:input')();
+ assert.equal(t.best.href,'/fixture-beta/');
+ t.handlers.get('input:keydown')(t.event('Enter'));
+ assert.equal(t.visited.at(-1),'/fixture-beta/','Enter and touch best match must honor category');
+ t.input.value='archive';
+ t.handlers.get('input:input')();
+ assert.equal(t.status.textContent,'No matching tools');
+ assert.ok(!t.empty.classList.contains('tool-hidden'));
+ const count=t.visited.length;
+ t.handlers.get('input:keydown')(t.event('Enter'));
+ assert.equal(t.visited.length,count,'No category match must not navigate elsewhere');
+ t.category.value='records';
+ t.handlers.get('category:change')();
+ assert.equal(t.input.value,'archive','Changing category preserves the search term');
+ assert.equal(t.best.href,'/fixture-alpha/');
+ t.handlers.get('input:keydown')(t.event('Escape'));
+ assert.equal(t.category.value,'records','Escape clears text only, not the category');
+ assert.equal(t.status.textContent,'1 tool in selected category');
+ t.handlers.get('reset:click')();
+ assert.equal(t.category.value,'');
+ assert.equal(t.input.value,'');
+ assert.equal(t.status.textContent,'3 tools available');
+ assert.ok(t.groups[0].open&&!t.groups[1].open,'Reset restores each pre-filter disclosure state');
+ assert.ok(t.groups.every(g=>!g.classList.contains('tool-hidden')));
+ assert.ok(t.reset.classList.contains('tool-hidden'));
+}
+console.log('Category browsing, combined search, safe navigation, and complete reset passed.');
