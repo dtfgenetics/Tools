@@ -438,7 +438,9 @@
     if(bestLink){bestLink.classList.add('tool-hidden');bestLink.removeAttribute('href');}
     if(!q){
       if(empty)empty.classList.toggle('tool-hidden',!selectedCategory()||visible.length>0);
-      status.textContent=visible.length+' tool'+(visible.length===1?'':'s')+(selectedCategory()?' in selected category':' available');
+      if(selectedCategory())status.textContent=visible.length+' tool'+(visible.length===1?'':'s')+' in selected category';
+      else if(cards.length===1)status.textContent='1 tool available';
+      else status.textContent=cards.length+' tools available';
       return;
     }
     if(empty)empty.classList.toggle('tool-hidden',visible.length>0);
