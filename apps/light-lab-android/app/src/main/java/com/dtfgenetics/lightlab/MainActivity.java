@@ -362,7 +362,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(darkSpatialCapture!=null)darkSpatialCapture.setEnabled(idle&&selected.live);
         if(darkPairCapture!=null)darkPairCapture.setEnabled(idle&&selected.live);
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
-        experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
+        experimental.setEnabled(idle&&matching);dailyStart.setEnabled(false);
         calibrationCapture.setEnabled(idle&&!importingCorpus&&selected.live&&draft.canCapture());
         boolean anyLive=capabilityByCamera.values().stream().anyMatch(c->c.live);
         boolean anyDiagnostic=capabilityByCamera.values().stream().anyMatch(c->c.diagnostic);
@@ -371,7 +371,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             "\nCamera: "+(anyLive?"live RAW candidate":anyDiagnostic?"diagnostics only":"unsupported")+
             "\nHardware lux: "+(hasAmbient?"available, uncalibrated":"unavailable")+
             "\nExternal BLE: "+(selected.ble?"discovery available; instrument required":"unavailable")+
-            "\n"+(matching&&reference.stationary&&!"lux".equals(screenedProfile.basis)?"Stationary photon dose: candidate":"Stationary photon dose: unavailable"));
+            "\n"+"Stationary photon dose: unavailable pending physical authorization");
     }
     private void chooseRecommendedSource(){
         if(run!=null)return;
@@ -704,7 +704,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
                     if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(r.daily!=null)acceptDaily(r,ts,estimate);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count)){saveGrid();renderGrid();}}else invalidateEstimate(r);
-                    value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
+                    value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":!"lux".equals(r.profile.basis)?"physical photon calibration not authorized":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
             }else{
@@ -810,7 +810,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }));dialog.show();
     }
     private void chooseGrid(){
-        if(run==null||run.profile==null||!run.continuous||run.daily!=null)return;
+        if(run==null||run.profile==null||!run.continuous||run.daily!=null||!"lux".equals(run.profile.basis))return;
         Run owner=run;
         new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Start another grid? The saved snapshot remains in history.")
             .setItems(new String[]{"3 × 3 (9 points)","5 × 5 (25 points)"},(d,w)->{
@@ -820,7 +820,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void renderGrid(){
         if(gridRows==null)return;
-        boolean active=run!=null&&run.continuous&&run.profile!=null&&run.daily==null;
+        boolean active=run!=null&&run.continuous&&run.profile!=null&&run.daily==null&&"lux".equals(run.profile.basis);
         newGrid.setEnabled(active);cancelCell.setEnabled(active&&gridRun==run&&grid!=null&&grid.armed()>=0);
         exportGrid.setEnabled(grid!=null&&grid.count()>0);viewGrid3d.setEnabled(grid!=null&&grid.count()>0);
         gridRows.removeAllViews();
@@ -1001,11 +1001,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         new AlertDialog.Builder(this).setTitle("Before / after comparison").setView(scroll).setNegativeButton("Close",null).setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(report);}catch(Exception ex){gridStatus.setText("Comparison export failed");}}).show();
     }
     private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();if(r.daily!=null)r.daily.gap();}
+    private boolean photonDoseAuthorized(){return false;}
     private void startDaily(){
         if(run!=null)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);dailyStatus.setText("Grant camera access and start again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
+            if(!photonDoseAuthorized())throw new IllegalArgumentException("Photon dose unavailable pending physical authorization.");
             if("lux".equals(p.basis))throw new IllegalArgumentException("Photon dose requires PPFD or ePPFD reference calibration, not lux.");
             if(!matchingProfile(p)||!capabilityByCamera.get(p.camera).stationary)throw new IllegalArgumentException("Matching reference profile and synchronized camera timestamps required.");
             byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(draft.exportCorpus().getBytes(java.nio.charset.StandardCharsets.UTF_8));
