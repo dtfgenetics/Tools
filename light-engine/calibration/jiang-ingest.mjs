@@ -16,16 +16,25 @@ export function parseJiang(bytes) {
     throw new Error('Source checksum mismatch');
   if (bytes.byteLength !== source.bytes) throw new Error('Source size mismatch');
   const lines = new TextDecoder('utf-8', {fatal:true}).decode(bytes).trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if (lines.length !== 112) throw new Error('Expected 28 four-line records');
+  const groups = [];
+  for (const line of lines) {
+    if (/^[A-Za-z]/.test(line)) groups.push({name:line,values:[]});
+    else {
+      if (!groups.length) throw new Error('Missing camera name');
+      groups.at(-1).values.push(...line.split(/\s+/).map(Number));
+    }
+  }
+  if (groups.length !== 28) throw new Error('Expected 28 camera records');
   const names = new Set();
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return Array.from({length:28}, (_,i)=>{
-    const [name,...rows] = lines.slice(i*4,i*4+4);
+    const {name,values} = groups[i];
+    if (values.length !== 99) throw new Error('Expected 99 values per camera');
+    const rows = [values.slice(0,33),values.slice(33,66),values.slice(66,99)];
     if (!name || names.has(name)) throw new Error('Invalid camera identity');
     names.add(name);
     const channels = rows.map(row=>{
-      const tokens = row.split(/\s+/);
-      const values = tokens.map(Number);
+      const values = row;
       if(values.length !== 33 || values.some(v=>!Number.isFinite(v)||v<0||v>1.000001) || Math.abs(Math.max(...values)-1)>0.000001)
         throw new Error('Invalid normalized channel: '+name);
       return values;
