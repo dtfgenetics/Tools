@@ -92,6 +92,35 @@
       "record": "https://www.cie.co.at/data-tables",
       "scope": "Use existing checksum-pinned light-engine/calibration/fetch-cie-data.mjs; no duplicate downloader",
       "status": "existing-pipeline"
+    },
+    {
+      "id": "jiang-camspec-2013",
+      "doi": "10.5281/zenodo.3245883",
+      "record": "https://zenodo.org/records/3245883",
+      "publisher": "https://www.gujinwei.org/research/camspec/db.html",
+      "license": "CC-BY-NC-SA-4.0",
+      "attribution": "Jun Jiang, Dengyu Liu, Jinwei Gu and Sabine Süsstrunk. What is the Space of Spectral Sensitivity Functions for Digital Color Cameras? WACV 2013. Copyright Rochester Institute of Technology.",
+      "scope": "Relative camera response; normalization convention discrepancy; inspection only; no public or commercial runtime use authorized",
+      "status": "checksum-pinned-source-inspected",
+      "files": [
+        {
+          "name": "camspec_database.txt",
+          "url": "https://zenodo.org/records/3245883/files/camspec_database.txt?download=1",
+          "bytes": 24473,
+          "maxBytes": 100000,
+          "md5": "dcf7ce9ec9f2c87b87014f5cc46f8c15",
+          "sha256": "32a2700478d4f2b61d7018efebb399ad4f89a152f64a46831b58c1e44c2a8db2"
+        }
+      ],
+      "expected": {
+        "records": 28,
+        "wavelengthStartNm": 400,
+        "wavelengthEndNm": 720,
+        "wavelengthStepNm": 10,
+        "samplesPerChannel": 33
+      },
+      "runtimeEligible": false,
+      "absoluteCalibrationEligible": false
     }
   ]
 }
