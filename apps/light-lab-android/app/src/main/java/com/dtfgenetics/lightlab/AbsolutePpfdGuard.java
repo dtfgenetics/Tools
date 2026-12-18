@@ -1,9 +1,6 @@
 package com.dtfgenetics.lightlab;
 
-/** Public relative spectral data cannot authorize physical PPFD.
- * This guard applies only to the experimental camera spectral path,
- * not independently qualified external instruments.
- */
+/** Experimental camera path only. External instruments have separate qualification. */
 public final class AbsolutePpfdGuard {
     private AbsolutePpfdGuard() {}
     public static final class Unsupported extends IllegalStateException {
@@ -11,8 +8,20 @@ public final class AbsolutePpfdGuard {
             super("Absolute PPFD unavailable: no qualified device-specific quantum-meter calibration");
         }
     }
-    /** Fail closed until verified calibration evidence is integrated. */
-    public static double requireAbsolute(double relativeIndex, Double proposedK) {
+    public static final class CalibrationRecord {
+        public final String recordId;
+        public final String deviceFingerprint;
+        public final String protocol;
+        public CalibrationRecord(String recordId, String deviceFingerprint, String protocol) {
+            this.recordId=recordId;
+            this.deviceFingerprint=deviceFingerprint;
+            this.protocol=protocol;
+        }
+    }
+    /** No bare coefficient accepted. Records are not authorization.
+     * Remains closed until independent evidence verification is integrated.
+     */
+    public static double requireAbsolute(CalibrationRecord record, String runtimeFingerprint, double relativeIndex) {
         throw new Unsupported();
     }
 }
