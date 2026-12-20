@@ -14,7 +14,7 @@ export function resolveOwnedAsset(from,spec){
  let value=spec.trim();
  // These reviewed modules use content-versioned URLs after production cache
  // mismatches. Resolve only this exact query form to the owned file bytes.
- const versioned=value.match(/^(\/assets\/(?:(?:thc-light-lab-reading-v1|thc-light-lab-optical-v1|thc-light-lab-calibration-ui-v1|thc-light-lab-math-v1|thc-native-light-import-v1)\.mjs|thc-light-lab-native-ambient-v1\.js))\?v=[a-f0-9]{16}$/);
+ const versioned=value.match(/^(\/assets\/(?:(?:thc-light-lab-reading-v1|thc-light-lab-device-policy-v1|thc-light-lab-optical-v1|thc-light-lab-calibration-ui-v1|thc-light-lab-math-v1|thc-native-light-import-v1)\.mjs|thc-light-lab-native-ambient-v1\.js))\?v=[a-f0-9]{16}$/);
  if(versioned)value=versioned[1];
  // Versioned relative imports are limited to the two reviewed calibration edges.
  const nested=value.match(/^(\.\/thc-light-lab-(?:calibration-session|browser-calibration)-v1\.mjs)\?v=[a-f0-9]{16}$/);

@@ -49,7 +49,7 @@
 <a class="toolbtn" href="#phone-light-meter">Phone options</a>
 </nav>
 <div class="workspace" id="measureWorkspace">
-<section class="panel"><h2>Enter a PPFD reading</h2><p class="muted">Use a measured value from your meter or an explicitly labeled estimate.</p><div class="fields"><div class="field"><label for="ppfd">PPFD (µmol·m⁻²·s⁻¹)</label><input id="ppfd" type="number" min="0" max="3000" step="1" placeholder="Enter PPFD" inputmode="numeric"></div><div class="field"><label for="hours">Light hours</label><input id="hours" type="number" min="1" max="24" step="0.25" value="12" inputmode="decimal"></div><div class="field"><label for="method">Measurement method</label><select id="method"><option value="quantum">Quantum PAR meter</option><option value="epar">ePAR meter</option><option value="phone">Calibrated phone app</option><option value="map">Manufacturer PPFD map</option><option value="estimate" selected>Estimate / unknown</option></select></div></div><div class="result" id="readingOut" aria-live="polite"></div><p id="readingSourceStatus" class="session-status" role="status">Manual entry · no connected reading selected.</p><button class="toolbtn primary lightlab-save" id="meterSaveReading" type="button">Save reading</button><p class="session-status" id="meterSaveStatus" role="status"></p><div class="gauge"><div class="track"><span class="pointer" id="pointer"></span></div><div class="labels"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000+</span></div></div><details class="lightlab-disclosure"><summary>Targets and plant stage</summary><div class="lightlab-disclosure-body"><div class="fields"><div class="field"><label for="stage">Plant stage</label><select id="stage"><option value="seedling">Seedling / young plant</option><option value="earlyveg">Early vegetative</option><option value="veg">Established vegetative</option><option value="transition">Transition</option><option value="flower" selected>Flowering</option><option value="finish">Late flower / finish</option></select></div><div class="field"><label for="targetMin">Your target low (optional)</label><input id="targetMin" type="number" min="0" max="3000" step="1" placeholder="e.g. 600" inputmode="numeric"></div><div class="field"><label for="targetMax">Your target high (optional)</label><input id="targetMax" type="number" min="0" max="3000" step="1" placeholder="e.g. 1000" inputmode="numeric"></div></div></div></details><div class="learnline"><strong>PPFD is intensity now. DLI is exposure over time.</strong><span id="methodNote">Select your actual measurement source; no sensor reading is assumed.</span></div></section>
+<section class="panel"><h2>Enter a PPFD reading</h2><p class="muted">Use a measured value from your meter or an explicitly labeled estimate.</p><div class="fields"><div class="field"><label for="ppfd">PPFD (µmol·m⁻²·s⁻¹)</label><input id="ppfd" type="number" min="0" max="3000" step="1" placeholder="Enter PPFD" inputmode="numeric"></div><div class="field"><label for="hours">Light hours</label><input id="hours" type="number" min="1" max="24" step="0.25" value="12" inputmode="decimal"></div><div class="field"><label for="method">Measurement method</label><select id="method"><option value="quantum">Quantum PAR meter</option><option value="epar">ePAR meter</option><option value="phone">Calibrated phone app</option><option value="map">Manufacturer PPFD map</option><option value="estimate" selected>Estimate / unknown</option></select></div></div><div class="result" id="readingOut" aria-live="polite"></div><p id="readingSourceStatus" class="session-status" role="status">Manual entry · no connected reading selected.</p><details class="lightlab-disclosure" id="lightLabDeviceCheck"><summary>Check my device</summary><div class="lightlab-disclosure-body"><p class="muted">Checks available measurement sources and live signal quality. It does not certify accuracy, calibrate your phone, or enable absolute PPFD.</p><ul id="lightLabDeviceRoutes"></ul><p id="lightLabDeviceNext" role="status"></p><div class="actions"><button class="toolbtn" id="lightLabDeviceRefresh" type="button">Check again</button> <button class="toolbtn" id="lightLabDeviceAction" type="button">Open suggested source</button></div></div></details><button class="toolbtn primary lightlab-save" id="meterSaveReading" type="button">Save reading</button><p class="session-status" id="meterSaveStatus" role="status"></p><div class="gauge"><div class="track"><span class="pointer" id="pointer"></span></div><div class="labels"><span>0</span><span>500</span><span>1000</span><span>1500</span><span>2000+</span></div></div><details class="lightlab-disclosure"><summary>Targets and plant stage</summary><div class="lightlab-disclosure-body"><div class="fields"><div class="field"><label for="stage">Plant stage</label><select id="stage"><option value="seedling">Seedling / young plant</option><option value="earlyveg">Early vegetative</option><option value="veg">Established vegetative</option><option value="transition">Transition</option><option value="flower" selected>Flowering</option><option value="finish">Late flower / finish</option></select></div><div class="field"><label for="targetMin">Your target low (optional)</label><input id="targetMin" type="number" min="0" max="3000" step="1" placeholder="e.g. 600" inputmode="numeric"></div><div class="field"><label for="targetMax">Your target high (optional)</label><input id="targetMax" type="number" min="0" max="3000" step="1" placeholder="e.g. 1000" inputmode="numeric"></div></div></div></details><div class="learnline"><strong>PPFD is intensity now. DLI is exposure over time.</strong><span id="methodNote">Select your actual measurement source; no sensor reading is assumed.</span></div></section>
 <section class="panel"><h2>Daily light exposure</h2><div class="clock" aria-label="Photoperiod visualization"><div class="clockfill" id="clockfill"></div></div><p class="muted"><span id="hoursLabel">12</span> hours light in a 24-hour day</p><div class="metrics lightlab-dli-primary"><div class="metric"><b id="dliValue">—</b><span>Calculated DLI · mol/m²/day</span></div></div><details class="lightlab-disclosure"><summary>DLI targets and light pattern</summary><div class="lightlab-disclosure-body"><div class="fields"><div class="field"><label for="targetDli">Target DLI (optional)</label><input id="targetDli" type="number" min="0" max="150" step=".1" placeholder="e.g. 30" inputmode="decimal"></div><div class="field"><label for="lightPattern">Light pattern</label><select id="lightPattern"><option value="constant">Stable electric-light output</option><option value="variable">Sunlight / variable output</option></select></div></div><div class="metrics"><div class="metric"><b id="requiredPpfd">—</b><span>PPFD for your target DLI</span></div><div class="metric"><b id="stageContext">—</b><span>Stage context</span></div><div class="metric"><b id="confidence">—</b><span>Measurement context</span></div></div></div></details><div class="learnline"><strong>Why it changes</strong><span id="dliCaution">At the same PPFD, a longer photoperiod increases DLI. This shortcut assumes PPFD is stable while the lights are on; variable sunlight or dimming schedules require integrated measurements over time.</span></div></section></div><details class="lightlab-disclosure" id="phoneOptions"><summary>Use your phone · experimental</summary><div class="lightlab-disclosure-body"><section class="panel" id="phone-light-meter" aria-labelledby="phoneLightTitle">
 <h2 id="phoneLightTitle">Estimate PPFD from lux</h2><p class="session-status" id="phoneCapabilityStatus" role="status">Checking available browser measurement sources…</p>
 <p class="muted">Use a supported ambient-light sensor or enter lux from a separate meter. A phone camera image is not a calibrated light reading. Choose the light type, then start a supported sensor. Stable lux readings update estimated PPFD and DLI automatically using your light hours above. General light types give approximate conversions; reference calibration requires a quantum meter under the same setup.</p>
@@ -178,7 +178,9 @@ import {timeSeriesStats} from '/assets/thc-timeseries-core-v1.mjs';
 import {renderTimeSeriesChart} from '/assets/thc-timeseries-chart-v1.mjs';
 import {csvTable} from '/assets/thc-history-core-v1.mjs';
 import {normalizeLightReading,loggerBasis,snapshotLogFields,lightLogProvenance,classifyLightLogRow,lightLogQuality} from '/assets/thc-light-lab-reading-v1.mjs?v=acaa0b540c803f00';
+import {mountWebDeviceAssessment,reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=7960909208cea5a2';
 const THC=window.THC,$=id=>document.getElementById(id);
+mountWebDeviceAssessment();
 const ppfd=$('ppfd'),hours=$('hours'),stage=$('stage'),method=$('method'),targetMin=$('targetMin'),targetMax=$('targetMax'),targetDli=$('targetDli'),lightPattern=$('lightPattern'),readingOut=$('readingOut'),pointer=$('pointer'),clockfill=$('clockfill');
 let activeSnapshot=null,applyingSnapshot=false;
 const stageNotes={seedling:'young-plant context',earlyveg:'early vegetative context',veg:'established vegetative context',transition:'transition context',flower:'flowering context',finish:'late-flower context'};
@@ -239,7 +241,7 @@ function selectedPhoneEstimate(lux){
  const ppfd=lux*spec[0];if(ppfd>3000)return null;
  return {ppfd,withinRange:true,dli:phoneNumber(hours)>=1&&phoneNumber(hours)<=24?calculateStableLight({ppfd,hours:phoneNumber(hours)}).dli:null};
 }
-let phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneLastValidAt=null,phoneError='',phoneSamples=[];
+let phoneEverStarted=false,phoneSensor=null,phoneReadingAt=null,phoneTimer=null,phoneLastValidAt=null,phoneError='',phoneSamples=[];
 const PHONE_WINDOW_COUNT=5,PHONE_MAX_GAP=1500,PHONE_MIN_SPAN=1000,PHONE_STALL_MS=10000;
 function phoneSampleWindow(lux,at){
  if(!Number.isFinite(lux)||lux<=0||lux>200000||!Number.isFinite(at)){phoneSamples=[];return;}
@@ -269,6 +271,8 @@ function renderPhoneLight(){
  const capability=phoneCapabilityMessage();
  if($('phoneCapabilityStatus').textContent!==capability)$('phoneCapabilityStatus').textContent=capability;
  const l=currentPhoneLux(),stable=phoneSource.value==='sensor'?phoneStableWindow(performance.now()):null,transferLux=transferablePhoneLux(),estimate=selectedPhoneEstimate(transferLux);
+ if(phoneEverStarted||phoneError)reportDeviceObservation(document,'hardware-lux',
+  phoneError?'failed':!phoneSensor?'stopped':l===null?(phoneReadingAt===null?'waiting':'stale'):transferLux!==null&&phoneSource.value==='sensor'?'screened':'unstable');
  const zeroSensor=phoneSource.value==='sensor'&&l===0;
  const zeroMessage='The phone reports 0 lux. Uncover the light sensor near the top of the screen and face it toward the light. PPFD and DLI are unavailable until usable light is detected.';
  const stability=phoneSource.value!=='sensor'?'Manual lux: no phone-sensor stability check.':zeroSensor?zeroMessage:stable&&l!==null?'Stable window · mean '+stable.lux.toLocaleString(undefined,{maximumFractionDigits:1})+' lux · '+(stable.cv*100).toFixed(1)+'% CV.':l===null?'Waiting for fresh sensor readings.':phoneSamples.length<PHONE_WINDOW_COUNT?'Collecting fresh readings: '+phoneSamples.length+' / '+PHONE_WINDOW_COUNT+'. Hold still.':'Waiting for a fresh, stable five-reading window. Hold the phone still or use manual lux.';
@@ -311,7 +315,8 @@ $('startPhoneLux').addEventListener('click',()=>{
  const SensorClass=window.LightLabNativeAmbientSensor||window.AmbientLightSensor;
  if(!window.isSecureContext||typeof SensorClass!=='function'){phoneError='This browser does not expose an ambient-light sensor. Switch to manual lux; no simulated reading is provided.';renderPhoneLight();return}
  try{
-  const active=new SensorClass({frequency:2});phoneSensor=active;phoneLastValidAt=performance.now();
+  reportDeviceObservation(document,'hardware-lux','starting');
+  const active=new SensorClass({frequency:2});phoneEverStarted=true;phoneSensor=active;phoneLastValidAt=performance.now();
   let lastCalibrationHardwareNs=null,lastCalibrationBrowserMs=null;
   const native=typeof window.LightLabNativeAmbientSensor==='function'&&active instanceof window.LightLabNativeAmbientSensor;
   active.addEventListener('reading',()=>{if(phoneSensor!==active)return;
@@ -645,6 +650,7 @@ diary.addEventListener('click',()=>{
 });
 </script>
 <script type="module">
+import {reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=7960909208cea5a2';
 import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession} from '/assets/thc-light-lab-optical-v1.mjs?v=ac2baff77a6d5755';
 (() => {
   const el=id=>document.getElementById(id);
@@ -693,7 +699,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
   const facing=el('phoneCameraFacing'),quality=el('cameraQuality'),photo=el('cameraPhotoFile'),metadata=el('cameraPhotoMetadata');
   let frames=[],photoGeneration=0;
   const qualityText=message=>{if(quality.textContent!==message)quality.textContent=message};
-  const resetQuality=()=>{frames=[];qualityText('Collecting fresh frames for image diagnostics.')};
+  const resetQuality=()=>{frames=[];if(stream)reportDeviceObservation(document,'camera-diagnostic','waiting');qualityText('Collecting fresh frames for image diagnostics.')};
   function clearPhoto(){photoGeneration++;photo.value='';metadata.textContent='No photo selected.'}
   photo.addEventListener('change',async()=>{
     const file=photo.files?.[0],request=++photoGeneration;
@@ -855,6 +861,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
   const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality();cameraEstimate=null;renderCameraCalibration()};
   const release=s=>{if(s)for(const track of s.getTracks())track.stop()};
   function end(message='Camera off. No images are saved or uploaded.'){
+    reportDeviceObservation(document,'camera-diagnostic',message.startsWith('Camera off.')?'stopped':'failed');
     generation++;
     clearStartupTimer();
     calibrationBusy=false;cameraCalibration=null;cameraEstimate=null;
@@ -875,7 +882,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
     const now=performance.now();
     const frame=tracksPresentedFrames?presentedFrame:video.currentTime;
     if(video.readyState<2||!video.videoWidth||!video.videoHeight||frame===null||frame===lastFrame){
-      if(now-lastFrameAt>1500){cameraEstimate=null;renderCameraCalibration();clear();say('Waiting for a fresh camera frame. No reading available.')}
+      if(now-lastFrameAt>1500){cameraEstimate=null;renderCameraCalibration();clear();reportDeviceObservation(document,'camera-diagnostic','stale');say('Waiting for a fresh camera frame. No reading available.')}
       return;
     }
     lastFrame=frame;lastFrameAt=now;
@@ -885,13 +892,14 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       ctx.drawImage(video,(video.videoWidth-side)/2,(video.videoHeight-side)/2,side,side,0,0,64,64);
       const data=ctx.getImageData(0,0,64,64).data;
       const diagnostic=analyzeOpticalFrame(data,64,64);
-      if(!diagnostic){clear();qualityText('Frame rejected.');return}
+      if(!diagnostic){clear();reportDeviceObservation(document,'camera-diagnostic','unstable');qualityText('Frame rejected.');return}
       if(frames.length&&now-frames.at(-1).timeMs>1500)resetQuality();
       frames.push({...diagnostic,timeMs:now});if(frames.length>8)frames.shift();
       brightness.textContent=diagnostic.mean.toFixed(1);
       clipping.textContent=(100*diagnostic.nearWhiteFraction).toFixed(1)+'%';
       renderCameraCalibration(now);
       const summary=summarizeOpticalWindow(frames);
+      reportDeviceObservation(document,'camera-diagnostic',!summary?'waiting':summary.passesProvisionalQuality?'screened':'unstable');
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
       say('Camera active. Image diagnostics are not lux or PPFD; use the reference calibration section for an experimental PPFD estimate.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
@@ -902,6 +910,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       say('Camera access is unavailable here. Open the HTTPS site in your phone browser or use manual lux.');return;
     }
     const request=++generation;start.disabled=true;stop.disabled=false;clear();
+    reportDeviceObservation(document,'camera-diagnostic','starting');
     say('Allow camera access when prompted.');
     armStartupTimer(request,30000,'Camera permission request timed out. Check site permissions, dismiss any old prompt and retry.');
     try{
@@ -909,7 +918,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
       if(deviceId&&acquired.getVideoTracks()[0]?.getSettings?.().deviceId!==deviceId){release(acquired);end('The requested camera could not be verified. Choose automatic camera preference and retry.');return}
-      stream=acquired;armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');refreshExposure();renderCameraCalibration();
+      stream=acquired;reportDeviceObservation(document,'camera-diagnostic','waiting');armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');refreshExposure();renderCameraCalibration();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
       video.srcObject=acquired;video.hidden=false;
       await video.play();
