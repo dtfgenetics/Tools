@@ -344,3 +344,23 @@ assert.match(page,/\.tool-category-controls select\{[^}]*min-height:46px/);
  assert.ok(t.reset.classList.contains('tool-hidden'));
 }
 console.log('Category browsing, combined search, safe navigation, and complete reset passed.');
+
+// First-time visitors can search by goal without knowing scientific acronyms.
+{
+ const t=fixture([['Light Lab','/ppfd-chart/','environment'],['pH Meter','/ph-meter/','water'],['Grow Doc','/thc-grow-doc/','health']]);
+ const cases=[
+  ['How much light?','/ppfd-chart/','environment'],
+  ['Check my water pH','/ph-meter/','water'],
+  ['Why are my leaves yellow?','/thc-grow-doc/','health'],
+ ];
+ for(const [query,href,category] of cases){
+  t.category.value=category;t.handlers.get('category:change')();
+  t.input.value=query;t.handlers.get('input:input')();
+  assert.equal(t.best.href,href,`Expected a direct tool match for "${query}"`);
+  t.handlers.get('input:keydown')(t.event('Enter'));
+  assert.equal(t.visited.at(-1),href);
+ }
+ t.category.value='environment';t.handlers.get('category:change')();
+ assert.equal(t.best.href,null,'Plain-language matches cannot escape the selected category');
+}
+console.log('Plain-language tool goals route to the relevant tool.');
