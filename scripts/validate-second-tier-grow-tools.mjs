@@ -47,7 +47,7 @@ for(const signal of [
   'airChangesPerHour','deliveredCfmForAirChanges'
 ]) assert(vent.includes(signal),'co2-ventilation: missing '+signal);
 assert((vent.match(/aria-live=/gi)||[]).length>=2,'co2-ventilation: expected live calculation feedback regions');
-for(const signal of ['normalizeVentPlan','Backup contains no valid ventilation plans.','recalculated from canonical inputs','Browser storage is unavailable. Export or print the plan instead.'])
+for(const signal of ['normalizeVentPlan','Backup contains no valid ventilation plans.','recalculated from canonical inputs','Plan not saved. Browser storage is unavailable.','Plan not deleted. Browser storage is unavailable.','Plans not cleared. Browser storage is unavailable.','Backup not restored. Browser storage is unavailable.'])
   assert(vent.includes(signal),'co2-ventilation: missing '+signal);
 assert(vent.includes("unit=x.airUnit==='m3h'?'m3h':x.airUnit==='cfm'?'cfm':null"),'co2-ventilation: restore must validate airflow units');
 assert(vent.includes('volumeFt3=lengthFt*widthFt*heightFt')&&vent.includes('airChangesPerHour(deliveredCfm,volumeFt3)'), 'co2-ventilation: restored volume and ACH must be recomputed from canonical inputs');
