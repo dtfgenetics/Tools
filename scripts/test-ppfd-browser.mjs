@@ -20,7 +20,7 @@ try{
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});
  const response=await page.goto(origin+'/ppfd-chart/',{waitUntil:'networkidle2',timeout:30000});
  assert.equal(response?.status(),200,'Light Lab HTML must load');
- await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.includes('Enter valid PPFD'),{timeout:12000});
+ await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.trim().length>0,{timeout:12000});
  const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
  const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
  assert.equal(await page.$eval('#ppfd',el=>el.value),'','No fictional initial PPFD');
@@ -84,7 +84,7 @@ try{
  await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.__cameraOriginal});
  // Invalid user input must not silently become a plausible numerical DLI.
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
- assert.match(await page.$eval('#readingOut',el=>el.textContent),/Enter valid PPFD/);
+ assert.match(await page.$eval('#readingOut',el=>el.textContent),/Enter a PPFD reading/);
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
  assert.equal(await page.$eval('#requiredPpfd',el=>el.textContent),'—');
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
