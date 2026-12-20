@@ -99,8 +99,8 @@ assert.deepEqual(confirmRestore({malformed:true},false),{shouldSave:false,prompt
 assert.deepEqual(confirmRestore({malformed:true},true),{shouldSave:true,prompts:1},'confirmed replacement permits restore');
 
 
-const sharedObservation=ec.split("button?.addEventListener('click',()=>")[1];
-assert.ok(sharedObservation,'EC/TDS shared observation handler must exist');
+const sharedObservation=ec.split("button?.addEventListener('thc:measurement-journal-saved',()=>")[1];
+assert.ok(sharedObservation,'EC/TDS shared observation must follow a committed journal save');
 assert.ok(sharedObservation.includes("ecText===''?NaN:Number(ecText)"),'blank EC must not become zero in shared observations');
 assert.ok(sharedObservation.includes('!Number.isFinite(ec)||ec<0||ec>20'),'shared observations must enforce EC range');
 assert.ok(sharedObservation.includes("tempText===''?null:Number(tempText)"),'missing temperature must remain null');
