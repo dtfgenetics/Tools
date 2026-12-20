@@ -66,7 +66,8 @@ export function createWebDeviceAssessment(env=globalThis,now=()=>env.performance
 
 const EVENT='lightlab:source-quality';
 export function reportDeviceObservation(doc,id,state){
- doc.dispatchEvent(new CustomEvent(EVENT,{detail:{id,state}}));
+ const EventType=doc.defaultView?.CustomEvent??CustomEvent;
+ doc.dispatchEvent(new EventType(EVENT,{detail:{id,state}}));
 }
 // This disclosure reads API availability and existing quality events. It does
 // not start sensors, ask permission, initiate pairing, or produce a number.
