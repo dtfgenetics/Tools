@@ -41,3 +41,32 @@ try{
   if(baselineTZ===undefined)delete process.env.TZ;
   else process.env.TZ=baselineTZ;
 }
+
+const assert=(await import('node:assert/strict')).default;
+const handlers=html.match(/^(?:savePlan|clearPlans)\.onclick=.*$/gm);
+assert.equal(handlers?.length,2,'Planner persistence handlers must be present');
+const rows=Array.from({length:200},(_,i)=>({name:'Plan '+i}));
+const candidate={name:'New plan',start:'2028-02-29',stages:[]};
+let allow=false, saved, redraws=0, handoffs=0;
+const fixture={key:'fixture',backupVersion:1,savedPlans:rows.slice(),savePlan:{},clearPlans:{},backupPlans:{},planStatus:{},
+  confirm:()=>true,plannerInputsValid:()=>true,currentPlan:()=>candidate,renderPlanRows:()=>{redraws++},
+  collectCultivationToolResult:()=>{handoffs++},
+  THC:{save:(_,data)=>{saved=Array.from(data);return allow},context:{get:()=>({})}}};
+runInNewContext(handlers.join('\n'),fixture);
+fixture.savePlan.onclick();
+assert.deepEqual(fixture.savedPlans,rows,'A refused capped save must preserve all existing plans');
+assert.equal(saved.length,200);
+assert.equal(saved.at(-1),candidate);
+assert.equal(redraws,0);
+assert.equal(handoffs,0);
+fixture.clearPlans.onclick();
+assert.deepEqual(fixture.savedPlans,rows,'A refused clear must preserve all existing plans');
+assert.match(fixture.planStatus.innerHTML,/could not be cleared/i);
+assert.equal(redraws,0);
+allow=true;
+fixture.savePlan.onclick();
+assert.deepEqual(Array.from(fixture.savedPlans),[...rows.slice(1),candidate]);
+assert.equal(handoffs,1);
+fixture.clearPlans.onclick();
+assert.equal(fixture.savedPlans.length,0);
+assert.equal(redraws,2);
