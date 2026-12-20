@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
+import strict from 'node:assert/strict';
 
 const root=process.cwd();
 const errors=[];
@@ -43,4 +45,61 @@ if(errors.length){
   for(const error of errors)console.error(' - '+error);
   process.exit(1);
 }
+// Execute the shipped browser handlers with deterministic storage failures.
+let allowWrite=false,draws=0,collected=0;
+const writes=[];
+const handlers = vm.createContext({
+  schedules: Array.from({length:200},(_,i)=>({id:'plan-'+i})),
+  key:'history', handoffKey:'handoff',
+  saveSchedule:{}, useInLightLab:{}, clearScheduleControl:{},
+  $:()=>handlers.clearScheduleControl, confirm:()=>true,
+  photoOut:{insertAdjacentHTML(_,message){this.message=message}},
+  photoWarning:{innerHTML:''}, window:{location:{href:'/photoperiod-planner/'}},
+  values:()=>({id:'new-plan',name:'Test schedule'}),
+  scheduleValid:()=>true, normalizeSchedule:x=>x,
+  draw:()=>{draws++}, collectCultivationToolResult:()=>{collected++},
+  THC:{context:{get:()=>({})},save:(key,value)=>{
+    if(!allowWrite)return false;
+    writes.push({key,value:structuredClone(value)});
+    return true;
+  }}
+});
+for(const [start,end] of [
+  ['function commitSchedules(', '\ndocument.querySelectorAll'],
+  ['saveSchedule.onclick=', '\nsaveScheduleGrowLens.onclick'],
+  ['useInLightLab.onclick=', '\ncompareScheduleA.addEventListener'],
+  ["$('clearSchedules').onclick=", '\nbackupSchedules.onclick']
+]){
+  const at=photo.indexOf(start);
+  const stop=photo.indexOf(end,at);
+  strict.ok(at>=0 && stop>at, 'Missing shipped photoperiod handler: '+start);
+  vm.runInContext(photo.slice(at,stop),handlers);
+}
+handlers.useInLightLab.onclick();
+strict.equal(handlers.window.location.href,'/photoperiod-planner/','Rejected handoff must stay on the planner');
+strict.match(handlers.photoWarning.innerHTML,/Schedule not sent.*Browser storage is unavailable/);
+handlers.saveSchedule.onclick();
+strict.equal(handlers.schedules.length,200,'Rejected save must not evict the oldest plan');
+strict.equal(handlers.schedules[0].id,'plan-0');
+strict.equal(handlers.schedules.at(-1).id,'plan-199');
+strict.equal(collected,0);
+handlers.clearScheduleControl.onclick();
+strict.equal(handlers.schedules.length,200);
+strict.match(handlers.photoOut.message,/Schedules not cleared/);
+strict.equal(draws,0);
+strict.equal(writes.length,0);
+allowWrite=true;
+handlers.useInLightLab.onclick();
+strict.equal(writes[0].key,'handoff');
+strict.equal(writes[0].value.version,1);
+strict.equal(writes[0].value.schedule.id,'new-plan');
+strict.equal(handlers.window.location.href,'/ppfd-chart/');
+handlers.saveSchedule.onclick();
+strict.equal(writes[1].value.length,200);
+strict.equal(writes[1].value[0].id,'plan-1');
+strict.equal(writes[1].value.at(-1).id,'new-plan');
+strict.equal(collected,1);
+handlers.clearScheduleControl.onclick();
+strict.deepEqual(writes[2].value,[]);
+strict.equal(draws,2);
 console.log('Final stateful grow-tool release gate passed: vpd-chart, breeder-pedigree, photoperiod-planner.');
