@@ -37,3 +37,25 @@ ok(html.includes('THC.restoreJson'),'IPM must keep the shared JSON restore helpe
 ok(html.includes('csvTable('),'IPM must keep the shared CSV escaping helper');
 
 console.log('IPM Scout trend-chart contract passed.');
+
+const {runInNewContext}=await import('node:vm');
+const assert=(await import('node:assert/strict')).default;
+const section=html.slice(html.indexOf('function validScoutRecord('),html.indexOf('function editRecord('));
+const box=value=>({value});
+const scope={scoutAreas:['Test area'],scoutSeverities:['None'],scoutDate:box('2024-02-29'),zone:box(''),routeId:box('A'),
+  area:box('Test area'),finding:box(''),count:box(''),threshold:box('10'),severity:box('None'),notes:box(''),
+  THC:{context:{get:()=>({})}}};
+const validate=()=>runInNewContext(section+';normalizeScoutRecord(formRecord())',scope);
+assert.equal(validate(),null,'Blank count must never be recorded as zero');
+scope.count.value='0';
+assert.equal(validate().count,0,'Explicit observed zero is valid');
+scope.threshold.value='';
+assert.equal(validate(),null,'Blank threshold must not become zero');
+scope.threshold.value='0';
+assert.equal(validate().threshold,0,'Explicit zero threshold is valid');
+scope.scoutDate.value='2025-02-29';
+assert.equal(validate(),null,'Impossible date must not move to the following month');
+scope.scoutDate.value='2024-02-29';
+scope.count.value='-1';
+assert.equal(validate(),null,'Negative observations must fail');
+assert.equal(runInNewContext(section+";validScoutRecord({...formRecord(),count:null})",scope),false,'Null backup count must not become zero');
