@@ -5,6 +5,12 @@ import * as math from '../site/public-route-patch/assets/thc-cultivation-math-v1
 
 // Execute the shipped page functions rather than duplicate the validation logic.
 const html=fs.readFileSync(new URL('../site/public-route-patch/co2-ventilation/index.html',import.meta.url),'utf8');
+for(const id of ['len','wid','hei','cfm','delivery']){
+ const field=html.match(new RegExp('<input id="'+id+'"[^>]*>'))?.[0];
+ assert.ok(field, 'Missing required field '+id);
+ assert.doesNotMatch(field, /\svalue=/, 'Do not prefill real-room inputs with sample data');
+}
+for(const id of ['saveVent','saveVentGrowLens']) assert.match(html,new RegExp('id="'+id+'"[^>]* disabled(?:>| )'));
 const fields=Object.fromEntries(Object.entries({len:'10',wid:'10',hei:'10',cfm:'100',delivery:'100',roomName:'Room A'}).map(([id,value])=>[id,{value}]));
 const context=vm.createContext({...math,$:id=>fields[id],airUnit:{value:'cfm'},targetAch:{value:'6'}});
 const functions=html.slice(html.indexOf('function ventNumber('),html.indexOf('\nlet plans='));
