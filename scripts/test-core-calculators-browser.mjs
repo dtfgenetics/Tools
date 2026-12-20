@@ -9,6 +9,10 @@ const cases = [
   {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, disabledButtons:{saveSubstrate:false}, results:{subOut:/110\.0 L purchase target.*11 whole bags.*estimated bag cost 88\.00/s}},
   {route:'substrate-calculator', values:{pots:5,size:20.01,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, results:{subOut:/12 whole bags.*estimated bag cost 96\.00/s}},
   {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',a:70,b:30,cPct:''}, disabledButtons:{saveSubstrate:true,saveSubstrateGrowLens:true}, results:{subOut:/Check substrate plan inputs.*must total exactly 100%/s}},
+  {route:'co2-ventilation', values:{}, fieldResults:{len:'',wid:'',hei:'',cfm:'',delivery:''}, disabledButtons:{saveVent:true,saveVentGrowLens:true}, results:{airOut:/Enter your room dimensions/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:100}, disabledButtons:{saveVent:true,saveVentGrowLens:true}, results:{airOut:/Enter your room dimensions/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:100,delivery:80,targetAch:6}, disabledButtons:{saveVent:false,saveVentGrowLens:false}, results:{airOut:/1,?000 ft³ room volume.*80\.0 estimated delivered CFM.*4\.8 theoretical air changes/s,targetOut:/100\.0 delivered CFM required/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:0,delivery:100}, disabledButtons:{saveVent:false,saveVentGrowLens:false}, results:{airOut:/No air exchange at zero delivered airflow/}},
   {route:'photoperiod-planner', values:{lightHours:10,lightPpfd:500,dawnRamp:60,duskRamp:60}, results:{photoOut:/9\.00 full-output-equivalent hours.*16\.2 mol/s}},
   {route:'photoperiod-planner', values:{lightHours:'',lightPpfd:500}, results:{photoOut:/Enter a valid lighting schedule/}},
   {route:'photoperiod-planner', values:{dawnRamp:-1}, results:{photoOut:/Enter a valid lighting schedule/}},
@@ -87,6 +91,7 @@ try {
           const actual=await page.$eval('#'+id, el=>el.disabled);
           assert.equal(actual,expected,route+' control '+id);
         }
+        if (route === "co2-ventilation") assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),"Ventilation must not overflow the viewport");
         console.log(route+' at '+width+'px: known-answer checks passed');
       } catch (error) {
         failures.push(new Error(route+' at '+width+'px: '+error.message,{cause:error}));
