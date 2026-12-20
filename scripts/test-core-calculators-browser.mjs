@@ -4,7 +4,11 @@ import puppeteer from 'puppeteer-core';
 const origin = process.env.TOOLS_TEST_ORIGIN || 'http://127.0.0.1:8765';
 const cases = [
   {route:'substrate-calculator', values:{pots:10,size:5,unit:'l',fill:100,overage:10,a:70,b:30,cPct:0,bag:20}, results:{subOut:/50\.0 L filled media.*55\.0 L purchase target.*3 whole bags/s}},
-  {route:'substrate-calculator', values:{a:70,b:30,cPct:''}, results:{subOut:/Check substrate plan inputs/}},
+  {route:'substrate-calculator', values:{}, fieldResults:{pots:'',size:''}, disabledButtons:{saveSubstrate:true,saveSubstrateGrowLens:true}, results:{subOut:/Enter your container count and size/}},
+  {route:'substrate-calculator', values:{pots:5}, disabledButtons:{saveSubstrate:true}, results:{subOut:/Enter the size of each container/}},
+  {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, disabledButtons:{saveSubstrate:false}, results:{subOut:/110\.0 L purchase target.*11 whole bags.*estimated bag cost 88\.00/s}},
+  {route:'substrate-calculator', values:{pots:5,size:20.01,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, results:{subOut:/12 whole bags.*estimated bag cost 96\.00/s}},
+  {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',a:70,b:30,cPct:''}, disabledButtons:{saveSubstrate:true,saveSubstrateGrowLens:true}, results:{subOut:/Check substrate plan inputs.*must total exactly 100%/s}},
   {route:'photoperiod-planner', values:{lightHours:10,lightPpfd:500,dawnRamp:60,duskRamp:60}, results:{photoOut:/9\.00 full-output-equivalent hours.*16\.2 mol/s}},
   {route:'photoperiod-planner', values:{lightHours:'',lightPpfd:500}, results:{photoOut:/Enter a valid lighting schedule/}},
   {route:'photoperiod-planner', values:{dawnRamp:-1}, results:{photoOut:/Enter a valid lighting schedule/}},
@@ -54,7 +58,7 @@ try {
       await growthPage.evaluate(()=>localStorage.removeItem('thc-plant-growth-history-v1')).catch(()=>{});
       await growthPage.close();
     }
-    for (const {route,values,results,fieldResults={}} of cases) {
+    for (const {route,values,results,fieldResults={},disabledButtons={}} of cases) {
       const page = await browser.newPage();
       try {
         await page.setViewport({width,height:844});
@@ -78,6 +82,10 @@ try {
         for (const [id,expected] of Object.entries(fieldResults)) {
           const actual=await page.$eval('#'+id, el=>el.value);
           assert.equal(actual,String(expected),route+' field '+id);
+        }
+        for (const [id,expected] of Object.entries(disabledButtons)) {
+          const actual=await page.$eval('#'+id, el=>el.disabled);
+          assert.equal(actual,expected,route+' control '+id);
         }
         console.log(route+' at '+width+'px: known-answer checks passed');
       } catch (error) {
