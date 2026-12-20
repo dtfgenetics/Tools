@@ -1,5 +1,6 @@
 // Offline compatibility review for operator-exported Android metadata and iOS locked evidence.
 import {readFileSync} from 'node:fs';
+import {buildMeasurementPlan} from '../../site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs';
 import {importRegistryEntry,evaluateRegistryCapture} from './profile-registry.mjs';
 import {evaluateNativeCameraCapture} from '../../site/public-route-patch/assets/thc-native-light-import-v1.mjs';
 
@@ -50,6 +51,9 @@ export function inspectAndroidInventory(input){
  return {schema:'thc-light-device-compatibility@1',status:'metadata-reviewed-not-calibrated',platform:'android',
   identity:{manufacturer:input.manufacturer,model:input.model,deviceCode:input.deviceCode,firmwareFingerprint:input.firmwareFingerprint},
   cameras,ambientSensor:ambient,externalBleCandidate:input.bleHardware&&input.sdk>=31,
+  measurementPlan:buildMeasurementPlan('android',{'relative-raw':cameras.some(c=>c.liveRawCandidate),
+   'hardware-lux':ambient!==null,'raw-diagnostic':cameras.some(c=>c.diagnosticCandidate),
+   'external-ble':input.bleHardware&&input.sdk>=31}),
   recommendedMode:cameras.some(c=>c.liveRawCandidate)?'relative-raw':ambient!==null?'hardware-lux':
    cameras.some(c=>c.diagnosticCandidate)?'raw-diagnostic':input.bleHardware&&input.sdk>=31?'external-ble':'unavailable',
   ppfd:null,physicalAccuracyVerified:false,runtimeActivationPermitted:false};
@@ -81,6 +85,7 @@ export function reviewIosDeviceMeasurement(capture,corpus=null){
  const metadata={schema:'thc-light-device-compatibility@1',status:'metadata-reviewed-not-calibrated',
   platform:'ios',identity:{hardware:capture.hardware,model:device?.name??null,
    technicalSpecifications:device?.technicalSpecifications??null,os:capture.os,camera:capture.camera},
+  measurementPlan:buildMeasurementPlan('ios',{'relative-bgra':true}),
   recommendedMode:'relative-bgra',ppfd:null,physicalAccuracyVerified:false,runtimeActivationPermitted:false};
  if(corpus?.schema!=='thc-light-ios-calibration-corpus@2')return {...metadata,reason:'matching-locked-profile-required'};
  const result=evaluateNativeCameraCapture(corpus,capture);

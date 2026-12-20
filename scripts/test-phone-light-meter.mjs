@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {reportDeviceObservation} from '../site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs';
 import assert from 'node:assert/strict';
 import {calculateStableLight,formatLightReadout} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
@@ -41,9 +42,12 @@ class Sensor {
   read(value,timestamp=now){this.timestamp=timestamp;this.illuminance=value;this.handlers.reading()}
 }
 const doc=new Element(),win=new Element();
+doc.defaultView={CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}}};
+const qualityStates=[];
+doc.addEventListener('lightlab:source-quality',e=>{assert.equal(e.detail.id,'hardware-lux');qualityStates.push(e.detail.state)});
 win.isSecureContext=true;
 const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,formatLightReadout,
-  window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
+  reportDeviceObservation,window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
   CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}},
   Event:class {constructor(type){this.type=type}}});
 vm.runInContext(html.slice(start,end),context);
@@ -201,7 +205,7 @@ for(const capability of ['none','AmbientLightSensor','LightLabNativeAmbientSenso
  const initialWindow=new Element();initialWindow.isSecureContext=capability!=='insecure';
  if(capability!=='none')initialWindow[capability==='insecure'?'AmbientLightSensor':capability]=AvailableSensor;
  const initialContext=vm.createContext({$:initial$,hours:initial$('hours'),ppfd:initial$('ppfd'),
-  calculateStableLight,formatLightReadout,window:initialWindow,document:new Element(),performance:{now:()=>100}});
+  calculateStableLight,formatLightReadout,reportDeviceObservation,window:initialWindow,document:new Element(),performance:{now:()=>100}});
  vm.runInContext(html.slice(start,end),initialContext);
  const supported=['AmbientLightSensor','LightLabNativeAmbientSensor'].includes(capability);
  assert.equal(initial$('phoneLightSource').value,supported?'sensor':'manual');
@@ -223,4 +227,5 @@ assert.equal($('startPhoneLux').disabled,false);assert.match($('phoneLightStatus
 assert.doesNotMatch($('phoneLightStatus').textContent,/denied/);
 $('startPhoneLux').fire('click');active.handlers.error({error:{name:'NotAllowedError'}});
 assert.match($('phoneLightStatus').textContent,/denied/,'real permission errors retain their fallback');
+for(const state of ['starting','screened','unstable','stopped','failed'])assert.ok(qualityStates.includes(state),'missing quality event '+state);
 console.log('Phone onboarding and dim-light/pause regressions passed. These are simulated events, not physical calibration.');

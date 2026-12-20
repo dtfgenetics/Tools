@@ -41,8 +41,18 @@ Google's catalog is useful for marketing/model metadata, but cannot supply
 actual optical response, camera endpoint layout or calibration. Use actual
 native capability evidence for routing. Existing Android native and iOS
 capture/measurement implementations remain the runtime authority; this new
-offline report is not yet wired into the iOS or web meter UI. No default
-coefficient or runtime authorization is added.
+offline reviewer now includes the capability-only measurement plan also used
+by the website's **Check my device** disclosure. Native iOS and Android
+runtime reporting remains separate. No default coefficient or runtime
+authorization is added.
+
+The web disclosure detects exposed APIs without requesting permission. A
+candidate may fail when started; ambient sensor and camera quality states
+come from the existing live paths and expire when observations stop. Image
+quality screening is not radiometric validation, Bluetooth availability
+does not establish a connected instrument, and reported lux is not verified
+PPFD. Manual entry is the fallback; it is not a sensor measurement. The
+plan does not infer hardware from browser names or activate profiles.
 
 Run the existing profile-registry and iOS locked-profile test suites. Fixtures
 are synthetic; native build qualification and actual phone metadata exports

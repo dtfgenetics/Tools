@@ -9,6 +9,8 @@ const rejects=async fn=>{await assert.rejects(fn);checks++};
 equal(resolveOwnedAsset('/assets/a/b.mjs','../c.mjs'),'/assets/c.mjs');
 equal(resolveOwnedAsset(ENTRY,'/assets/a.mjs'),'/assets/a.mjs');
 equal(resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-reading-v1.mjs?v=0123456789abcdef'),'/assets/thc-light-lab-reading-v1.mjs');
+equal(resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-device-policy-v1.mjs?v=0123456789abcdef'),'/assets/thc-light-lab-device-policy-v1.mjs');
+for(const suffix of ['bad','0123456789abcdef&x=1','0123456789abcdef#x'])throws(()=>resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-device-policy-v1.mjs?v='+suffix));
 equal(resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-optical-v1.mjs?v=0123456789abcdef'),'/assets/thc-light-lab-optical-v1.mjs');
 for(const suffix of ['bad','0123456789abcdef&x=1','0123456789abcdef#x'])throws(()=>resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-optical-v1.mjs?v='+suffix));
 equal(resolveOwnedAsset(ENTRY,'/assets/thc-light-lab-math-v1.mjs?v=0123456789abcdef'),'/assets/thc-light-lab-math-v1.mjs');
