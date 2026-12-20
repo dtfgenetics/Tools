@@ -136,14 +136,53 @@ console.log('Guided survey pause/resume, fresh confirmation, and setup-change pr
  runInNewContext(print,context);fixture={...fixture,ppfd:'',lightPattern:'constant'};context.updatePrintSummary();assert.match(printed,/unavailable/);assert.doesNotMatch(printed,/0\.0 mol/);
  const normalizer=html.slice(html.indexOf('function normalizeImportedSurvey('),html.indexOf('function applySession('));
  const bounded=html.match(/function boundedValue\(v,min,max,fallback\)\{[^\n]+\}/)[0];
- runInNewContext(bounded+'\n'+normalizer,context);
+ const helper=html.slice(html.indexOf('function practiceSummary('),html.indexOf('function confirmMapReplacement('));
+ const stats=html.match(/function computeStats\(nums\)\{[^\n]+\}/)[0];
+ runInNewContext([bounded,helper,stats,normalizer].join('\n'),context);
  const draft={rows:3,cols:3,width:4,depth:4,ppfd:'',hours:'',values:[],lightPattern:'variable',schedule:[{ppfd:'',hours:''}]};
  const restored=context.normalizeImportedSurvey(draft);assert.ok(restored);assert.equal(restored.ppfd,'');assert.equal(restored.hours,'');assert.equal(restored.schedule.length,1,'partial schedule must not disappear on import');
  for(const patch of [{ppfd:true},{ppfd:3001},{hours:25},{schedule:[{ppfd:500,hours:25}]},{schedule:Array.from({length:13},()=>({ppfd:500,hours:1}))},{schedule:'invalid'}])assert.equal(context.normalizeImportedSurvey({...draft,...patch}),null);
+ const practiceDraft={...draft,values:['0','0.39',500,'','','','','',''],mapSources:['','repeated','example','','','','','',''],stats:{avg:2900}};
+ const clean=context.normalizeImportedSurvey(practiceDraft);
+ assert.ok(clean.practice.includes('1 example')&&clean.practice.includes('1 copied'));
+ assert.equal(clean.stats.avg,(500+.39)/3,'recalculate imported statistics from the grid');
+ assert.equal(clean.values[0],'0');
+ for(const invalid of [{values:[3200]},{values:[true]},{values:Array(10).fill(300)},{mapSources:['example']},{mapSources:Array(9).fill('bad')},{mapSources:Array(9).fill('example')}]){
+  assert.equal(context.normalizeImportedSurvey({...practiceDraft,...invalid}),null);
+ }
+ fixture={...clean,name:'Demo',ppfd:'525',hours:'12',practice:clean.practice};
+ const countBeforePractice=captured.length;
+ save();
+ assert.equal(captured.length,countBeforePractice,'practice data must not publish to shared cultivation history');
+ assert.match(status.textContent,/Practice survey saved/);
+ assert.match(context.reportSummary(),/Practice map/);
+ context.updatePrintSummary();assert.match(printed,/Practice map/);
+ const csvContext={...context,window:{}};
+ const vendor=readFileSync(new URL('../site/public-route-patch/assets/vendor/papaparse-5.7.0.min.js',import.meta.url),'utf8');
+ runInNewContext(vendor,csvContext);
+ csvContext.window.Papa=csvContext.Papa;
+ const csvCode=html.slice(html.indexOf('function mapCsvLines('),html.indexOf("$('exportCsv').addEventListener"))+
+  html.slice(html.indexOf('function parseMapCsv('),html.indexOf("csvFile.addEventListener('change'"));
+ runInNewContext(csvCode,csvContext);
+ const lines=csvContext.mapCsvLines(clean.values,3,clean.mapSources);
+ const roundTrip=csvContext.parseMapCsv(lines.join('\r\n'));
+ assert.deepEqual(Array.from(roundTrip.values),Array.from(clean.values));
+ assert.deepEqual(Array.from(roundTrip.sources),Array.from(clean.mapSources));
+ assert.equal(csvContext.mapCsvLines(clean.values,3,[])[0],'row,column,ppfd');
+ const legacy='row,column,ppfd\n1,1,0\n3,3,?';
+ assert.equal(csvContext.parseMapCsv(legacy).values[0],'0');
+ assert.equal(csvContext.parseMapCsv(legacy).values[8],'');
+ for(const bad of ['1,1,77','4,1,3001','3,2,true','1,2,0x33','0,1,32','10,1,88','2,2,12,extra']){
+  assert.throws(()=>csvContext.parseMapCsv(legacy+'\n'+bad));
+ }
+ assert.throws(()=>csvContext.parseMapCsv('row,column,ppfd,source\n3,3,25,unknown'));
+ assert.throws(()=>csvContext.parseMapCsv('row,column,ppfd,source\n3,3,,example'));
+ assert.throws(()=>csvContext.parseMapCsv('row,column,garbage\n3,3,25'));
  assert.ok(html.includes("let schedule=[{ppfd:'',hours:''}]"),'initial schedule must require real inputs, not unlabeled sample readings');
  let diarySave;const entries=[];context.THC={growlens:{addDiaryEntry:entry=>{entries.push(entry);return {ok:true}}}};
  context.$=()=>({addEventListener:(_,fn)=>{diarySave=fn}});
  runInNewContext(html.split('\n').find(line=>line.startsWith("$('saveLightGrowLens').addEventListener")),context);
+ diarySave();assert.equal(entries.length,0,'practice surveys must not become GrowLens diary measurements');
  fixture={ppfd:'',hours:'12',values:[]};diarySave();assert.equal(entries.length,0,'empty draft must not create a diary measurement');
  fixture={ppfd:500,hours:'',values:[]};diarySave();assert.match(entries.at(-1).notes,/DLI unavailable/);
 }

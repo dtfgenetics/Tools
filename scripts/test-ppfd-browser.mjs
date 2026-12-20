@@ -207,6 +207,17 @@ try{
  assert.match(await page.$eval('#calibrationDli',el=>el.textContent),/^21\.6 /);
 
  await gotoView('map');
+ // Existing map data requires explicit confirmation before replacement.
+ const confirmMapAction = async selector => {
+   let message, accepted;
+   const handler = dialog => { message=dialog.message(); accepted=dialog.accept(); };
+   page.once('dialog',handler);
+   try{
+     await page.click(selector);
+     await accepted;
+     assert.match(message??'',/replaces the current map/,'Replacement must ask before discarding a populated map');
+   }finally{page.off('dialog',handler);}
+ };
  await page.click('#sampleMap');
  assert.equal(await page.$eval('#ppfdGrid',el=>el.querySelectorAll('input[aria-label]').length),16);
  assert.match(await page.$eval('#mapProgress',el=>el.textContent),/16 of 16/);
@@ -224,11 +235,11 @@ try{
  assert.match(await page.$eval('#sessionStatus',el=>el.textContent),/valid PPFD reading/,
    'Invalid fill operation should explain what the user needs to supply');
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.click('#fillReading');
+ await confirmMapAction('#fillReading');
  assert.equal(await page.$eval('#ppfdGrid',el=>[...el.querySelectorAll('input')].every(i=>i.value==='500')),true,
    'Valid current PPFD must still populate the selected map grid');
 
- await page.click('#clearMap');
+ await confirmMapAction('#clearMap');
  assert.match(await page.$eval('#mapProgress',el=>el.textContent),/0 of 16/);
  const cells=await page.$eval('#ppfdGrid',el=>[...el.querySelectorAll('input')].every(i=>i.value===''));
  assert.equal(cells,true,'Cleared map must clear rendered grid inputs');
