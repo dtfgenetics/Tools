@@ -1,0 +1,39 @@
+{
+  "schema": "thc-registry@1",
+  "profiles": [
+    {
+      "id": "samsung-galaxy-s8-cam0",
+      "device": {
+        "manufacturer": "Samsung",
+        "model": "Galaxy S8",
+        "codename": "dreamlte",
+        "cameraId": "0"
+      },
+      "raw": {
+        "bayerPattern": "RGGB",
+        "bitDepth": 10,
+        "whiteLevel": 1023,
+        "verified": false
+      },
+      "spectralSource": {
+        "id": "synthetic-phone-rgb",
+        "path": "spectral/synthetic_phone_rgb.json",
+        "provenance": "SYNTHETIC_FIXTURE",
+        "sha256": "b642320ecbe432780d5c64487c75f148b89a5aadf3566751b4ee34ec58ebdfed",
+        "license": "CC0 (project-internal)",
+        "note": "Test and demonstration only; not measured device sensitivity. Never authorizes absolute PPFD."
+      },
+      "absoluteCalibration": {
+        "required": true,
+        "recordPath": null,
+        "hasAbsoluteK": false
+      },
+      "radiometricCorrections": {
+        "darkCurrent": null,
+        "flatField": null,
+        "isoGain": null
+      },
+      "firmwareVersion": null
+    }
+  ]
+}
