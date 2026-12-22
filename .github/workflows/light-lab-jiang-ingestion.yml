@@ -1,0 +1,39 @@
+name: Light Lab Jiang ingestion
+on:
+  workflow_dispatch:
+    inputs:
+      verify_public_source:
+        description: 'Attempt original Zenodo download for source verification only (no redistribution)'
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'light-engine/calibration/jiang-ingest*'
+      - 'light-engine/calibration/fetch-jiang-data.mjs'
+      - '.github/workflows/light-lab-jiang-ingestion.yml'
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: git rev-parse HEAD
+      - run: node --test light-engine/calibration/jiang-ingest.test.mjs
+      - run: echo 'Parser tests use synthetic layout only. Original Jiang data NOT verified; source remains blocked for deployment.' >> "$GITHUB_STEP_SUMMARY"
+  original-source-verification:
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_public_source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node light-engine/calibration/fetch-jiang-data.mjs
