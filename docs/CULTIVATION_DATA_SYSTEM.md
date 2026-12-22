@@ -76,3 +76,27 @@ When a tool gains a useful measurement or result:
 6. Export to research only through the separate consent/sanitization path.
 
 This is the basis for building tools from accumulated real grow data rather than isolated calculator inputs.
+
+## Local history failure and recovery contract
+
+The shared local history key is `thc-cultivation-data-v1`. A missing key is
+an empty history; invalid JSON, malformed records, a future/foreign envelope
+or a denied read is **not** an empty history. Collection and explicit writes
+now fail before replacing such data. Legacy arrays and unversioned
+`{records: [...]}` envelopes remain readable and upgrade only after a successful
+save. A quota or write failure produces a typed `CultivationStorageError`.
+An explicit clear is still destructive and must be a deliberate action.
+
+The UI collectors return `{record, count, saved: true}` only on a successful
+shared save; a storage failure returns `saved: false, count: null` and displays
+an accessible alert in the host tool. Independent per-tool journals are not
+rolled back by this shared-history failure. Preserve the existing browser
+key and export any available tool records before recovery. Never log or
+upload the private raw snapshot.
+
+The existing 5,000-record local limit and deduplication policy remain unchanged.
+This is a data-loss guard, not a multi-tab transaction or cloud backup. The
+acquisition evaluation found an existing versioned native IndexedDB history
+foundation for Light Lab; introducing Dexie would require a tested journal
+migration and coordinated reader/writer switch. No new runtime package is
+necessary for this repair.
