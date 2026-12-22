@@ -32,3 +32,5 @@ jobs:
           node light-engine/calibration/dark-current-model.test.mjs
           node light-engine/calibration/sensor-noise.test.mjs
           node light-engine/calibration/uncertainty.test.mjs
+          node light-engine/calibration/monte-carlo-uncertainty.test.mjs
+          node light-engine/calibration/portable-evidence.test.mjs

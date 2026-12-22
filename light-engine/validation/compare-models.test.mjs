@@ -27,3 +27,31 @@ const constant=fixture().map(x=>({...x,channels:x.channels.map(()=>10)}));
 assert.throws(()=>compareModels(constant),/Degenerate/);
 assert.throws(()=>compareModels(rows.slice(1)),/3600/);
 console.log("15 model comparison assertions passed");
+
+// PLS uses only development cycles for preprocessing and component selection.
+assert.equal(r.pls.status,"research-only");
+assert.ok(r.pls.selectedModel.components>=1&&r.pls.selectedModel.components<=2);
+assert.ok(r.pls.holdout.rmse<1e-7);
+assert.equal(r.pls.holdout.count,544);
+assert.equal(r.pls.dli.length,8);
+assert.ok(r.pls.dli.every(d=>d.observedSpanSeconds===85800));
+assert.deepEqual(q.pls.selectedModel,r.pls.selectedModel);
+assert.deepEqual(q.pls.selection,r.pls.selection);
+assert.ok(q.pls.holdout.rmse>r.pls.holdout.rmse);
+const rankOne=rows.map(x=>({...x,channels:CHANNELS.map((_,i)=>10+(i+1)*x.referencePPFD)}));
+const rankOneResult=compareModels(rankOne);
+assert.equal(rankOneResult.pls.selectedModel.components,1);
+assert.ok(rankOneResult.pls.holdout.rmse<1e-7);
+assert.equal(rankOneResult.pls.selection.length,1);
+assert.ok(r.pls.selectedModel.standardizedCoefficients.every(Number.isFinite));
+// Predict an independent full-rank synthetic relationship, not just collinear channels.
+const fullRank=rows.map(x=>{
+ const t=x.elapsedSeconds/600;
+ const values=CHANNELS.map((_,j)=>x.lampOn?2+Math.sin((t+1)*(j+1)*0.13+x.cycle*0.41):0);
+ return {...x,channels:values.map(v=>10+v),referencePPFD:values.reduce((sum,v,j)=>sum+v*(j+1),0)};
+});
+const full=compareModels(fullRank);
+assert.equal(full.pls.selection.length,5);
+assert.ok(full.pls.holdout.rmse<full.baseline.holdout.rmse);
+assert.ok(full.pls.holdout.rmse<1);
+console.log("16 PLS comparison assertions passed");

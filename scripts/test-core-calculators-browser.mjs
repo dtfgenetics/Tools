@@ -4,7 +4,15 @@ import puppeteer from 'puppeteer-core';
 const origin = process.env.TOOLS_TEST_ORIGIN || 'http://127.0.0.1:8765';
 const cases = [
   {route:'substrate-calculator', values:{pots:10,size:5,unit:'l',fill:100,overage:10,a:70,b:30,cPct:0,bag:20}, results:{subOut:/50\.0 L filled media.*55\.0 L purchase target.*3 whole bags/s}},
-  {route:'substrate-calculator', values:{a:70,b:30,cPct:''}, results:{subOut:/Check substrate plan inputs/}},
+  {route:'substrate-calculator', values:{}, fieldResults:{pots:'',size:''}, disabledButtons:{saveSubstrate:true,saveSubstrateGrowLens:true}, results:{subOut:/Enter your container count and size/}},
+  {route:'substrate-calculator', values:{pots:5}, disabledButtons:{saveSubstrate:true}, results:{subOut:/Enter the size of each container/}},
+  {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, disabledButtons:{saveSubstrate:false}, results:{subOut:/110\.0 L purchase target.*11 whole bags.*estimated bag cost 88\.00/s}},
+  {route:'substrate-calculator', values:{pots:5,size:20.01,unit:'l',fill:100,overage:10,bag:10,bagCost:8}, results:{subOut:/12 whole bags.*estimated bag cost 96\.00/s}},
+  {route:'substrate-calculator', values:{pots:5,size:20,unit:'l',a:70,b:30,cPct:''}, disabledButtons:{saveSubstrate:true,saveSubstrateGrowLens:true}, results:{subOut:/Check substrate plan inputs.*must total exactly 100%/s}},
+  {route:'co2-ventilation', values:{}, fieldResults:{len:'',wid:'',hei:'',cfm:'',delivery:''}, disabledButtons:{saveVent:true,saveVentGrowLens:true}, results:{airOut:/Enter your room dimensions/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:100}, disabledButtons:{saveVent:true,saveVentGrowLens:true}, results:{airOut:/Enter your room dimensions/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:100,delivery:80,targetAch:6}, disabledButtons:{saveVent:false,saveVentGrowLens:false}, results:{airOut:/1,?000 ft³ room volume.*80\.0 estimated delivered CFM.*4\.8 theoretical air changes/s,targetOut:/100\.0 delivered CFM required/}},
+  {route:'co2-ventilation', values:{len:10,wid:10,hei:10,cfm:0,delivery:100}, disabledButtons:{saveVent:false,saveVentGrowLens:false}, results:{airOut:/No air exchange at zero delivered airflow/}},
   {route:'photoperiod-planner', values:{lightHours:10,lightPpfd:500,dawnRamp:60,duskRamp:60}, results:{photoOut:/9\.00 full-output-equivalent hours.*16\.2 mol/s}},
   {route:'photoperiod-planner', values:{lightHours:'',lightPpfd:500}, results:{photoOut:/Enter a valid lighting schedule/}},
   {route:'photoperiod-planner', values:{dawnRamp:-1}, results:{photoOut:/Enter a valid lighting schedule/}},
@@ -15,7 +23,8 @@ const cases = [
   {route:'plant-growth-tracker', values:{h1:'',h2:20,gdays:5,nodes1:2,nodes2:7}, results:{growthOut:/Enter a valid growth interval/}},
   {route:'ph-meter', values:{bufferObserved:7.15}, results:{bufferCheckOut:/\+0\.15 pH/}},
   {route:'tds-meter', values:{ec:2,ppm:1250}, results:{tdsout:/\b1000\b/,ecout:/2\.50 mS\/cm/}},
-  {route:'ppfd-chart', values:{ppfd:500,hours:10}, results:{readingOut:/18\.0 mol/}},
+  {route:'ppfd-chart', values:{ppfd:500,hours:10}, results:{readingOut:/^500 .* PPFD\s+18\.0 mol.*DLI \(estimated for steady light\)$/s,firstReadingGuide:/PAR meter.*Phone options.*not give a calibrated reading/}},
+  {route:'ppfd-chart', values:{ppfd:0,hours:12}, results:{readingOut:/^0 .* PPFD\s+0\.0 mol.*estimated for steady light/s}},
   {route:'dilution-calculator', values:{c1:100,c2:25,v2:10}, results:{dilOut:/2\.500 .*stock/,diluentOut:/7\.500 .*diluent/}},
   {route:'dew-point', values:{air:20,rh:100,surface:18}, results:{dewOut:/20\.0 °C dew point.*Condensation physically possible now/s}},
   {route:'root-zone-temperature', values:{rzt:20,rat:24,solutionT:22}, results:{rootOut:/Root-air difference -4\.0 °C.*irrigation-root difference 2\.0 °C/s}},
@@ -28,6 +37,43 @@ const browser = await puppeteer.launch({
 });
 try {
   const failures = [];
+  // Exercise a real tool save, not just a mocked storage adapter. Verify
+  // corrupt shared data survives while the independently saved plan remains usable.
+  for (const width of [1280,390]) {
+    const context=await browser.createBrowserContext();
+    try{
+      const page=await context.newPage();
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      await page.setViewport({width,height:844});
+      await page.setCacheEnabled(false);
+      const response=await page.goto(origin+'/co2-ventilation/',{waitUntil:'load',timeout:15000});
+      assert.equal(response?.status(),200);
+      const sharedKey='thc-cultivation-data-v1';
+      await page.evaluate(key=>{
+        localStorage.setItem(key,'{damaged');
+        for(const [id,value] of Object.entries({len:10,wid:10,hei:10,cfm:100,delivery:100,targetAch:6})){
+          const el=document.getElementById(id);
+          el.value=String(value);
+          el.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      },sharedKey);
+      await page.waitForFunction(()=>!document.getElementById('saveVent').disabled);
+      await page.click('#saveVent');
+      await page.waitForSelector('#thc-cultivation-history-warning',{visible:true});
+      const warning=await page.$eval('#thc-cultivation-history-warning',el=>({role:el.getAttribute('role'),text:el.textContent}));
+      assert.equal(warning.role,'alert');
+      assert.match(warning.text,/Shared history was not saved/);
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),sharedKey),'{damaged');
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('thc-ventilation-plans-v1')).length),1);
+      assert.ok(await page.$('#ventRows [data-load]'),'local plan remains usable');
+      assert.deepEqual(errors,[]);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      console.log('Ventilation at '+width+'px: corrupt shared history preserved, local save rendered, alert visible');
+    }catch(error){
+      failures.push(new Error('Shared history failure at '+width+'px: '+error.message,{cause:error}));
+    }finally{await context.close()}
+  }
   for (const width of [1280,390]) {
     // Restore two equivalent dimensional rates in different units; missing optional readings must remain absent.
     const growthPage=await browser.newPage();
@@ -53,7 +99,7 @@ try {
       await growthPage.evaluate(()=>localStorage.removeItem('thc-plant-growth-history-v1')).catch(()=>{});
       await growthPage.close();
     }
-    for (const {route,values,results,fieldResults={}} of cases) {
+    for (const {route,values,results,fieldResults={},disabledButtons={}} of cases) {
       const page = await browser.newPage();
       try {
         await page.setViewport({width,height:844});
@@ -78,6 +124,11 @@ try {
           const actual=await page.$eval('#'+id, el=>el.value);
           assert.equal(actual,String(expected),route+' field '+id);
         }
+        for (const [id,expected] of Object.entries(disabledButtons)) {
+          const actual=await page.$eval('#'+id, el=>el.disabled);
+          assert.equal(actual,expected,route+' control '+id);
+        }
+        if (route === "co2-ventilation") assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),"Ventilation must not overflow the viewport");
         console.log(route+' at '+width+'px: known-answer checks passed');
       } catch (error) {
         failures.push(new Error(route+' at '+width+'px: '+error.message,{cause:error}));

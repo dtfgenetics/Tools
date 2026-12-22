@@ -47,6 +47,7 @@ try{
  await page.waitForSelector('#vout .vpd-main',{timeout:15000});
  const initial=await page.$eval('#vout',node=>node.innerText);
  assert.match(initial,/Leaf VPD/);
+ assert.match(await page.$eval('#vout .leaf-basis',el=>el.innerText),/Estimated leaf temperature: air temperature adjusted/);
  const match=initial.match(/([0-9]+\.[0-9]+) kPa/);
  assert.ok(match,'Calculated leaf VPD should have a numeric reading');
  assert.ok(Math.abs(Number(match[1])-1.15)<0.04,'26 °C, 60% RH, 25 °C leaf should yield ~1.15 kPa');
@@ -85,9 +86,14 @@ try{
  assert.ok(Math.abs(Number(await page.$eval('#offset',el=>el.value))+1.8)<0.15);
  await page.select('#unit','c');
  assert.ok(Math.abs(Number(await page.$eval('#temp',el=>el.value))-26)<0.15);
+ await page.select('#leafMode','same');
+ assert.match(await page.$eval('#vout .leaf-basis',el=>el.innerText),/assumed equal to air temperature/);
  await page.select('#leafMode','measured');
+ await page.$eval('#leafMeasured',el=>{el.value='24';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ assert.match(await page.$eval('#vout .leaf-basis',el=>el.innerText),/Measured leaf temperature: uses the reading/);
  await page.$eval('#leafMeasured',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.match(await page.$eval('#vout',el=>el.textContent),/valid measured leaf temperature/);
+ assert.equal(await page.$('#vout .leaf-basis'),null,'Invalidate the previous leaf-temperature source when the reading is missing');
  await page.select('#leafMode','offset');
  
  assert.deepEqual(chartRequests,[],'Opening and using the calculator must not download logger-chart assets');

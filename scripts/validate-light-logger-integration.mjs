@@ -13,14 +13,16 @@ for(const token of [
   'id="exportLightLog"',
   'LIGHT_LOG_KEY=\'thc-light-lab-time-log-v1\'',
   'timeSeriesStats(rows',
-  'integrateTimeSeries(rows',
-  'scale:1e-6',
+  'quality=lightLogQuality(rows',
+  'quality.estimatedRecordedSpanDose',
+  'classifyLightLogRow(x)',
+  'Repeat displayed estimate (not live)',
   'slice(-2000)',
   'csvTable([',
   '/assets/vendor/uplot-1.6.32.min.js',
   '/assets/vendor/uplot-1.6.32.min.css',
   'measurement bases are kept separate',
-  'not automatically a full-day DLI'
+  'It is not measured full-day DLI'
 ]) assert.ok(html.includes(token),'Light Lab logger integration missing '+token);
 assert.match(html,/x=>x\.basis===logMeasurementType\.value/);
 assert.match(html,/clearInterval\(lightAutoTimer\)/);

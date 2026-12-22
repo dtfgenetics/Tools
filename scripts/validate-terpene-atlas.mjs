@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import {loadAtlasDatasets} from '../site/public-route-patch/terpene-atlas/terpene-data-loader-v1.mjs';
+import {validateProfile,populationComparisonAllowed,resolveProfileMeasurement,analyteComparisonAllowed} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {normalizeTerpeneQuery,buildTerpeneSearchIndex,searchTerpenes} from '../site/public-route-patch/terpene-atlas/terpene-search-v1.mjs';
+
+import {runTerpeneV2Cases} from './terpene-data-v2-cases.mjs';
 
 const root = process.cwd();
 const sourceRoot = path.join(root, 'site/public-route-patch/terpene-atlas');
@@ -13,6 +17,10 @@ const requiredFiles = [
   'terpene-atlas-v1.css',
   'terpene-atlas-v1.js',
   'terpene-search-v1.mjs',
+  'terpene-profile-v1.mjs',
+  'terpene-data-loader-v1.mjs',
+  'terpene-model-viewer-v1.mjs',
+  'data/terpene-models-v1.json',
   'data/terpene-schema-v1.json',
   'data/sources-v1.json',
   'data/terpene-catalog-v1.json',
@@ -171,7 +179,7 @@ for (const token of ['/terpene-atlas/terpene-atlas-v1.css','/terpene-atlas/terpe
 }
 
 const runtime = fs.existsSync(path.join(sourceRoot,'terpene-atlas-v1.js')) ? fs.readFileSync(path.join(sourceRoot,'terpene-atlas-v1.js'),'utf8') : '';
-for (const token of ['terpene-catalog-v1.json','sources-v1.json','population-summary-v1.json','sample-profiles-v1.json','row-level profiles unavailable in current source','renderWheel','renderFactors','renderEvidenceSafety','renderPopulation','renderImportedProfile','showCompound','catalogState','scopeBoundary',"URLSearchParams(location.search).get('compound')",'history.replaceState','renderSources','renderCompare','syncCompareUrl','Formula-derived molar mass','Formula-derived DBE','formulaDerivedProperties','calculated from molecular formula','Measured population','No PubChem CID assigned','identity resolution and occurrence evidence','Atlas population context','Population context is descriptive','never converts laboratory units','canComparePopulation',"params.get('compareA')","params.get('compareB')",'data-copy-compare','data-result-count','downloadableCompoundRecord','downloadCompoundRecord','data-download-compound','Structure & identifiers','No structure authority resolved.','rest/pug/compound/cid/','PubChem CID','InChIKey','cache:\'no-store\'']) {
+for (const token of ['terpene-catalog-v1.json','sources-v1.json','population-summary-v1.json','sample-profiles-v1.json','row-level profiles unavailable in current source','renderWheel','renderFactors','renderEvidenceSafety','renderPopulation','renderImportedProfile','showCompound','catalogState','scopeBoundary',"URLSearchParams(location.search).get('compound')",'history.replaceState','renderSources','renderCompare','syncCompareUrl','Formula-derived molar mass','Formula-derived DBE','formulaDerivedProperties','calculated from molecular formula','Measured population','No PubChem CID assigned','identity resolution and occurrence evidence','Atlas population context','Population context is descriptive','never converts laboratory units','canComparePopulation',"params.get('compareA')","params.get('compareB')",'data-copy-compare','data-result-count','downloadableCompoundRecord','downloadCompoundRecord','data-download-compound','bindMolecularViewer','data-model-viewer','Structure & identifiers','No structure authority resolved.','rest/pug/compound/cid/','PubChem CID','InChIKey','cache:\'no-store\'']) {
   if (!runtime.includes(token)) errors.push(`Terpene Atlas runtime missing contract: ${token}`);
 }
 
@@ -196,6 +204,53 @@ if (catalog?.compounds) {
   ];
   for (const [name,check] of tests) if(!check()) errors.push(`Terpene search regression: ${name}`);
 }
+
+const fixture={"sampleId":"test","displayName":"test","source":"test source","matrix":"inflorescence","method":"GC-MS","unit":"ppm","basis":"dry mass","measurements":[{"compoundId":"beta-myrcene","value":0}]};
+const limoneneBare=resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'limonene'},catalogById,normalization);
+const limoneneExplicit=resolveProfileMeasurement({reportedName:'(+)-limonene'},catalogById,normalization);
+const profileChecks=[
+['bare limonene stays partial',()=>limoneneBare.identityResolution==='partial'],
+['conflicting labels blocked',()=>resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'linalool'},catalogById,normalization).mode==='conflicting-identity'],
+['unknown reported label not resolved',()=>resolveProfileMeasurement({compoundId:'d-limonene',reportedName:'unknown lab name'},catalogById,normalization).identityResolution==='unresolved'],
+['explicit limonene resolved',()=>limoneneExplicit.identityResolution==='resolved'],
+['bare comparison blocked',()=>!analyteComparisonAllowed(limoneneBare,{compoundId:'d-limonene',reportedName:'(+)-limonene'},catalogById,normalization)],
+['ambiguous population blocked',()=>!analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene',reportedName:'limonene'},catalogById,normalization)],
+['compatible resolved comparison',()=>analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene',reportedName:'(R)-limonene'},catalogById,normalization)],
+['missing population label blocked',()=>!analyteComparisonAllowed(limoneneExplicit,{compoundId:'d-limonene'},catalogById,normalization)],
+["measured zero",()=>validateProfile(fixture).length===0],
+["non-object",()=>validateProfile(null).length>0],
+["non-array",()=>validateProfile({...fixture,measurements:{}}).length>0],
+["null row",()=>validateProfile({...fixture,measurements:[null]}).length>0],
+["negative",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:-1}]}).length>0],
+["numeric string",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:'1'}]}).length>0],
+["infinity",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:Infinity}]}).length>0],
+["below LOD",()=>validateProfile({...fixture,measurements:[{compoundId:'x',qualifier:'below-LOD',lod:1}]}).length===0],
+["censored zero",()=>validateProfile({...fixture,measurements:[{compoundId:'x',qualifier:'not-tested',value:0}]}).length>0],
+["invalid limit ordering",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:1,lod:3,loq:2}]}).length>0],
+["duplicate",()=>validateProfile({...fixture,measurements:[{compoundId:'x',value:1},{compoundId:'x',value:2}]}).length>0],
+["percent bound",()=>validateProfile({...fixture,unit:'percent-w-w',measurements:[{compoundId:'x',value:101}]}).length>0],
+["missing source",()=>validateProfile({...fixture,source:{}}).length>0],
+["matching population metadata",()=>populationComparisonAllowed(fixture,fixture)],
+["matrix mismatch",()=>!populationComparisonAllowed(fixture,{...fixture,matrix:'extract'})],
+["method unknown",()=>!populationComparisonAllowed(fixture,{...fixture,method:undefined})],
+["basis unknown",()=>!populationComparisonAllowed(fixture,{...fixture,basis:undefined})]
+];
+for(const [name,check] of profileChecks)if(!check())errors.push('Sample profile regression: '+name);
+for(const profile of profiles?.profiles||[])for(const error of validateProfile(profile))errors.push('Stored profile: '+error);
+// Dataset isolation regressions run in the canonical gate.
+const loaderSpec={core:{path:'core',valid:x=>Array.isArray(x.items)},optional:{path:'optional',valid:x=>Array.isArray(x.items)}};
+const loaderGood={items:[1]},loaderEmpty={items:[]};
+const loaderCases=[
+  ['successful datasets',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>loaderGood);return r.data.core===loaderGood&&r.data.optional===loaderGood&&Object.keys(r.failures).length===0;}],
+  ['optional HTTP failure',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>{if(p==='optional')throw Error('HTTP 503');return loaderGood;});return r.data.core===loaderGood&&!r.data.optional&&r.failures.optional==='HTTP 503';}],
+  ['invalid optional shape',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>p==='optional'?{}:loaderGood);return !!r.data.core&&!r.data.optional&&!!r.failures.optional;}],
+  ['empty valid data distinct from failure',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>loaderEmpty);return r.data.optional.items.length===0&&!r.failures.optional;}],
+  ['required data failure retained',async()=>{const r=await loadAtlasDatasets(loaderSpec,async p=>{if(p==='core')throw Error('offline');return loaderGood;});return !r.data.core&&!!r.data.optional&&r.failures.core==='offline';}],
+  ['malformed null data',async()=>{const r=await loadAtlasDatasets(loaderSpec,async()=>null);return Object.keys(r.data).length===0&&Object.keys(r.failures).length===2;}]
+];
+for(const [name,check] of loaderCases)if(!await check())errors.push('Terpene data loading regression: '+name);
+
+for(const result of runTerpeneV2Cases())if(!result.pass)errors.push('V2 scientific contract: '+result.name+(result.error?' — '+result.error:''));
 
 if (errors.length) {
   console.error(`Terpene Atlas validation failed with ${errors.length} issue(s):`);

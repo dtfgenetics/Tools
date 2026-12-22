@@ -26,19 +26,74 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private EditText ambientHours;
     private TextView ambientPhoton;
     private double lastAmbientLux=Double.NaN,ambientMaximum=Double.NaN;
-    private long lastAmbientNs=-1;
+    private long lastAmbientNs=-1,lastAmbientObservedNs=-1,previousAmbientHardwareNs=-1;
+    private SensorEventListener pendingAmbient;
+    private long ambientRequestedNs;
+    private final Runnable nextAmbient=()->requestAmbientState();
+    private final Runnable ambientWatchdog=()->{
+        clearAmbientRequest();
+        invalidateAmbient("Ambient sensor did not respond. Retrying.");
+        if(this.visible)this.ambientTimer.postDelayed(nextAmbient,500);
+    };
     private final Handler ambientTimer=new Handler(Looper.getMainLooper());
     private final Runnable ambientRefresh=new Runnable(){public void run(){
         if(!visible)return;
+        if(lastAmbientObservedNs>=0&&SystemClock.elapsedRealtimeNanos()-lastAmbientObservedNs>=2_000_000_000L)invalidateAmbient("Ambient sensor state expired.");
         renderAmbientPhoton();ambientTimer.postDelayed(this,500);
     }};
     private void renderAmbientPhoton(){
         if(ambientPhoton==null)return;
-        Double estimate=AmbientPhotonEstimate.ppfd(lastAmbientLux,lastAmbientNs,SystemClock.elapsedRealtimeNanos(),ambientMaximum,ambientSpectrum.getSelectedItemPosition());
-        if(estimate==null){ambientPhoton.setText("PPFD estimate unavailable: select a supported spectrum and expose the sensor to light. Stale or saturated samples are rejected.");return;}
+        Double estimate=AmbientPhotonEstimate.ppfdFromState(lastAmbientLux,lastAmbientNs,lastAmbientObservedNs,SystemClock.elapsedRealtimeNanos(),ambientMaximum,ambientSpectrum.getSelectedItemPosition());
+        if(estimate==null){ambientPhoton.setText("PPFD estimate unavailable: select a supported spectrum and expose the sensor to light. Stale or saturated state observations are rejected.");return;}
         double hours;try{hours=Double.parseDouble(ambientHours.getText().toString());}catch(Exception e){hours=Double.NaN;}
         Double dli=AmbientPhotonEstimate.dli(estimate,hours);
         ambientPhoton.setText(String.format(Locale.US,"Estimated PPFD: %.1f µmol/m²/s\nEstimated stable-light DLI: %s\nSource-based lux conversion; phone accuracy unverified. Not reference-calibrated or measured full-day dose.",estimate,dli==null?"enter 1–24 light hours":String.format(Locale.US,"%.2f mol/m²/day",dli)));
+    }
+    // Read-only, UI-thread diagnostic snapshot; preserves real hardware and observation clocks.
+    long[] ambientStateTiming(){
+        return new long[]{lastAmbientNs,lastAmbientObservedNs};
+    }
+    private void clearAmbientRequest(){
+        ambientTimer.removeCallbacks(ambientWatchdog);
+        if(sensors!=null&&pendingAmbient!=null)sensors.unregisterListener(pendingAmbient);
+        pendingAmbient=null;
+    }
+    private void invalidateAmbient(String message){
+        lastAmbientNs=-1;lastAmbientObservedNs=-1;lastAmbientLux=Double.NaN;ambientMaximum=Double.NaN;
+        if(ambient!=null)ambient.setText(message);
+        renderAmbientPhoton();
+    }
+    private void requestAmbientState(){
+        if(!visible)return;
+        clearAmbientRequest();
+        Sensor light=sensors==null?null:sensors.getDefaultSensor(Sensor.TYPE_LIGHT);
+        if(light==null){invalidateAmbient("Ambient sensor unavailable");return;}
+        ambientRequestedNs=SystemClock.elapsedRealtimeNanos();
+        pendingAmbient=new SensorEventListener(){
+            @Override public void onSensorChanged(SensorEvent e){
+                if(!visible||pendingAmbient!=this||e.sensor!=light||e.values.length==0)return;
+                long now=SystemClock.elapsedRealtimeNanos();
+                if(!AmbientPhotonEstimate.stateAccepted(ambientRequestedNs,now,e.timestamp,previousAmbientHardwareNs))return;
+                double lux=e.values[0],maximum=light.getMaximumRange();
+                clearAmbientRequest();
+                previousAmbientHardwareNs=e.timestamp;
+                if(!Double.isFinite(lux)||lux<0||!Double.isFinite(maximum)||maximum<=0||lux>=maximum*.99){
+                    invalidateAmbient("Ambient sensor saturated or invalid");
+                }else{
+                    lastAmbientLux=lux;ambientMaximum=maximum;lastAmbientNs=e.timestamp;lastAmbientObservedNs=now;
+                    ambient.setText(String.format(Locale.US,"Current hardware state: %.2f lx (uncalibrated; event age %.1f s)",lux,(now-e.timestamp)/1e9));
+                    renderAmbientPhoton();
+                }
+                if(visible)ambientTimer.postDelayed(nextAmbient,500);
+            }
+            @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
+        };
+        // A fresh listener request can receive the OS's last on-change state.
+        // The original hardware timestamp is never replaced with callback time.
+        if(!sensors.registerListener(pendingAmbient,light,SensorManager.SENSOR_DELAY_NORMAL,ambientTimer)){
+            clearAmbientRequest();invalidateAmbient("Ambient sensor registration failed.");return;
+        }
+        ambientTimer.postDelayed(ambientWatchdog,2000);
     }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final RawWorker rawWorker=new RawWorker();
@@ -116,6 +171,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         long minExposure, maxExposure, lastTimestamp=-1;
         LiveRawEngine engine=new LiveRawEngine();
         NativeReferenceProfile profile;
+        S8SpectralDemo s8Demo;
+        String s8DemoUnavailable;
         LightSession lightSession;
         DailyDose daily;
         String station,corpusHash,dailyId;
@@ -140,21 +197,27 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Button website=new Button(this);website.setText("Open website with phone sensor");body.addView(website);
         website.setOnClickListener(v->startActivity(new Intent(this,WebsiteMeterActivity.class)));
         text(body,"Free offline light meter • experimental",16);
-        ambient=text(body,"Ambient sensor: —",18); level=text(body,"Tilt: —",18);
+        ambient=text(body,"Ambient sensor: —",18); ambient.setTag("light-lab-ambient-state"); level=text(body,"Tilt: —",18);
         text(body,"Automatic lux-based PPFD estimate · optional",20);
         text(body,"Choose your light type. The phone reads the light automatically. Keep its light sensor uncovered at plant height. Results are estimates; red/blue and unknown lights need reference calibration.",14);
-        ambientSpectrum=new Spinner(this);
+        ambientSpectrum=new Spinner(this);ambientSpectrum.setTag("light-lab-ambient-spectrum");
         ambientSpectrum.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Choose light type","Sunlight / daylight","Fluorescent (cool white)","HPS / sodium (standard)","HPS / sodium (double-ended)","Metal halide","Ceramic metal halide (4200 K)","Ceramic metal halide (3100 K)","White LED — warm (around 3000 K)","White LED — neutral (around 4000 K)","White LED — cool (around 6500 K)","Red/blue LED or other — calibration needed"}));body.addView(ambientSpectrum);
         text(body,"Light hours per day (for estimated DLI)",14);
-        ambientHours=new EditText(this);ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
-        ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);
+        ambientHours=new EditText(this);ambientHours.setTag("light-lab-ambient-hours");ambientHours.setInputType(8194);ambientHours.setText("18");body.addView(ambientHours);
+        ambientPhoton=text(body,"Waiting for a fresh sensor sample and spectrum selection.",18);ambientPhoton.setTag("light-lab-ambient-photon");
         liveReading=text(body,"Live signal: unavailable",25);
         text(body,"Physical units require a validated reference profile. Hardware lux is uncalibrated.",14);
         capabilityStatus=text(body,"Checking measurement sources…",14);
+        Button deviceInventory=new Button(this);deviceInventory.setText("Share device and sensor specifications");body.addView(deviceInventory);
+        deviceInventory.setOnClickListener(v->{try{
+            JSONObject report=DeviceInventory.collect(cameras,sensors,getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE));
+            Intent share=new Intent(Intent.ACTION_SEND);share.setType("text/plain");share.putExtra(Intent.EXTRA_TEXT,report.toString());
+            startActivity(Intent.createChooser(share,"Share hardware metadata (not calibration)"));
+        }catch(Exception e){new AlertDialog.Builder(this).setTitle("Device inventory unavailable").setMessage("Hardware metadata could not be read: "+e.getClass().getSimpleName()).setPositiveButton("OK",null).show();}});
         sourceRecommendation=new Button(this);sourceRecommendation.setText("Choose recommended measurement source");body.addView(sourceRecommendation);sourceRecommendation.setOnClickListener(v->chooseRecommendedSource());
         choice=new Spinner(this); body.addView(choice);
         live=new Button(this);live.setText("Start live meter");body.addView(live);live.setOnClickListener(v->{pendingPair=null;pendingProfile=null;requestedTemporal=false;requestedLive=true;requestedBurst=false;begin();});
-        experimental=new Button(this);experimental.setText("Start reference-calibrated estimate");body.addView(experimental);
+        experimental=new Button(this);experimental.setText("Start experimental reference lux");body.addView(experimental);
         experimental.setOnClickListener(v->startExperimental());
         sessionReading=text(body,"Session: no accepted reference estimates",16);
         heldReading=text(body,"Held snapshot: none",14);
@@ -235,7 +298,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             if(report==null)return; Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,report); startActivity(Intent.createChooser(i,"Export sensor statistics"));
         });
         LinearLayout lab=section(body,"Reference calibration laboratory");
-        text(lab,"Collect at least 3 fit points and 5 independent holdout points with a calibrated reference meter. Experimental estimates require a passing local holdout screen and matching setup.",14);
+        text(lab,"Collect at least 3 fit points and 5 independent holdout points with a calibrated reference meter. Photon corpora are evidence only; absolute PPFD remains unavailable. Experimental lux requires a passing local holdout and matching setup.",14);
         calibrationStatus=text(lab,"Loading calibration draft…",16);
         draft=new CalibrationDraft(getSharedPreferences("light_lab_calibration",MODE_PRIVATE));
         calibrationSetup=new Button(this);calibrationSetup.setText("New calibration setup");lab.addView(calibrationSetup);
@@ -258,9 +321,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 CameraCharacteristics c=cameras.getCameraCharacteristics(id);
                 Integer facing=c.get(CameraCharacteristics.LENS_FACING);
                 MeasurementCapabilities capability=AndroidCapabilityDetector.detect(c,hasAmbient,hasBle);capabilityByCamera.put(id,capability);
-                if(preferred<0&&capability.live)preferred=labels.size();
+                if(capability.live&&(preferred<0||S8ReferenceQualification.isCandidate(Build.MANUFACTURER,Build.DEVICE,id,true)))preferred=labels.size();
                 labels.add(id+" • "+(Objects.equals(facing,CameraCharacteristics.LENS_FACING_FRONT)?"front":Objects.equals(facing,CameraCharacteristics.LENS_FACING_BACK)?"back":"other")
-                    +" • "+(capability.live?"live RAW candidate":capability.diagnostic?"RAW diagnostics only":"RAW unsupported"));
+                    +" • "+(capability.live?"live RAW candidate":capability.diagnostic?"RAW diagnostics only":"RAW unsupported")
+                    +(S8ReferenceQualification.isCandidate(Build.MANUFACTURER,Build.DEVICE,id,capability.live)?" • S8 synthetic demo candidate":""));
             }
             choice.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,labels)); if(preferred>=0)choice.setSelection(preferred);
             choice.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onItemSelected(AdapterView<?> p,View v,int position,long id){refreshSourceControls();}public void onNothingSelected(AdapterView<?> p){refreshSourceControls();}});
@@ -295,26 +359,26 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void refreshSourceControls(){
         if(capabilityStatus==null||draft==null||dailyStart==null)return;
         MeasurementCapabilities selected=selectedCapabilities();
-        boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile);
-        MeasurementCapabilities reference=matching?capabilityByCamera.get(screenedProfile.camera):null;
+        boolean idle=run==null&&!importingCorpus,matching=matchingProfile(screenedProfile)&&"lux".equals(screenedProfile.basis);
         if(spatialCapture!=null){spatialCapture.setEnabled(idle&&selected.live);spatialTiles.setEnabled(idle&&selected.live);}
         if(darkSpatialCapture!=null)darkSpatialCapture.setEnabled(idle&&selected.live);
         if(darkPairCapture!=null)darkPairCapture.setEnabled(idle&&selected.live);
         capture.setEnabled(idle&&selected.diagnostic);live.setEnabled(idle&&selected.live);temporalCapture.setEnabled(idle&&selected.live);
-        experimental.setEnabled(idle&&matching);dailyStart.setEnabled(idle&&matching&&reference.stationary&&!"lux".equals(screenedProfile.basis));
+        experimental.setEnabled(idle&&matching);dailyStart.setEnabled(false);
         calibrationCapture.setEnabled(idle&&!importingCorpus&&selected.live&&draft.canCapture());
         boolean anyLive=capabilityByCamera.values().stream().anyMatch(c->c.live);
         boolean anyDiagnostic=capabilityByCamera.values().stream().anyMatch(c->c.diagnostic);
         sourceRecommendation.setEnabled(idle&&(matching||anyLive||hasAmbient||anyDiagnostic||selected.ble));
-        capabilityStatus.setText("Available sources (metadata only)\n"+(matching?"Reference profile: compatible metadata; confirm setup before use":"Reference profile: none compatible or passing holdout")+
+        capabilityStatus.setText("Available sources (metadata only)\n"+(matching?"Lux reference profile: compatible metadata; confirm setup before use":"Lux reference profile: none compatible or passing holdout")+
             "\nCamera: "+(anyLive?"live RAW candidate":anyDiagnostic?"diagnostics only":"unsupported")+
             "\nHardware lux: "+(hasAmbient?"available, uncalibrated":"unavailable")+
             "\nExternal BLE: "+(selected.ble?"discovery available; instrument required":"unavailable")+
-            "\n"+(matching&&reference.stationary&&!"lux".equals(screenedProfile.basis)?"Stationary photon dose: candidate":"Stationary photon dose: unavailable"));
+            "\n"+"Stationary photon dose: unavailable pending physical authorization");
     }
     private void chooseRecommendedSource(){
         if(run!=null)return;
-        if(matchingProfile(screenedProfile)){startExperimental();return;}
+        if(matchingProfile(screenedProfile)&&"lux".equals(screenedProfile.basis)){startExperimental();return;}
+        for(int i=0;i<ids.length;i++){MeasurementCapabilities c=capabilityByCamera.get(ids[i]);if(c!=null&&S8ReferenceQualification.isCandidate(Build.MANUFACTURER,Build.DEVICE,ids[i],c.live)){choice.setSelection(i);output.setText("S8 camera 0 selected. Tap Start live meter for uncalibrated RAW and synthetic spectral demo.");return;}}
         for(int i=0;i<ids.length;i++){MeasurementCapabilities c=capabilityByCamera.get(ids[i]);if(c!=null&&c.live){choice.setSelection(i);output.setText("Live relative RAW is recommended. Tap Start live meter. No calibrated photon units.");return;}}
         if(hasAmbient){output.setText("Use the hardware lux reading above. It is not PPFD and cannot establish photon dose.");return;}
         for(int i=0;i<ids.length;i++){MeasurementCapabilities c=capabilityByCamera.get(ids[i]);if(c!=null&&c.diagnostic){choice.setSelection(i);output.setText("RAW diagnostics only. Open Advanced capture settings; live reference measurement is unsupported.");return;}}
@@ -322,12 +386,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         output.setText("No supported measurement source detected.");
     }
     private static boolean has(CameraCharacteristics c,int cap){int[] a=c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);if(a!=null)for(int v:a)if(v==cap)return true;return false;}
-    @Override protected void onResume(){super.onResume();visible=true;lastAmbientNs=-1;ambientTimer.removeCallbacks(ambientRefresh);ambientTimer.post(ambientRefresh); register(Sensor.TYPE_LIGHT,ambient);register(Sensor.TYPE_GRAVITY,level);}
+    @Override protected void onResume(){super.onResume();visible=true;previousAmbientHardwareNs=-1;invalidateAmbient("Waiting for hardware sensor state");ambientTimer.removeCallbacksAndMessages(null);ambientTimer.post(ambientRefresh);ambientTimer.post(nextAmbient);register(Sensor.TYPE_GRAVITY,level);}
     private void register(int type,TextView label){Sensor s=sensors==null?null:sensors.getDefaultSensor(type);if(s==null||!sensors.registerListener(this,s,SensorManager.SENSOR_DELAY_UI))label.setText(type==Sensor.TYPE_LIGHT?"Ambient sensor unavailable":"Gravity sensor unavailable");}
-    @Override protected void onPause(){visible=false;ambientTimer.removeCallbacks(ambientRefresh);lastAmbientNs=-1;ambientPhoton.setText("PPFD estimate paused");if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
+    @Override protected void onPause(){visible=false;ambientTimer.removeCallbacksAndMessages(null);clearAmbientRequest();invalidateAmbient("Ambient sensor: paused");ambientPhoton.setText("PPFD estimate paused");if(externalMeter!=null)externalMeter.stop("External meter disconnected on pause.");if(sensors!=null)sensors.unregisterListener(this);ambient.setText("Ambient sensor: paused");level.setText("Tilt: paused");if(run!=null)finish(run,"Capture interrupted");super.onPause();}
     @Override public void onSensorChanged(SensorEvent e){
         if(!visible)return;
-        if(e.sensor.getType()==Sensor.TYPE_LIGHT&&e.values.length>0){float v=e.values[0];lastAmbientLux=v;lastAmbientNs=e.timestamp;ambientMaximum=e.sensor.getMaximumRange();renderAmbientPhoton();ambient.setText(MeasurementCapabilities.ambientReadingValid(v,e.timestamp,SystemClock.elapsedRealtimeNanos())?"Last hardware report: "+v+" lx (uncalibrated)":"Ambient reading unavailable");}
         if(e.sensor.getType()==Sensor.TYPE_GRAVITY&&e.values.length>=3){double x=e.values[0],y=e.values[1],z=e.values[2],norm=Math.sqrt(x*x+y*y+z*z);if(norm>0&&Double.isFinite(norm))level.setText(String.format(Locale.US,"Plane tilt: %.1f°",Math.toDegrees(Math.acos(Math.min(1,Math.abs(z)/norm)))));}
     }
     @Override public void onAccuracyChanged(Sensor s,int a){}
@@ -338,7 +401,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if(!externalMeter.permitted()){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},44);externalStatus.setText("Grant nearby-device access, then tap Find again.");return;}
         externalMeter.discover();
     }
-    @Override protected void onDestroy(){activityDestroyed=true;importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
+    @Override protected void onDestroy(){activityDestroyed=true;visible=false;ambientTimer.removeCallbacksAndMessages(null);clearAmbientRequest();importWorker.shutdownNow();if(run!=null)finish(run,"Activity destroyed");rawWorker.close();super.onDestroy();}
     private void begin(){
         int spatial=requestedSpatial;requestedSpatial=0;boolean dark=requestedDarkSpatial;requestedDarkSpatial=false;boolean darkPair=requestedDarkPair;requestedDarkPair=false;
         if(importingCorpus){output.setText("Finish calibration import review first.");return;}
@@ -392,6 +455,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 if(cfa==null||cfa<0||cfa>3)throw new IllegalArgumentException("Live meter requires a supported Bayer pattern");
             }
             r.fullArrayParityAligned=full!=null&&full.equals(r.size);
+            if(r.continuous&&r.profile==null&&S8ReferenceQualification.isCandidate(Build.MANUFACTURER,Build.DEVICE,r.id,capability.live)){
+                Integer cfa=r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
+                Integer level=r.chars.get(CameraCharacteristics.SENSOR_INFO_WHITE_LEVEL);
+                if(r.fullArrayParityAligned&&cfa!=null&&level!=null&&S8ReferenceQualification.supportsDemo(Build.MANUFACTURER,Build.DEVICE,r.id,true,cfa,level)){
+                    try{r.s8Demo=S8DemoAssets.load(getAssets());}
+                    catch(Exception invalid){r.s8DemoUnavailable="Bundled synthetic profile missing or invalid";}
+                }else r.s8DemoUnavailable="S8 metadata does not match demo RGGB/white-level assumptions";
+            }
             if(r.profile!=null&&(!r.profile.camera.equals(r.id)||r.profile.requestedIso!=r.sensitivity||r.profile.requestedExposure!=r.exposure||r.profile.width!=r.size.getWidth()||r.profile.height!=r.size.getHeight()||!r.profile.fingerprint.equals(Build.FINGERPRINT)))throw new IllegalArgumentException("Profile does not match selected camera, firmware or fixed exposure settings");
             r.target=r.darkPair?2:r.temporal?64:(requestedBurst||r.pair!=null)?10:1;
             run=r;capture.setEnabled(false);temporalCapture.setEnabled(false);live.setEnabled(false);choice.setEnabled(false);iso.setEnabled(false);micros.setEnabled(false);burst.setEnabled(false);autoExposure.setEnabled(false);stop.setEnabled(true);share.setEnabled(false);report=null;latestEstimate=null;hold.setEnabled(false);historyButton.setEnabled(false);heldReading.setText("Held snapshot: none");sessionReading.setText("Session: no accepted reference estimates");liveReading.setText("Live signal: unavailable");output.setText("Opening camera…");updateCalibrationControls();renderGrid();
@@ -503,6 +574,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 try{
                     Image.Plane plane=image.getPlanes()[0];
                     if(r.spatialTiles>0)spatialResult=r.darkSpatial?SpatialRawStats.analyzeDark(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles):SpatialRawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles);
+                    else if(r.s8Demo!=null)stats=RawStats.analyzeCentered(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
                     else stats=RawStats.analyze(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level);
                     if(r.darkPair){
                         if(seq==1)first=DarkPairStats.snapshot(plane.getBuffer(),width,height,plane.getRowStride(),plane.getPixelStride(),level,black,r.spatialTiles,gain,exposure,ts,spatialResult.rawSha256,Runtime.getRuntime().maxMemory());
@@ -635,16 +707,24 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }else{
             LiveRawEngine.Reading reading=r.engine.accept(stats.mean,stats.clippedFraction,black,white,exposure,gain);
             if(reading.state==LiveRawEngine.State.OK){
-                StringBuilder value=new StringBuilder("Relative counts/s • fixed ISO ").append(gain).append("\n");
+                StringBuilder value=new StringBuilder(r.s8Demo==null?"Relative counts/s • fixed ISO ":"Center-weighted relative counts/s • fixed ISO ").append(gain).append("\n");
                 for(int i=0;i<4;i++)value.append(String.format(Locale.US,"Site %d: %.0f%s",i,reading.mean[i],i==3?"":"\n"));
                 value.append(String.format(Locale.US,"\n%d frames • %s",reading.count,reading.count<(r.profile==null?5:10)?"collecting":reading.stable?"stable (provisional)":"variable"));
+                if(r.s8Demo!=null){
+                    value.append("\nSYNTHETIC_FIXTURE • demo only; not measured phone sensitivity");
+                    S8SpectralDemo.Estimate demo=white==1023?r.s8Demo.fromRggb(reading):null;
+                    if(demo==null)value.append("\nRelative photon index unavailable: waiting for stable matching RAW");
+                    else if(!demo.acceptable())value.append(String.format(Locale.US,"\nRelative photon index withheld: RGB model residual %.1f%%",100*demo.relativeResidual));
+                    else value.append(String.format(Locale.US,"\nDemo relative photon index: %.3g (a.u.)\nRGB model residual: %.2f%% (not accuracy)",demo.relativePhotonIndex,100*demo.relativeResidual));
+                    value.append("\nAbsolute PPFD: unavailable • physical calibration required");
+                }else if(r.s8DemoUnavailable!=null)value.append("\nS8 demo unavailable: ").append(r.s8DemoUnavailable);
                 if(r.profile!=null){
                     Integer cfa=r.chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT);
                     boolean matched=cfa!=null&&r.profile.matches(Build.MANUFACTURER,Build.MODEL,Build.FINGERPRINT,r.id,gain,exposure,white,r.size.getWidth(),r.size.getHeight(),cfa,stats.samples);
                     Double estimate=matched?r.profile.estimate(reading):null;
                     if(!matched)r.engine.reset();
                     if(estimate!=null&&r.lightSession.accept(ts,estimate)){latestEstimate=estimate;hold.setEnabled(true);updateSession(r);if(r.daily!=null)acceptDaily(r,ts,estimate);if(gridRun==r&&grid!=null&&grid.record(ts,estimate,reading.stable,reading.count)){saveGrid();renderGrid();}}else invalidateEstimate(r);
-                    value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
+                    value.append("\n").append(estimate==null?"Experimental estimate unavailable: "+(!matched?"profile mismatch":!reading.stable?"waiting for 10 stable frames":!"lux".equals(r.profile.basis)?"physical photon calibration not authorized":"outside fitted range"):String.format(Locale.US,"Experimental %s: %.1f %s\nNot certified • holdout MAPE %.1f%% (not uncertainty)",r.profile.basis.toUpperCase(Locale.ROOT),estimate,r.profile.unit(),r.profile.fit.mape));
                 }
                 liveReading.setText(value.toString());
             }else{
@@ -702,13 +782,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
         calibrationSetup.setEnabled(idle&&!importingCorpus);calibrationCapture.setEnabled(idle&&!importingCorpus&&draft.canCapture());
         if(calibrationImport!=null)calibrationImport.setEnabled(idle&&!importingCorpus);
         calibrationHoldout.setEnabled(idle&&!importingCorpus&&draft.canBeginHoldout());calibrationExport.setEnabled(idle&&draft.hasDraft());
-        calibrationStatus.setText(draft.description());refreshSourceControls();
+        calibrationStatus.setText(draft.description()+((draft.hasDraft()&&!"lux".equals(draft.basis()))?"\nAbsolute photon authorization unavailable; export evidence for review.":""));refreshSourceControls();
     }
     private void startExperimental(){
         if(run!=null||importingCorpus)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);output.setText("Grant camera access, then confirm the experimental setup again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
+            if(!"lux".equals(p.basis))throw new IllegalArgumentException("Camera photon evidence is not authorization for absolute PPFD.");
             if(!matchingProfile(p))throw new IllegalArgumentException("Reference profile does not match current phone, firmware or supported camera metadata.");
             new AlertDialog.Builder(this).setTitle("Experimental estimate — not certified")
                 .setMessage(p.setup+"\nConfirm the same physical phone, camera, diffuser, spectrum, orientation and fixed settings. Use the reference meter for consequential decisions. Older drafts without full firmware metadata must be recollected.")
@@ -750,7 +831,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }));dialog.show();
     }
     private void chooseGrid(){
-        if(run==null||run.profile==null||!run.continuous||run.daily!=null)return;
+        if(run==null||run.profile==null||!run.continuous||run.daily!=null||!"lux".equals(run.profile.basis))return;
         Run owner=run;
         new AlertDialog.Builder(this).setTitle(grid==null?"Choose measured grid":"Start another grid? The saved snapshot remains in history.")
             .setItems(new String[]{"3 × 3 (9 points)","5 × 5 (25 points)"},(d,w)->{
@@ -760,7 +841,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     private void renderGrid(){
         if(gridRows==null)return;
-        boolean active=run!=null&&run.continuous&&run.profile!=null&&run.daily==null;
+        boolean active=run!=null&&run.continuous&&run.profile!=null&&run.daily==null&&"lux".equals(run.profile.basis);
         newGrid.setEnabled(active);cancelCell.setEnabled(active&&gridRun==run&&grid!=null&&grid.armed()>=0);
         exportGrid.setEnabled(grid!=null&&grid.count()>0);viewGrid3d.setEnabled(grid!=null&&grid.count()>0);
         gridRows.removeAllViews();
@@ -941,11 +1022,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
         new AlertDialog.Builder(this).setTitle("Before / after comparison").setView(scroll).setNegativeButton("Close",null).setPositiveButton("Share JSON",(d,w)->{try{shareGridJson(report);}catch(Exception ex){gridStatus.setText("Comparison export failed");}}).show();
     }
     private void invalidateEstimate(Run r){latestEstimate=null;hold.setEnabled(false);if(r.lightSession!=null)r.lightSession.gap();if(r.daily!=null)r.daily.gap();}
+    private boolean photonDoseAuthorized(){return S8ReferenceQualification.absoluteEnabled();}
     private void startDaily(){
         if(run!=null)return;
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},43);dailyStatus.setText("Grant camera access and start again.");return;}
         try{
             NativeReferenceProfile p=draft.experimentalProfile();
+            if(!photonDoseAuthorized())throw new IllegalArgumentException("Photon dose unavailable pending physical authorization.");
             if("lux".equals(p.basis))throw new IllegalArgumentException("Photon dose requires PPFD or ePPFD reference calibration, not lux.");
             if(!matchingProfile(p)||!capabilityByCamera.get(p.camera).stationary)throw new IllegalArgumentException("Matching reference profile and synchronized camera timestamps required.");
             byte[] hash=java.security.MessageDigest.getInstance("SHA-256").digest(draft.exportCorpus().getBytes(java.nio.charset.StandardCharsets.UTF_8));

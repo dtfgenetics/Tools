@@ -4,6 +4,8 @@ on:
     paths:
       - 'site/public-route-patch/ppfd-chart/**'
       - 'site/public-route-patch/assets/thc-light-lab-optical-v1.mjs'
+      - 'site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs'
+      - 'scripts/test-light-lab-device-policy.mjs'
       - 'scripts/test-light-lab-camera-optical-browser.mjs'
       - 'scripts/test-camera-reference*.mjs'
       - '.github/workflows/light-lab-camera-optical.yml'
@@ -41,6 +43,7 @@ jobs:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node scripts/test-light-lab-device-policy.mjs
           node scripts/test-light-lab-optical.mjs
           node scripts/test-camera-reference.mjs
           node scripts/test-light-lab-camera-optical-browser.mjs

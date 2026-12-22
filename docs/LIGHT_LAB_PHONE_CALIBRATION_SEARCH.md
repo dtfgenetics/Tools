@@ -24,3 +24,11 @@ The initial web-reader access to the host failed, but direct HTTPS succeeded. Th
 | exp_dev_spectacledata.json | 263 | 200bf008667ad11aa4b9f8f7fca230ebbf200570de4e92d6c3293d60539d844e | iOS platform/device survey records; no measured response, lux, PPFD or reference-pair fields in the inspected schema. |
 
 The files do not supply the missing absolute calibration. Their model identifiers must not be interpreted as evidence that Light Lab is calibrated for those models. The physical tests remain necessary, and their acquisition results still need matched reference observations for an optical accuracy claim.
+
+## Follow-up search — December 12, 2026
+
+- [Canopy's current public calibration file](https://raw.githubusercontent.com/waleedrizwan/canopy/main/Core/Sources/CanopyCore/Resources/calibration.json) still contains null phone/signal identifiers and empty `kBase`/`lightTypes` arrays. Its MIT capture implementation does not supply missing coefficients.
+- [LumenLeaf's public README](https://github.com/Lapnito/lumenleaf/blob/main/README.md) describes a similar camera/ALS, diffuser and spectrum flow but explicitly says its implementation and calibration tables are not open source. No calibration tables were acquired or copied. Its advertised accuracy is not Light Lab validation.
+- [Lucassen et al., Smartphone-based measurement of the melanopic daylight efficacy ratio](https://library.imaging.org/admin/apis/public/api/ist/website/downloadArticle/cic/27/1/art00062) provides an illuminance regression for RAW measurements of two selected color patches, tested on three phone models around150–3250lx. The patch geometry, RAW processing and tested models do not match our front-camera BGRA stream. Its fitted constants cannot be enabled as a generic phone calibration.
+
+Next physical runs preserve bounded numeric acquisition diagnostics and test front/rear cameras separately. An accepted window is still only acquisition evidence; absolute calibration requires matching paired references and independent validation.

@@ -20,7 +20,7 @@ try{
  await page.setViewport({width:390,height:844,deviceScaleFactor:1});
  const response=await page.goto(origin+'/ppfd-chart/',{waitUntil:'networkidle2',timeout:30000});
  assert.equal(response?.status(),200,'Light Lab HTML must load');
- await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.includes('Enter valid PPFD'),{timeout:12000});
+ await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.trim().length>0,{timeout:12000});
  const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
  const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
  assert.equal(await page.$eval('#ppfd',el=>el.value),'','No fictional initial PPFD');
@@ -84,7 +84,7 @@ try{
  await page.evaluate(()=>{navigator.mediaDevices.getUserMedia=window.__cameraOriginal});
  // Invalid user input must not silently become a plausible numerical DLI.
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
- assert.match(await page.$eval('#readingOut',el=>el.textContent),/Enter valid PPFD/);
+ assert.match(await page.$eval('#readingOut',el=>el.textContent),/Enter a PPFD reading/);
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
  assert.equal(await page.$eval('#requiredPpfd',el=>el.textContent),'—');
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
@@ -154,13 +154,16 @@ try{
  assert.match(await page.$eval('#scheduleDli',el=>el.textContent),/^27\.4\b/,
    'Three-block schedule should integrate 300×1 + 700×10 + 300×1 PPFD-hours');
  await page.select('#lightPattern','variable');
+ assert.match(await page.$eval('#readingOut',el=>el.textContent),/27\.4.*DLI.*schedule/,
+   'Primary readout and DLI card must use the same selected schedule');
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
 
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'27.4',
    'Variable light model must use schedule rather than stable PPFD input');
  await page.click('#clearSchedule');
- assert.equal(await page.$eval('#dliValue',el=>el.textContent),'invalid',
+ assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—',
    'An incomplete variable schedule must not show a stale previous DLI');
+ assert.match(await page.$eval('#dliCaution',el=>el.textContent),/Complete every schedule block/);
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
  await page.select('#lightPattern','constant');
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'21.6');
@@ -204,6 +207,17 @@ try{
  assert.match(await page.$eval('#calibrationDli',el=>el.textContent),/^21\.6 /);
 
  await gotoView('map');
+ // Existing map data requires explicit confirmation before replacement.
+ const confirmMapAction = async selector => {
+   let message, accepted;
+   const handler = dialog => { message=dialog.message(); accepted=dialog.accept(); };
+   page.once('dialog',handler);
+   try{
+     await page.click(selector);
+     await accepted;
+     assert.match(message??'',/replaces the current map/,'Replacement must ask before discarding a populated map');
+   }finally{page.off('dialog',handler);}
+ };
  await page.click('#sampleMap');
  assert.equal(await page.$eval('#ppfdGrid',el=>el.querySelectorAll('input[aria-label]').length),16);
  assert.match(await page.$eval('#mapProgress',el=>el.textContent),/16 of 16/);
@@ -221,11 +235,11 @@ try{
  assert.match(await page.$eval('#sessionStatus',el=>el.textContent),/valid PPFD reading/,
    'Invalid fill operation should explain what the user needs to supply');
  await page.$eval('#ppfd',el=>{el.value='500';el.dispatchEvent(new Event('input',{bubbles:true}));});
- await page.click('#fillReading');
+ await confirmMapAction('#fillReading');
  assert.equal(await page.$eval('#ppfdGrid',el=>[...el.querySelectorAll('input')].every(i=>i.value==='500')),true,
    'Valid current PPFD must still populate the selected map grid');
 
- await page.click('#clearMap');
+ await confirmMapAction('#clearMap');
  assert.match(await page.$eval('#mapProgress',el=>el.textContent),/0 of 16/);
  const cells=await page.$eval('#ppfdGrid',el=>[...el.querySelectorAll('input')].every(i=>i.value===''));
  assert.equal(cells,true,'Cleared map must clear rendered grid inputs');

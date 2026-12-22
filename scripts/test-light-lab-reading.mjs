@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {normalizeLightReading,snapshotLogFields} from '../site/public-route-patch/assets/thc-light-lab-reading-v1.mjs';
+import {normalizeLightReading,snapshotLogFields,lightLogProvenance,classifyLightLogRow,lightLogQuality} from '../site/public-route-patch/assets/thc-light-lab-reading-v1.mjs';
 // Exercise the actual inline grid resize handler: no spatial reinterpretation.
 {
  const {readFileSync}=await import('node:fs');
@@ -105,3 +105,117 @@ console.log('Reading transfer contract passed: freshness, bounds, provenance, im
  }finally{if(oldDoc===undefined)delete globalThis.document;else globalThis.document=oldDoc;if(oldObserver===undefined)delete globalThis.MutationObserver;else globalThis.MutationObserver=oldObserver;}
 }
 console.log('Guided survey pause/resume, fresh confirmation, and setup-change protection passed.');
+
+// Exercise production report/save handlers, not another copy of their formulas.
+{
+ const {readFileSync}=await import('node:fs');
+ const {runInNewContext}=await import('node:vm');
+ const math=await import('../site/public-route-patch/assets/thc-light-lab-math-v1.mjs');
+ const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ const source=html.slice(html.indexOf('function reportSummary()'),html.indexOf("$('copySummary').addEventListener"));
+ const formatter=[...html.matchAll(/function survey(?:Dli|Hours|Ppfd)Text\(x\)\{[^\n]+\}/g)].map(match=>match[0]).join('\n');
+ let fixture={name:'Regression survey',ppfd:'',hours:'12',lightPattern:'constant',values:[],stats:null};
+ const captured=[],status={textContent:''};let save;
+ const context={...math,snapshot:()=>fixture,stage:{selectedIndex:0,options:[{text:'Growth'}]},method:{selectedIndex:0,options:[{text:'Estimate'}]},
+  sessionStatus:status,currentNumbers:()=>[],readSessions:()=>[],writeSessions:()=>true,refreshSessionMenus:()=>{},mapPoint:value=>math.parseLightValue(value,0,3000),
+  collectManualCultivationMeasurement:x=>captured.push(x),$:()=>({addEventListener:(_,fn)=>{save=fn}})};
+ runInNewContext(formatter+'\n'+source,context);
+ assert.doesNotMatch(context.reportSummary(),/DLI: 0\.0 /,'blank PPFD must not become a measured zero in reports');
+ fixture={...fixture,ppfd:'700',hours:'24',lightPattern:'variable',schedule:[{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}],scheduleStats:{dli:27.36,total:12,validDay:true}};
+ const report=context.reportSummary();assert.match(report,/27\.4 mol/);assert.doesNotMatch(report,/30\.2 mol/,'variable schedule must not report steady-light DLI');
+ assert.match(report,/Photoperiod: 12 h scheduled/);assert.doesNotMatch(report,/Photoperiod: 24 h/);
+ fixture={...fixture,lightPattern:'constant',ppfd:'-1'};assert.doesNotThrow(()=>context.reportSummary(),'invalid inputs must give a useful report status');
+ const handler=html.split('\n').find(line=>line.startsWith("$('saveSession').addEventListener"));
+ runInNewContext(handler,context);
+ fixture={name:'Draft',ppfd:'',hours:'12',values:[],stats:null};save();assert.equal(captured.length,0,'empty survey must not publish zero-valued cultivation data');
+ fixture={...fixture,ppfd:'500',hours:''};save();assert.equal(captured.at(-1).metrics.ppfdUmolM2S,500);assert.equal(captured.at(-1).metrics.dliMolM2Day,null,'missing hours must not publish zero DLI');
+ fixture={...fixture,ppfd:'0',hours:'12'};save();assert.equal(captured.at(-1).metrics.ppfdUmolM2S,0);assert.equal(captured.at(-1).metrics.dliMolM2Day,0,'explicit measured zero remains valid');
+ fixture={...fixture,ppfd:'500',lightPattern:'variable',schedule:[{ppfd:500,hours:12},{ppfd:'',hours:2}]};save();assert.equal(captured.at(-1).metrics.dliMolM2Day,null,'incomplete schedule must not save zero or partial DLI');
+ const print=html.slice(html.indexOf('function updatePrintSummary()'),html.indexOf('function reportSummary()'));
+ let printed='';context.$=()=>({set innerHTML(value){printed=value}});context.escapeHtml=value=>String(value);
+ runInNewContext(print,context);fixture={...fixture,ppfd:'',lightPattern:'constant'};context.updatePrintSummary();assert.match(printed,/unavailable/);assert.doesNotMatch(printed,/0\.0 mol/);
+ const normalizer=html.slice(html.indexOf('function normalizeImportedSurvey('),html.indexOf('function applySession('));
+ const bounded=html.match(/function boundedValue\(v,min,max,fallback\)\{[^\n]+\}/)[0];
+ const helper=html.slice(html.indexOf('function practiceSummary('),html.indexOf('function confirmMapReplacement('));
+ const stats=html.match(/function computeStats\(nums\)\{[^\n]+\}/)[0];
+ runInNewContext([bounded,helper,stats,normalizer].join('\n'),context);
+ const draft={rows:3,cols:3,width:4,depth:4,ppfd:'',hours:'',values:[],lightPattern:'variable',schedule:[{ppfd:'',hours:''}]};
+ const restored=context.normalizeImportedSurvey(draft);assert.ok(restored);assert.equal(restored.ppfd,'');assert.equal(restored.hours,'');assert.equal(restored.schedule.length,1,'partial schedule must not disappear on import');
+ for(const patch of [{ppfd:true},{ppfd:3001},{hours:25},{schedule:[{ppfd:500,hours:25}]},{schedule:Array.from({length:13},()=>({ppfd:500,hours:1}))},{schedule:'invalid'}])assert.equal(context.normalizeImportedSurvey({...draft,...patch}),null);
+ const practiceDraft={...draft,values:['0','0.39',500,'','','','','',''],mapSources:['','repeated','example','','','','','',''],stats:{avg:2900}};
+ const clean=context.normalizeImportedSurvey(practiceDraft);
+ assert.ok(clean.practice.includes('1 example')&&clean.practice.includes('1 copied'));
+ assert.equal(clean.stats.avg,(500+.39)/3,'recalculate imported statistics from the grid');
+ assert.equal(clean.values[0],'0');
+ for(const invalid of [{values:[3200]},{values:[true]},{values:Array(10).fill(300)},{mapSources:['example']},{mapSources:Array(9).fill('bad')},{mapSources:Array(9).fill('example')}]){
+  assert.equal(context.normalizeImportedSurvey({...practiceDraft,...invalid}),null);
+ }
+ fixture={...clean,name:'Demo',ppfd:'525',hours:'12',practice:clean.practice};
+ const countBeforePractice=captured.length;
+ save();
+ assert.equal(captured.length,countBeforePractice,'practice data must not publish to shared cultivation history');
+ assert.match(status.textContent,/Practice survey saved/);
+ assert.match(context.reportSummary(),/Practice map/);
+ context.updatePrintSummary();assert.match(printed,/Practice map/);
+ const csvContext={...context,window:{}};
+ const vendor=readFileSync(new URL('../site/public-route-patch/assets/vendor/papaparse-5.7.0.min.js',import.meta.url),'utf8');
+ runInNewContext(vendor,csvContext);
+ csvContext.window.Papa=csvContext.Papa;
+ const csvCode=html.slice(html.indexOf('function mapCsvLines('),html.indexOf("$('exportCsv').addEventListener"))+
+  html.slice(html.indexOf('function parseMapCsv('),html.indexOf("csvFile.addEventListener('change'"));
+ runInNewContext(csvCode,csvContext);
+ const lines=csvContext.mapCsvLines(clean.values,3,clean.mapSources);
+ const roundTrip=csvContext.parseMapCsv(lines.join('\r\n'));
+ assert.deepEqual(Array.from(roundTrip.values),Array.from(clean.values));
+ assert.deepEqual(Array.from(roundTrip.sources),Array.from(clean.mapSources));
+ assert.equal(csvContext.mapCsvLines(clean.values,3,[])[0],'row,column,ppfd');
+ const legacy='row,column,ppfd\n1,1,0\n3,3,?';
+ assert.equal(csvContext.parseMapCsv(legacy).values[0],'0');
+ assert.equal(csvContext.parseMapCsv(legacy).values[8],'');
+ for(const bad of ['1,1,77','4,1,3001','3,2,true','1,2,0x33','0,1,32','10,1,88','2,2,12,extra']){
+  assert.throws(()=>csvContext.parseMapCsv(legacy+'\n'+bad));
+ }
+ assert.throws(()=>csvContext.parseMapCsv('row,column,ppfd,source\n3,3,25,unknown'));
+ assert.throws(()=>csvContext.parseMapCsv('row,column,ppfd,source\n3,3,,example'));
+ assert.throws(()=>csvContext.parseMapCsv('row,column,garbage\n3,3,25'));
+ assert.ok(html.includes("let schedule=[{ppfd:'',hours:''}]"),'initial schedule must require real inputs, not unlabeled sample readings');
+ let diarySave;const entries=[];context.THC={growlens:{addDiaryEntry:entry=>{entries.push(entry);return {ok:true}}}};
+ context.$=()=>({addEventListener:(_,fn)=>{diarySave=fn}});
+ runInNewContext(html.split('\n').find(line=>line.startsWith("$('saveLightGrowLens').addEventListener")),context);
+ diarySave();assert.equal(entries.length,0,'practice surveys must not become GrowLens diary measurements');
+ fixture={ppfd:'',hours:'12',values:[]};diarySave();assert.equal(entries.length,0,'empty draft must not create a diary measurement');
+ fixture={ppfd:500,hours:'',values:[]};diarySave();assert.match(entries.at(-1).notes,/DLI unavailable/);
+}
+console.log('Survey report and saved-metric validity passed: missing is not zero, selected schedule is authoritative.');
+
+{
+ const manual=(minute,value=500,patch={})=>({at:new Date(Date.UTC(2026,11,15,0,minute)).toISOString(),value,basis:'ppfd',method:'quantum',source:'manual',sourceLabel:'Meter A',provenance:lightLogProvenance('quantum'),...patch});
+ const modeled=manual(5,500,{source:'auto',provenance:lightLogProvenance('quantum',null,true)});
+ const snapshot=manual(5,500,{readingId:'copy-1',source:'camera',sourceType:'camera',provenance:lightLogProvenance('quantum',reading)});
+ const legacy=manual(5,500,{provenance:undefined});
+ assert.equal(classifyLightLogRow(modeled),'repeated-display-model');
+ assert.equal(classifyLightLogRow(snapshot),'copied-sensor-snapshot');
+ assert.equal(classifyLightLogRow(legacy),'legacy-or-unverified-provenance');
+ assert.equal(lightLogProvenance('estimate'),'operator-entered-estimate');
+ assert.equal(lightLogProvenance('map'),'operator-entered-estimate');
+ const dose=lightLogQuality([manual(0),manual(10)]);
+ assert.equal(dose.estimatedRecordedSpanDose,.3);
+ assert.equal(dose.coveredMs,600000);
+ assert.equal(dose.physicalAccuracyVerified,false);
+ assert.equal(dose.fullDayDLIVerified,false);
+ for(const middle of [modeled,snapshot,legacy,manual(5,500,{method:'estimate',provenance:'operator-entered-estimate'})]){
+  assert.equal(lightLogQuality([manual(0),middle,manual(10)]).estimatedRecordedSpanDose,null);
+ }
+ for(const last of [manual(16),manual(10,500,{sourceLabel:'Meter B'}),manual(10,500,{sourceLabel:''}),manual(10,500,{basis:'epar'}),manual(10,500,{method:'phone'})]){
+  assert.equal(lightLogQuality([manual(0),last]).segments,0);
+ }
+ assert.equal(lightLogQuality([manual(0,0),manual(10,0)]).estimatedRecordedSpanDose,0);
+ assert.equal(lightLogQuality([]).estimatedRecordedSpanDose,null);
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('../site/public-route-patch/ppfd-chart/index.html',import.meta.url),'utf8');
+ assert.match(html,/quality=lightLogQuality\(/);
+ assert.match(html,/provenance:lightLogProvenance\(method.value,activeSnapshot,source==='auto'\)/);
+ assert.match(html,/Repeat displayed estimate \(not live\)/);
+ assert.match(html,/'verification','provenance','sensor_source'/);
+}
+console.log('Light logger provenance and bounded estimated dose: modeled, legacy, copied and incompatible readings cannot create an estimated dose segment.');

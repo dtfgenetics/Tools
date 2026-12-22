@@ -6,6 +6,9 @@ try{
  page.on('pageerror',e=>errors.push(e.message));
  await page.setViewport({width:390,height:844});
  await page.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
+ await page.click('#lightLabDeviceCheck > summary');
+ assert.equal(await page.$eval('#lightLabDeviceRoutes [data-route="camera-diagnostic"]',e=>e.dataset.state),'candidate');
+ assert.equal(await page.$eval('#phoneCameraPreview',e=>e.srcObject),null);
  await page.click('#phoneOptions > summary');
  assert.equal(await page.$eval('#phoneCameraDiagnostics',el=>el.open),false);
  await page.click('#phoneCameraDiagnostics > summary');
@@ -16,6 +19,7 @@ try{
  });
  await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#cameraQuality').textContent.includes('not a calibrated'),{timeout:15000});
+ await page.waitForFunction(()=>['screened','unstable'].includes(document.querySelector('#lightLabDeviceRoutes [data-route="camera-diagnostic"]').dataset.state),{timeout:15000});
  await page.evaluate(()=>window.__oldTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]);
  await page.select('#phoneCameraFacing','user');
  await page.waitForFunction(()=>window.__facing.length===2&&document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
@@ -33,6 +37,7 @@ try{
  await page.evaluate(()=>window.__activeTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]);
  await page.click('#phoneCameraDiagnostics > summary');
  await page.waitForFunction(()=>window.__activeTrack.readyState==='ended');
+ assert.equal(await page.$eval('#lightLabDeviceRoutes [data-route="camera-diagnostic"]',e=>e.dataset.state),'stopped');
  assert.equal(await page.$eval('#phoneCameraDeviceOptions',e=>e.hidden),true);
  assert.equal(await page.$eval('#phoneCameraDevice',e=>e.options.length),1);
  assert.equal(await page.$eval('#cameraBrightness',e=>e.textContent),'—');

@@ -67,3 +67,62 @@ if(errors.length){
   process.exit(1);
 }
 console.log('Third-tier grow tool release gate passed: dry-cure-lab, dryback-lab, environment-control.');
+
+const strict=(await import('node:assert/strict')).default;
+const {runInNewContext}=await import('node:vm');
+const stateSource=dryCure.slice(dryCure.indexOf("const key='thc-dry-cure-checkpoints-v1'"),dryCure.indexOf('function values('));
+const restoreSource=dryCure.match(/^restoreDryCure\.addEventListener.*$/m)?.[0];
+const clearSource=dryCure.match(/clearDryCure\.onclick=.*?;backupDryCure\.onclick/s)?.[0]?.split(';backupDryCure.onclick')[0];
+strict(restoreSource&&clearSource,'Expected the actual Dry & Cure workspace handlers');
+const oldCheckpoint={lot:'Original lot'},oldProgram={id:'original-program'},newCheckpoint={lot:'Restored lot'},newProgram={id:'restored-program'};
+const legacyCheckpointKey='thc-dry-cure-checkpoints-v1',legacyProgramKey='thc-dry-cure-programs-v1';
+const persisted=new Map([[legacyCheckpointKey,[oldCheckpoint]],[legacyProgramKey,[oldProgram]]]);
+const stateKey='thc-dry-cure-workspace-state-v1';
+let refused=true, approveRestore=true, writes=[], restoreHandler, message='', confirmations=0;
+const clearDryCure={};
+const context={normalizeDryCheckpoint:x=>x?.lot?x:null,normalizeDryProgram:x=>x?.id?x:null,confirm:()=>{confirmations++;return approveRestore},
+ restoreDryCure:{addEventListener:(_,callback)=>{restoreHandler=callback}},clearDryCure,
+ dryCureOut:{insertAdjacentHTML:(_,html)=>{message=html}},
+ refreshPrograms:()=>{},renderProgram:()=>{},render:()=>{},draw:()=>{},mountLiveToolAdapter:()=>{},
+ document:{getElementById:()=>null},THC:{esc:String,load:(key,defaultValue)=>persisted.get(key)??defaultValue,
+ save:(key,value)=>{writes.push(key);if(refused&&key!==legacyCheckpointKey)return false;persisted.set(key,value);return true}}};
+runInNewContext(stateSource+'\n'+restoreSource+'\n'+clearSource,context);
+const input=()=>({target:{value:'test.json',files:[{text:async()=>JSON.stringify({schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:[newCheckpoint],programs:[newProgram]}]})}]}});
+const malformedBackups=[
+ {schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:[newCheckpoint]}]},
+ {schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:[newCheckpoint,null],programs:[newProgram]}]},
+ {schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:[newCheckpoint],programs:[newProgram,{}]}]},
+ {schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:[],programs:[newProgram]},{}]},
+ {schema:'thc-dry-cure-workspace',version:2,records:[{checkpoints:Array(501).fill(newCheckpoint),programs:[newProgram]}]},
+ {schema:'thc-dry-cure-checkpoints',version:1,records:[newCheckpoint,null]},
+];
+for(const backup of malformedBackups){
+ const event={target:{value:'test.json',files:[{text:async()=>JSON.stringify(backup)}]}};
+ await restoreHandler(event);
+ strict(writes.length===0&&confirmations===0,'Invalid backup must be rejected before confirmation or storage');
+ strict(message.includes('Backup')&&event.target.value==='','Invalid backup must describe the error and allow reselection');
+}
+await restoreHandler(input());
+strict(persisted.get(legacyCheckpointKey)[0]===oldCheckpoint,'Refused restore must not overwrite even one legacy list');
+strict(persisted.get(legacyProgramKey)[0]===oldProgram,'Refused restore must keep legacy programs');
+strict(message.includes('storage is unavailable'),'Refused restore must be reported honestly');
+strict(writes.length===1&&writes[0]===stateKey,'A workspace restore must attempt exactly one write');
+clearDryCure.onclick();
+strict(!persisted.has(stateKey)&&message.includes('could not be cleared'),'Refused clear must preserve both lists');
+refused=false;writes=[];
+await restoreHandler(input());
+strict(writes.length===1&&persisted.get(stateKey)?.checkpoints[0]?.lot===newCheckpoint.lot&&persisted.get(stateKey)?.programs[0]?.id===newProgram.id,'Successful restore commits both lists as one workspace');
+approveRestore=false;writes=[];
+const declined=input();
+await restoreHandler(declined);
+strict(writes.length===0&&declined.target.value==='','Declining must not write and must permit selecting the same file again');
+approveRestore=true;
+await restoreHandler({target:{value:'legacy.json',files:[{text:async()=>JSON.stringify({schema:'thc-dry-cure-checkpoints',version:1,records:[oldCheckpoint]})}]}});
+strict(writes.length===1&&persisted.get(stateKey)?.checkpoints[0]?.lot===oldCheckpoint.lot&&persisted.get(stateKey)?.programs[0]?.id===newProgram.id,'Legacy backup restores checkpoints without dropping programs');
+clearDryCure.onclick();
+const afterReload=runInNewContext(stateSource+'\n({checkpoints,programs})',{THC:context.THC,normalizeDryCheckpoint:context.normalizeDryCheckpoint,normalizeDryProgram:context.normalizeDryProgram});
+strict(afterReload.checkpoints.length===0&&afterReload.programs.length===0,'Cleared workspace must not resurrect legacy data on reload');
+
+strict((dryCure.match(/THC\.load\((?:key|programKey),/g)||[]).length===2, 'Legacy lists must only be read inside the workspace fallback');
+
+console.log('Dry & Cure restore validation and atomic workspace checks passed.');

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
+import {reportDeviceObservation} from '../site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs';
 import assert from 'node:assert/strict';
-import {calculateStableLight} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
+import {calculateStableLight,formatLightReadout} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
 
 const html=fs.readFileSync('site/public-route-patch/ppfd-chart/index.html','utf8');
 const sourceLinks=html.match(/<nav class="lightlab-source-links"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
@@ -18,7 +19,8 @@ const end=html.indexOf('const LIGHT_LOG_KEY=',start);
 assert.ok(start>=0&&end>start,'phone meter implementation missing');
 const nodes=new Map();
 class Element {
-  value=''; textContent=''; disabled=false; readOnly=false; handlers={};
+  value=''; textContent=''; disabled=false; readOnly=false; handlers={}; field={hidden:false};
+  closest(){return this.field}
   addEventListener(name,fn){this.handlers[name]=fn}
   dispatchEvent(e){e.target??=this;this.handlers[e.type]?.(e)}
   fire(name){this.dispatchEvent({type:name})}
@@ -37,12 +39,15 @@ class Sensor {
   addEventListener(name,fn){this.handlers[name]=fn}
   start(){active=this}
   stop(){stopped=true}
-  read(value){this.illuminance=value;this.handlers.reading()}
+  read(value,timestamp=now){this.timestamp=timestamp;this.illuminance=value;this.handlers.reading()}
 }
 const doc=new Element(),win=new Element();
+doc.defaultView={CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}}};
+const qualityStates=[];
+doc.addEventListener('lightlab:source-quality',e=>{assert.equal(e.detail.id,'hardware-lux');qualityStates.push(e.detail.state)});
 win.isSecureContext=true;
-const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,
-  window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
+const context=vm.createContext({$,hours,ppfd,method,logMeasurementType,sensorModel,calculateStableLight,formatLightReadout,
+  reportDeviceObservation,window:win,document:doc,performance:{now:()=>now},setInterval:fn=>{interval=fn;return 1},clearInterval:()=>{interval=null},
   CustomEvent:class {constructor(type,options){this.type=type;this.detail=options?.detail}},
   Event:class {constructor(type){this.type=type}}});
 vm.runInContext(html.slice(start,end),context);
@@ -60,12 +65,17 @@ for(const [l,r,p,h,expected,range,dli] of [
  if(dli===null)assert.equal(result.dli,null);else assert.ok(Math.abs(result.dli-dli)<1e-8);
 }
 const set=(id,value)=>{$(id).value=value;$(id).fire('input')};
-const reference=()=>{set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');set('phoneReferenceContext','same meter and spectrum')};
+const reference=()=>{$('phoneLightType').value='reference';$('phoneLightType').fire('change');set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');set('phoneReferenceContext','same meter and spectrum')};
+assert.equal($('applyPhoneLux').disabled,true);
+assert.match($('phoneLightStatus').textContent,/Choose your light type/);
+for(const id of ['phoneReferenceLux','phoneReferencePpfd','phoneReferenceContext'])assert.equal($(id).field.hidden,true);
+set('phoneLux','10000');set('phoneReferenceLux','10000');set('phoneReferencePpfd','200');
+assert.equal($('phonePpfdOut').textContent,'—','no conversion without a selected light type');
 assert.equal($('applyPhoneLux').disabled,true);
 assert.match($('phoneCapabilityStatus').textContent,/Manual lux recommended/);
 win.isSecureContext=false;context.renderPhoneLight();assert.match($('phoneCapabilityStatus').textContent,/HTTPS/);
 win.isSecureContext=true;context.renderPhoneLight();
-reference();set('phoneLux','15000');
+reference();assert.equal($('phoneReferenceLux').field.hidden,false);set('phoneLux','15000');
 assert.equal($('applyPhoneLux').disabled,false);
 $('applyPhoneLux').fire('click');
 assert.equal(ppfd.value,'300');assert.equal(method.value,'estimate');assert.equal(logMeasurementType.value,'ppfd');
@@ -97,6 +107,12 @@ doc.addEventListener('lightlab:lux-reading',event=>published.push(event.detail.l
 doc.hidden=false;
 $('startPhoneLux').fire('click');
 active.read(12000);
+const initialStamp=now;
+now+=500;
+// Delivery time alone cannot turn duplicate or unusable events into evidence.
+for(const stamp of [initialStamp,initialStamp-1,now-1500,now+1,NaN,null]){
+ active.read(11900,stamp);
+}
 active.read(NaN);
 assert.deepEqual(published,[12000]);
 assert.equal($('applyPhoneLux').disabled,true);
@@ -178,3 +194,38 @@ assert.ok(Math.abs(manualPacket.value-143.34661309605815)<1e-9);
 set('phoneLux','999999');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
 $('phoneLightType').value='red-blue';$('phoneLightType').fire('change');set('phoneLux','10000');assert.equal($('applyPhoneLux').disabled,true);$('applyPhoneLux').fire('click');assert.equal(spectrumTransfers.length,manualStart+1);
 console.log('Manual spectrum transfer passed; unsupported spectra and out-of-range values rejected.');
+
+// Capability detection chooses a source, but never starts hardware or invents lux.
+for(const capability of ['none','AmbientLightSensor','LightLabNativeAmbientSensor','insecure']){
+ const initialNodes=new Map();
+ const initial$=id=>{if(!initialNodes.has(id))initialNodes.set(id,new Element());return initialNodes.get(id)};
+ initial$('phoneLightSource').value='manual';initial$('hours').value='12';
+ let starts=0;
+ class AvailableSensor {start(){starts++}}
+ const initialWindow=new Element();initialWindow.isSecureContext=capability!=='insecure';
+ if(capability!=='none')initialWindow[capability==='insecure'?'AmbientLightSensor':capability]=AvailableSensor;
+ const initialContext=vm.createContext({$:initial$,hours:initial$('hours'),ppfd:initial$('ppfd'),
+  calculateStableLight,formatLightReadout,reportDeviceObservation,window:initialWindow,document:new Element(),performance:{now:()=>100}});
+ vm.runInContext(html.slice(start,end),initialContext);
+ const supported=['AmbientLightSensor','LightLabNativeAmbientSensor'].includes(capability);
+ assert.equal(initial$('phoneLightSource').value,supported?'sensor':'manual');
+ assert.equal(initial$('phoneLux').readOnly,supported);
+ assert.equal(initial$('startPhoneLux').disabled,!supported);
+ assert.equal(initial$('phonePpfdOut').textContent,'—');assert.equal(initial$('phoneDliOut').textContent,'—');
+ assert.equal(starts,0,'page load must not request sensor access');
+ assert.equal(initial$('phoneReferenceLux').field.hidden,true);
+}
+// Reproduce the actual dim physical-device reading without claiming calibration.
+$('phoneLightSource').value='sensor';$('phoneLightSource').fire('change');
+$('phoneLightType').value='led-neutral';$('phoneLightType').fire('change');
+win.AmbientLightSensor=Sensor;$('startPhoneLux').fire('click');
+readings([27.111249923706055,27.111249923706055,27.111249923706055,27.111249923706055,27.111249923706055]);
+assert.equal($('phonePpfdOut').textContent,'0.39 est.');assert.equal($('phoneDliOut').textContent,'0.017');
+const paused=active;paused.handlers.error({error:{name:'AbortError'}});
+assert.equal($('phonePpfdOut').textContent,'—');assert.equal($('phoneDliOut').textContent,'—');
+assert.equal($('startPhoneLux').disabled,false);assert.match($('phoneLightStatus').textContent,/paused.*Start sensor/);
+assert.doesNotMatch($('phoneLightStatus').textContent,/denied/);
+$('startPhoneLux').fire('click');active.handlers.error({error:{name:'NotAllowedError'}});
+assert.match($('phoneLightStatus').textContent,/denied/,'real permission errors retain their fallback');
+for(const state of ['starting','screened','unstable','stopped','failed'])assert.ok(qualityStates.includes(state),'missing quality event '+state);
+console.log('Phone onboarding and dim-light/pause regressions passed. These are simulated events, not physical calibration.');

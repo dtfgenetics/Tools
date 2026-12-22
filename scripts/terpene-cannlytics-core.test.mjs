@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {convertCannlyticsRecord,ingestCannlyticsRows} from './terpene-cannlytics-core.mjs';
+const revision='fixture-revision';
+const fixture={sample_id:'synthetic-1',strain_name:'Synthetic fixture',product_type:'flower',terpenes_method:'GC-MS',producer_address:'private-address',results:[{analysis:'terpenes',key:'myrcene',name:'Myrcene',value:0,units:'mg/g'},{analysis:'terpenes',name:'Limonene',value:'<LOQ',loq:0.1,units:'mg/g'},{analysis:'cannabinoids',name:'THC',value:20,units:'%'}]};
+const convert=r=>convertCannlyticsRecord(r,revision);
+const change=props=>({...fixture,...props});
+test('explicit terpene results, measured zero and LOQ preserved',()=>{const r=convert(fixture);assert.equal(r.status,'review');assert.equal(r.candidates[0].measurements.length,2);assert.equal(r.candidates[0].measurements[0].value,0);assert.equal(r.candidates[0].measurements[1].qualifier,'below-LOQ');assert.equal(r.candidates[0].measurements[1].loq,0.1);});
+test('metadata and source provenance, no unreported basis or contact data',()=>{const p=convert(fixture).candidates[0];assert.equal(p.source.license,'CC BY 4.0');assert.equal(p.source.revision,revision);assert.equal(p.basis,undefined);assert.ok(!JSON.stringify(p).includes('private-address'));assert.ok(!JSON.stringify(p).includes('synthetic-1'));});
+test('missing method is rejected',()=>assert.equal(convert(change({terpenes_method:null})).status,'rejected'));
+test('missing stable id is rejected',()=>assert.equal(convert(change({sample_id:null})).status,'rejected'));
+test('no guessed terpene analysis',()=>assert.equal(convert(change({results:[{name:'Myrcene',value:1,units:'mg/g'}]})).status,'rejected'));
+test('numeric string is not silently converted',()=>assert.equal(convert(change({results:[{...fixture.results[0],value:'0.2'}]})).status,'rejected'));
+test('unknown unit rejected',()=>assert.equal(convert(change({results:[{...fixture.results[0],units:'unknown'}]})).status,'rejected'));
+test('negative and nonfinite rejected',()=>{for(const v of [-1,Infinity,NaN])assert.equal(convert(change({results:[{...fixture.results[0],value:v}]})).status,'rejected');});
+test('mixed units remain separate',()=>{const r=convert(change({results:[fixture.results[0],{...fixture.results[1],units:'ppm'}]}));assert.equal(r.candidates.length,2);assert.notEqual(r.candidates[0].sampleId,r.candidates[1].sampleId);});
+test('aggregate is not an individual compound',()=>{const r=convert(change({results:[{analysis:'terpenes',name:'Total Terpenes',value:1,units:'%'}]}));assert.equal(r.status,'rejected');});
+test('JSON encoded arrays accepted, python repr rejected',()=>{assert.equal(convert(change({results:JSON.stringify(fixture.results)})).status,'review');assert.equal(convert(change({results:"[{'value': 1}]"})).status,'rejected');});
+test('duplicates removed and conflicting repeat quarantined',()=>{assert.equal(ingestCannlyticsRows([fixture,fixture],revision).counts.duplicate,1);const changed=change({results:[{...fixture.results[0],value:1},fixture.results[1]]});const r=ingestCannlyticsRows([fixture,changed,fixture],revision);assert.equal(r.candidates.length,0);assert.equal(r.counts.conflict,2);});
+test('unreported measurement cannot be fabricated as zero',()=>assert.equal(convert(change({results:[{...fixture.results[0],value:null}]})).status,'rejected'));
+test('explicit zero plus non-detected flag rejected',()=>assert.equal(convert(change({results:[{...fixture.results[0],status:'ND'}]})).status,'rejected'));
+test('no cultivar guessed from product name',()=>{const p=convert(change({strain_name:null,product_name:'Not a cultivar field'})).candidates[0];assert.equal(p.cultivarName,undefined);assert.equal(p.displayName,'Unlabeled sample');});
+
+test('contradictory nonquantified qualifiers are quarantined',()=>{const r=convert(change({results:[{...fixture.results[1],status:'ND'}]}));assert.equal(r.status,'rejected');assert.equal(r.reason,'conflicting-qualifiers');});
+test('matching qualifiers remain valid',()=>{const r=convert(change({results:[{...fixture.results[1],status:'<LOQ'}]}));assert.equal(r.status,'review');assert.equal(r.candidates[0].measurements[0].qualifier,'below-LOQ');});
+test('aggregate without unit does not discard valid individual measurements',()=>{const r=convert(change({results:[fixture.results[0],{analysis:'terpenes',name:'Total Terpenes',value:1}]}));assert.equal(r.status,'review');assert.equal(r.candidates[0].measurements.length,1);});
