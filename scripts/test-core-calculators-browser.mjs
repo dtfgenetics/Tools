@@ -37,6 +37,43 @@ const browser = await puppeteer.launch({
 });
 try {
   const failures = [];
+  // Exercise a real tool save, not just a mocked storage adapter. Verify
+  // corrupt shared data survives while the independently saved plan remains usable.
+  for (const width of [1280,390]) {
+    const context=await browser.createBrowserContext();
+    try{
+      const page=await context.newPage();
+      const errors=[];
+      page.on('pageerror',error=>errors.push(error.message));
+      await page.setViewport({width,height:844});
+      await page.setCacheEnabled(false);
+      const response=await page.goto(origin+'/co2-ventilation/',{waitUntil:'load',timeout:15000});
+      assert.equal(response?.status(),200);
+      const sharedKey='thc-cultivation-data-v1';
+      await page.evaluate(key=>{
+        localStorage.setItem(key,'{damaged');
+        for(const [id,value] of Object.entries({len:10,wid:10,hei:10,cfm:100,delivery:100,targetAch:6})){
+          const el=document.getElementById(id);
+          el.value=String(value);
+          el.dispatchEvent(new Event('input',{bubbles:true}));
+        }
+      },sharedKey);
+      await page.waitForFunction(()=>!document.getElementById('saveVent').disabled);
+      await page.click('#saveVent');
+      await page.waitForSelector('#thc-cultivation-history-warning',{visible:true});
+      const warning=await page.$eval('#thc-cultivation-history-warning',el=>({role:el.getAttribute('role'),text:el.textContent}));
+      assert.equal(warning.role,'alert');
+      assert.match(warning.text,/Shared history was not saved/);
+      assert.equal(await page.evaluate(key=>localStorage.getItem(key),sharedKey),'{damaged');
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('thc-ventilation-plans-v1')).length),1);
+      assert.ok(await page.$('#ventRows [data-load]'),'local plan remains usable');
+      assert.deepEqual(errors,[]);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      console.log('Ventilation at '+width+'px: corrupt shared history preserved, local save rendered, alert visible');
+    }catch(error){
+      failures.push(new Error('Shared history failure at '+width+'px: '+error.message,{cause:error}));
+    }finally{await context.close()}
+  }
   for (const width of [1280,390]) {
     // Restore two equivalent dimensional rates in different units; missing optional readings must remain absent.
     const growthPage=await browser.newPage();

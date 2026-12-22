@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
+import {createAtlasTapTracker} from '../site/public-route-patch/atlas/anatomy-explorer/atlas-tap-tracker.mjs';
 
 const atlas = new URL('../site/public-route-patch/atlas/', import.meta.url);
 const source = readFileSync(new URL('atlas-3d-bootstrap.js', atlas), 'utf8');
@@ -159,7 +160,7 @@ test('explicit browser qualification bypasses only the static audit shortcut', (
 test('3D camera input cancels automatic motion and bounds keyboard zoom', () => {
   const renderer = readFileSync(new URL('atlas-3d-v4.js', atlas), 'utf8');
   const listeners = new Map();
-  const canvas = { addEventListener: (name, handler) => listeners.set(name, handler) };
+  const canvas = { addEventListener: (name, handler) => listeners.set(name, handler), hasPointerCapture: () => false };
   class Vector {
     constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); }
     clone() { return new Vector(this.x,this.y,this.z); }
@@ -171,7 +172,8 @@ test('3D camera input cancels automatic motion and bounds keyboard zoom', () => 
   }
   const controls = { target:new Vector(), autoRotate:true,minDistance:2,maxDistance:10,update(){} };
   const camera = { position:new Vector(0,0,3) };
-  const context = { canvas, controls, camera, cameraGoal:{},targetGoal:{},pointerDown:null, resetView(){},hitTest(){throw new Error('cancelled gesture must not select');} };
+  const taps = createAtlasTapTracker(7);
+  const context = { canvas, controls, camera, cameraGoal:{},targetGoal:{},taps, isTouch:true, resetView(){},hitTest(){throw new Error('cancelled gesture must not select');} };
   const start=renderer.indexOf("  canvas.addEventListener('pointerdown'");
   const end=renderer.indexOf('  focusButtons.forEach((button) => button.addEventListener',start);
   assert.ok(start>=0 && end>start);
@@ -187,14 +189,25 @@ test('3D camera input cancels automatic motion and bounds keyboard zoom', () => 
   assert.ok(Math.abs(camera.position.length()-10)<1e-9);
   const pointer={isPrimary:true,button:0,pointerId:1,clientX:4,clientY:4};
   listeners.get('pointerdown')(pointer);
+  listeners.get('pointermove')({...pointer,clientX:60});
+  listeners.get('pointermove')(pointer);
+  listeners.get('pointerup')(pointer);
+  listeners.get('pointerdown')(pointer);
   listeners.get('pointercancel')(pointer);
   listeners.get('pointerup')(pointer);
-  assert.equal(context.pointerDown,null);
+  assert.equal(taps.active,false);
   listeners.get('pointerdown')(pointer);
   listeners.get('pointerup')({...pointer,pointerId:2});
-  assert.equal(context.pointerDown.id,1);
+  assert.equal(taps.active,true);
   listeners.get('pointerdown')({...pointer,isPrimary:false,pointerId:2});
-  assert.equal(context.pointerDown,null);
+  assert.equal(taps.active,true);
+  listeners.get('pointerup')({...pointer,isPrimary:false,pointerId:2});
+  listeners.get('pointerup')(pointer);
+  assert.equal(taps.active,false);
+  listeners.get('pointerdown')(pointer);
+  listeners.get('lostpointercapture')(pointer);
+  listeners.get('pointerup')(pointer);
+  assert.equal(taps.active,false);
 });
 
 
@@ -206,11 +219,13 @@ test('Atlas graphics loss pauses rendering and restores controls only after a su
   const listeners = new Map();
   const status = [];
   let fail = true, renders = 0;
+  const taps = createAtlasTapTracker(7);
+  taps.down({pointerId:1,clientX:0,clientY:0,isPrimary:true,button:0});
   const ctx = {
     canvas: { addEventListener: (name, handler) => listeners.set(name, handler) },
     host: { dataset: { controlsReady: 'true', renderState: 'ready' } },
     controls: { enabled: true }, fallback: { hidden: true },
-    pointerDown: {}, cameraGoal: {}, targetGoal: {}, disposed: false,
+    taps, cameraGoal: {}, targetGoal: {}, disposed: false,
     renderer: { render() { renders++; if (fail) throw Error('simulated graphics failure'); } },
     scene: {}, camera: {}, specimen: { label: 'Specimen' },
     console: { warn() {} }, setStatus: (...args) => status.push(args)
@@ -222,7 +237,7 @@ test('Atlas graphics loss pauses rendering and restores controls only after a su
   assert.equal(ctx.controls.enabled, false);
   assert.equal(ctx.fallback.hidden, false);
   assert.equal(ctx.host.dataset.controlsReady, 'false');
-  assert.equal(ctx.pointerDown, null);
+  assert.equal(taps.active, false);
   assert.equal(ctx.cameraGoal, null);
   assert.equal(ctx.targetGoal, null);
   listeners.get('webglcontextrestored')();
@@ -258,4 +273,56 @@ test('return links restore the selected structure without WebGL',async()=>{
   assert.equal(f.title.textContent,'Fan leaves');
   assert.deepEqual(f.selections,['leaf-module']);
   assert.equal(f.requests(),1);
+});
+
+
+test('shared Atlas tap classifier blocks the entire multi-pointer gesture and recovers on a fresh tap', () => {
+  const e = (id=1,x=0,y=0,isPrimary=true,button=0) => ({pointerId:id,clientX:x,clientY:y,isPrimary,button});
+  const t = createAtlasTapTracker(7);
+  t.down(e()); assert.equal(t.up(e(1,3,4)),true);
+  t.down(e()); t.move(e(1,20)); t.move(e()); assert.equal(t.up(e()),false);
+  t.down(e()); assert.equal(t.up(e(1,8)),false);
+  t.down(e()); t.move({...e(),getCoalescedEvents:()=>[e(1,30),e()]}); assert.equal(t.up(e()),false);
+  t.down(e()); t.down(e(2,0,0,false)); assert.equal(t.up(e(2,0,0,false)),false); assert.equal(t.up(e()),false);
+  t.down(e()); t.down(e(2,0,0,false)); t.cancel(e(1)); t.down(e(3)); assert.equal(t.up(e(3)),false); assert.equal(t.up(e(2,0,0,false)),false);
+  t.down(e()); assert.equal(t.up(e(2)),false); assert.equal(t.active,true); t.cancel(e()); assert.equal(t.up(e()),false);
+  t.down(e(1,0,0,true,2)); assert.equal(t.up(e()),false);
+  t.down(e()); t.cancel(); assert.equal(t.active,false); assert.equal(t.up(e()),false);
+  t.down(e()); assert.equal(t.up(e()),true);
+  assert.throws(()=>createAtlasTapTracker(-1),RangeError);
+});
+
+test('whole-plant and emergency renderers discriminate genuine selection from drag, pinch, lost capture and right click', () => {
+  for (const file of ['atlas-3d-v4.js','atlas-3d.js']) {
+    const renderer = readFileSync(new URL(file, atlas),'utf8');
+    const listeners = new Map(), selections = [];
+    const taps = createAtlasTapTracker(7);
+    const canvas = {
+      addEventListener(name,handler){listeners.set(name,handler);},
+      hasPointerCapture(){return false;}, style:{}
+    };
+    const context = {
+      canvas, taps, controls:{enabled:true}, isTouch:true,
+      cameraGoal:null, targetGoal:null, hovered:null, tooltip:null,
+      refreshHighlights(){}, clearHover(){},
+      hitTest(){return {userData:{meta:{id:'leaf-module'}}};},
+      focusSystem(id){selections.push(id);}
+    };
+    const start = renderer.indexOf("  canvas.addEventListener('pointerdown'");
+    const end = renderer.indexOf(file === 'atlas-3d-v4.js' ? '  canvas.tabIndex' : '  focusButtons.forEach',start);
+    assert.ok(start>=0 && end>start,file);
+    vm.runInNewContext(renderer.slice(start,end),context);
+    const e=(id=1,x=0,y=0,isPrimary=true,button=0)=>({pointerId:id,clientX:x,clientY:y,isPrimary,button});
+    const emit=(name,event=e())=>listeners.get(name)(event);
+    emit('pointerdown');emit('pointermove',e(1,50));emit('pointermove');emit('pointerup');
+    emit('pointerdown');emit('pointerdown',e(2,0,0,false));emit('pointerup',e(2,0,0,false));emit('pointerup');
+    emit('pointerdown');emit('pointercancel');emit('pointerup');
+    emit('pointerdown');emit('lostpointercapture');emit('pointerup');
+    emit('pointerdown');emit('pointerleave');emit('pointerup');
+    emit('pointerdown');emit('blur');emit('pointerup');
+    emit('pointerdown',e(1,0,0,true,2));emit('pointerup');
+    assert.deepEqual(selections,[],file);
+    emit('pointerdown');emit('pointerup',e(1,3,4));
+    assert.deepEqual(selections,['leaf-module'],file);
+  }
 });

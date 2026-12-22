@@ -1,3 +1,6 @@
+import vm from 'node:vm';
+import nodeAssert from 'node:assert/strict';
+import {dewPoint,celsiusToFahrenheit,fahrenheitToCelsius} from '../site/public-route-patch/assets/thc-cultivation-math-v1.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -78,3 +81,35 @@ if(errors.length){
   process.exit(1);
 }
 console.log('Quick-win grow tool release gate passed for '+routes.length+' tools.');
+
+const field=value=>({value,dataset:{},addEventListener(_,fn){this.change=fn}});
+const state={air:field('20'),rh:field('100'),surface:field(''),surfaceName:field('Wall'),tempUnit:field('c'),airUnitLabel:{},surfaceUnitLabel:{},loadEnv:{},dewOut:{insertAdjacentHTML(_,s){this.notice=s}}, saveDew:{},saveDewGrowLens:{},dewPoint,celsiusToFahrenheit,fahrenheitToCelsius};
+let latest;
+state.THC={load:()=>[latest],fmt:(x,n)=>x.toFixed(n),esc:String};
+const start=dew.indexOf('const toC='),end=dew.indexOf('\nsaveDew.onclick=',start);
+nodeAssert.ok(start>=0&&end>start);
+vm.runInNewContext(dew.slice(start,end),state);
+state.render();
+nodeAssert.equal(state.saveDew.disabled,true,'A blank surface is not a zero-degree reading');
+nodeAssert.equal(state.saveDewGrowLens.disabled,true);
+state.tempUnit.value='f';
+state.tempUnit.change();
+nodeAssert.equal(state.surface.value,'');
+nodeAssert.equal(Number(state.air.value),68);
+state.tempUnit.value='c';
+state.tempUnit.change();
+state.surface.value='0';
+nodeAssert.equal(state.values().valid,true,'Measured zero stays valid');
+state.surface.value='-300';
+nodeAssert.equal(state.values().valid,false);
+latest={t:20,rh:100,l:null};
+state.loadEnv.onclick();
+nodeAssert.equal(state.surface.value,'');
+nodeAssert.equal(state.saveDew.disabled,true);
+latest={t:'20',rh:100,l:18};
+state.loadEnv.onclick();
+nodeAssert.equal(state.saveDew.disabled,false);
+nodeAssert.ok(Math.abs(state.values().margin+2)<1e-9);
+latest={t:null,rh:100,l:15};
+state.loadEnv.onclick();
+nodeAssert.equal(Number(state.surface.value),18,'Invalid imports leave existing inputs intact');

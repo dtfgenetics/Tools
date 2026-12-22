@@ -173,6 +173,7 @@
 <script type="module">
 import {collectManualCultivationMeasurement} from '/assets/thc-cultivation-data-ui-v1.mjs';
 import {calculateStableLight,calculateVariableLight,dliRangeForMap,calculateSurveyLight,parseLightValue,formatLightReadout} from '/assets/thc-light-lab-math-v1.mjs?v=c57f2089a86e2d8a';
+import {transitionModel} from '/assets/thc-light-transition-v1.mjs';
 import {calibrationAgeDays,interpolateCalibration as interpolateSharedCalibration} from '/assets/thc-measurement-core-v1.mjs';
 import {timeSeriesStats} from '/assets/thc-timeseries-core-v1.mjs';
 import {renderTimeSeriesChart} from '/assets/thc-timeseries-chart-v1.mjs';
@@ -642,7 +643,38 @@ $('backupLightWorkspace').addEventListener('click',()=>THC.backupJson('thc-light
 $('restoreLightWorkspace').addEventListener('click',()=>$('lightWorkspaceJson').click());
 $('lightWorkspaceJson').addEventListener('change',async e=>{try{const records=await THC.restoreJson(e.target.files?.[0],'thc-light-lab-workspace',1,x=>x&&Array.isArray(x.surveys)&&Array.isArray(x.calibrations),1),workspace=records[0],surveys=workspace.surveys.map(normalizeImportedSurvey).filter(Boolean).slice(-100),calibrations=workspace.calibrations.filter(x=>x&&typeof x==='object'&&parseCalibrationPoints((x.points||[]).map(p=>p.pct+':'+p.ppfd).join('\n')).ok).slice(-50);if(!surveys.length&&!calibrations.length)throw new Error('Backup contains no valid Light Lab surveys or fixture profiles.');if((readSessions().length||readCalibrationProfiles().length)&&!confirm('Replace saved Light Lab surveys and fixture profiles with this backup?'))return;if(!writeSessions(surveys)||!writeCalibrationProfiles(calibrations))throw new Error('Browser storage is unavailable.');refreshSessionMenus();refreshCalibrationProfiles();sessionStatus.textContent='Light Lab workspace backup restored.'}catch(error){sessionStatus.textContent=error?.message||'Could not restore Light Lab workspace backup.'}e.target.value=''});
 if(!measurementDate.value)measurementDate.value=new Date().toISOString().slice(0,10);if(!calibrationDate.value)calibrationDate.value=measurementDate.value;refreshSessionMenus();refreshCalibrationProfiles();renderCalibration();
-const photoperiodHandoff=THC.load('thc-photoperiod-light-handoff-v1',null);if(photoperiodHandoff?.version===1&&photoperiodHandoff.schedule){const s=photoperiodHandoff.schedule,clockH=Number(s.h),effectiveH=Number.isFinite(Number(s.effectiveHours))?Number(s.effectiveHours):clockH,p=Number(s.p);if(Number.isFinite(effectiveH)&&effectiveH>=1&&effectiveH<=24)hours.value=String(effectiveH);if(Number.isFinite(p)&&p>=0&&p<=3000)ppfd.value=String(p);if([...stage.options].some(o=>o.value===s.stage))stage.value=s.stage;surveyNotes.value=('Photoperiod handoff: '+String(s.name||'Lighting schedule')+' · clock '+(Number.isFinite(clockH)?clockH:'—')+' h · lights on '+String(s.on||'—')+' · lights off '+String(s.off||'—')+' · linear dawn/dusk ramps '+String(s.dawnRampMinutes??0)+'/'+String(s.duskRampMinutes??0)+' min · using '+String(effectiveH)+' full-output-equivalent h for stable-PPFD DLI. '+surveyNotes.value).slice(0,800);THC.save('thc-photoperiod-light-handoff-v1',null);sessionStatus.textContent='Loaded Photoperiod Planner handoff using full-output-equivalent hours when ramps were supplied. Verify actual ramp shape, PPFD measurement method and canopy context before saving a Light Lab survey.'}
+const photoperiodHandoffKey='thc-photoperiod-light-handoff-v1';
+const photoperiodHandoff=THC.load(photoperiodHandoffKey,null);
+if(photoperiodHandoff?.version===1&&photoperiodHandoff.schedule){
+ const s=photoperiodHandoff.schedule;
+ const clockH=parseLightValue(s.h,0,24),p=parseLightValue(s.p,0,3000);
+ const effectiveH=clockH===null?null:parseLightValue(Object.hasOwn(s,'effectiveHours')?s.effectiveHours:clockH,0,clockH);
+ if(p===null||effectiveH===null){
+  sessionStatus.textContent='Schedule not imported. Check the Photoperiod Planner’s intensity and equivalent light hours, then send it again.';
+ }else{
+  const shortWindow=effectiveH<1;
+  ppfd.value=String(p);
+  method.value='estimate';
+  if(shortWindow){
+   // The existing daily schedule supports sub-hour and zero-hour blocks.
+   // The stable-light input starts at one hour; never substitute its default.
+   lightPattern.value='variable';
+   hours.value='';
+   schedule=[{ppfd:String(p),hours:String(effectiveH)}];
+   $('scheduleOptions').open=true;
+  }else{
+   lightPattern.value='constant';
+   hours.value=String(effectiveH);
+  }
+  if([...stage.options].some(o=>o.value===s.stage))stage.value=s.stage;
+  const model=transitionModel(s.rampModel);
+  const rampLabel=s.rampModel&&s.rampModel!==model.id?'Unspecified':model.label;
+  surveyNotes.value=('Photoperiod handoff: '+String(s.name||'Lighting schedule')+' · clock '+clockH+' h · lights on '+String(s.on||'—')+' · lights off '+String(s.off||'—')+' · '+rampLabel+' dawn/dusk ramps '+String(s.dawnRampMinutes??0)+'/'+String(s.duskRampMinutes??0)+' min · '+formatLightReadout(effectiveH,2)+' full-output-equivalent h. '+surveyNotes.value).slice(0,800);
+  $('readingSourceStatus').textContent='Photoperiod Planner · planning estimate, not a meter measurement.';
+  sessionStatus.textContent='Loaded Photoperiod Planner handoff'+(shortWindow?' as one modeled equivalent block in the daily schedule.':' using full-output-equivalent hours.')+' Check the original measurement and ramp assumptions before saving.';
+ }
+ THC.save(photoperiodHandoffKey,null);
+}
 document.addEventListener('lightlab:measurement-transfer',event=>{
  const reading=normalizeLightReading(event.detail,performance.now());
  if(!reading){event.preventDefault?.();$('readingSourceStatus').textContent='Transfer rejected. Collect a fresh PPFD (400–700 nm) reading within 0–3000.';return}

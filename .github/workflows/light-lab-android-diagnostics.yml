@@ -23,11 +23,11 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
       - name: Verify exact head and RAW stats
@@ -55,6 +55,19 @@ jobs:
           java -cp "$RUNNER_TEMP/raw-tests" ExternalMeterPacketTest
           java -cp "$RUNNER_TEMP/raw-tests" LoggingGuardTest
           java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.RawWorkerTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/{RawStats,LiveRawEngine,NativeSpectralAnalysis,RelativePhotonIndex,S8ReferenceQualification,S8SpectralDemo,AbsolutePpfdGuard}.java tests/S8SpectralDemoTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.S8SpectralDemoTest
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('app/src/main/assets')
+          p = json.loads((root / 'registry.json').read_text())['profiles'][0]
+          s = p['spectralSource']
+          data = (root / s['path']).read_bytes()
+          assert hashlib.sha256(data).hexdigest() == s['sha256']
+          assert json.loads(data)['provenance'] == s['provenance'] == 'SYNTHETIC_FIXTURE'
+          assert p['absoluteCalibration']['required'] and not p['absoluteCalibration']['hasAbsoluteK']
+          print('Bundled synthetic source hash verified; absolute calibration unavailable')
+          PY
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
@@ -71,7 +84,7 @@ jobs:
         working-directory: apps/light-lab-android
         run: |
           sdkmanager "platforms;android-35" "build-tools;34.0.0"
-          gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Exercise owner signing verifier using disposable test key (never distribute)
         working-directory: apps/light-lab-android
         env:
