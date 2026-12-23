@@ -114,7 +114,7 @@ export function partitionStudyProfiles(profiles,size=400){
  }
  return {schemaVersion:1,totalProfiles:ordered.length,sampleIndex,cultivarIndex,partitions};
 }
-export function writeStudyBundle(bundle,output,studySource){
+export function writeStudyBundle(bundle,output,studySource,summaries=null){
  const target=resolve(output),parent=realpathSync(dirname(target)),publicRoot=realpathSync(fileURLToPath(new URL('../site/',import.meta.url)));
  const rel=relative(publicRoot,join(parent,target.split(/[\\/]/).pop()));
  if(rel===""||(!rel.startsWith(".."+(process.platform==="win32"?"\\":"/"))&&rel!==".."&&!isAbsolute(rel)))throw Error("Review bundle must not be inside public site");
@@ -127,6 +127,11 @@ export function writeStudyBundle(bundle,output,studySource){
    return meta;
   });
   const manifest={schemaVersion:bundle.schemaVersion,status:"review-only",source:studySource,totalProfiles:bundle.totalProfiles,sampleIndex:bundle.sampleIndex,cultivarIndex:bundle.cultivarIndex,partitions};
+  if(summaries!==null){
+   const content=JSON.stringify({schemaVersion:1,mode:"descriptive-study-only",cultivars:summaries})+"\n";
+   writeFileSync(join(staging,"cultivar-statistics.json"),content,{flag:"wx"});
+   manifest.statistics={path:"cultivar-statistics.json",sha256:createHash("sha256").update(content).digest("hex"),count:summaries.length};
+  }
   writeFileSync(join(staging,"manifest.json"),JSON.stringify(manifest)+"\n",{flag:"wx"});
   if(existsSync(target))throw Error("Output already exists");
   renameSync(staging,target);
@@ -138,5 +143,5 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const bytes=readFileSync(input);const studySource=[source,standardSource].find(candidate=>verifyStudyBlob(bytes,candidate));if(bytes.length>100*1024*1024||!studySource)throw Error('Pinned source file failed verification');
  const publicRoot=resolve(fileURLToPath(new URL('../site/',import.meta.url))),out=resolve(output),rel=relative(publicRoot,out);
  if(rel===''||(!rel.startsWith('..')&&!isAbsolute(rel)))throw Error('Review output must not be inside public site');
- const result=auditStudyCsv(bytes.toString('utf8'),studySource);if(mode==='--bundle')writeStudyBundle(partitionStudyProfiles(buildStudyProfiles(result)),out,studySource);else writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
+ const result=auditStudyCsv(bytes.toString('utf8'),studySource);if(mode==='--bundle'){const profiles=buildStudyProfiles(result);writeStudyBundle(partitionStudyProfiles(profiles),out,studySource,summarizeStudyProfiles(profiles));}else writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
 }
