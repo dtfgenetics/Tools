@@ -11,7 +11,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.13';
+export const PLANT_ATLAS_V4_VERSION = '4.2.16';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -109,26 +109,50 @@ function createReliefTexture(kind, size) {
 function buildProceduralTextures(isTouch) {
   const random = createSeededRandom(0x51eed);
   const leaf = createCanvasTexture((ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, h, w, 0);
-    gradient.addColorStop(0, '#15391f');
-    gradient.addColorStop(0.45, '#2c7036');
-    gradient.addColorStop(1, '#579c4f');
+    // Base (v=0, canvas bottom) deep green to a brighter apex, with darker
+    // margins so each leaflet reads as a shaped blade, not a flat card.
+    const gradient = ctx.createLinearGradient(0, h, 0, 0);
+    gradient.addColorStop(0, '#12351d');
+    gradient.addColorStop(0.45, '#256b31');
+    gradient.addColorStop(1, '#4d9a45');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = 0.16;
+    const margin = ctx.createLinearGradient(0, 0, w, 0);
+    margin.addColorStop(0, 'rgba(6,26,12,0.55)');
+    margin.addColorStop(0.22, 'rgba(6,26,12,0)');
+    margin.addColorStop(0.78, 'rgba(6,26,12,0)');
+    margin.addColorStop(1, 'rgba(6,26,12,0.55)');
+    ctx.fillStyle = margin;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.13;
     for (let i = 0; i < 2600; i += 1) {
       const value = Math.floor(68 + random() * 92);
       ctx.fillStyle = `rgb(${Math.floor(value * 0.42)},${value},${Math.floor(value * 0.46)})`;
       const size = 0.45 + random() * 1.7;
       ctx.fillRect(random() * w, random() * h, size, size);
     }
-    ctx.globalAlpha = 0.24;
-    ctx.strokeStyle = '#c6dda9';
-    ctx.lineWidth = 2;
+    // Lateral veins angle from the midrib toward the serration teeth,
+    // matching the modeled vein lines so texture and geometry agree.
+    ctx.globalAlpha = 0.34;
+    ctx.strokeStyle = '#b7d996';
+    ctx.lineWidth = 1.4;
+    for (let i = 1; i <= 11; i += 1) {
+      const t = i / 12, y = h * (1 - t), reach = w * 0.46 * Math.sin(Math.PI * Math.min(1, t * 1.08));
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, y);
+        ctx.quadraticCurveTo(w * 0.5 + side * reach * 0.55, y - h * 0.028, w * 0.5 + side * reach, y - h * 0.075);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = '#d3e8b4';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(w * 0.5, h);
     ctx.lineTo(w * 0.5, 0);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   });
   const stem = createCanvasTexture((ctx, w, h) => {
     const gradient = ctx.createLinearGradient(0, 0, w, 0);
@@ -147,8 +171,23 @@ function buildProceduralTextures(isTouch) {
     }
   });
   const root = createCanvasTexture((ctx, w, h) => {
-    ctx.fillStyle = '#c8b496';
+    // TubeGeometry U runs along the root: older crown tissue is deeper tan,
+    // tapering to pale growing tips so depth reads at a glance.
+    const taper = ctx.createLinearGradient(0, 0, w, 0);
+    taper.addColorStop(0, '#a98a64');
+    taper.addColorStop(0.45, '#c8b496');
+    taper.addColorStop(1, '#e8dbc2');
+    ctx.fillStyle = taper;
     ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.16;
+    ctx.strokeStyle = '#8a6f4d';
+    for (let y = 8; y < h; y += 14 + random() * 12) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(w * 0.33, y + 5, w * 0.66, y - 5, w, y + 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.globalAlpha = 0.22;
     for (let i = 0; i < 1000; i += 1) {
       const tone = Math.floor(145 + random() * 72);
@@ -163,9 +202,25 @@ function buildProceduralTextures(isTouch) {
     gradient.addColorStop(1, '#304b2c');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = 0.42;
-    ctx.fillStyle = '#eef0d6';
-    for (let i = 0; i < 720; i += 1) ctx.fillRect(random() * w, random() * h, 1, 1);
+    // Overlapping bract-scale arcs give the inflorescence clustered depth
+    // instead of a smooth radial wash; pale tips catch the key light.
+    for (let row = 0; row < 9; row += 1) {
+      for (let col = 0; col < 7; col += 1) {
+        const cx = (col + (row % 2 ? 0.5 : 0)) * (w / 7), cy = row * (h / 8.2);
+        const scale = ctx.createRadialGradient(cx, cy, 2, cx, cy, w * 0.11);
+        scale.addColorStop(0, 'rgba(196,220,150,0.34)');
+        scale.addColorStop(0.72, 'rgba(96,138,74,0.18)');
+        scale.addColorStop(1, 'rgba(24,44,24,0.30)');
+        ctx.fillStyle = scale;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, w * 0.105, h * 0.085, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#f4f6dc';
+    for (let i = 0; i < 900; i += 1) ctx.fillRect(random() * w, random() * h, 1.2, 1.2);
+    ctx.globalAlpha = 1;
   });
   const reliefSize = isTouch ? 64 : 128;
   return { leaf, stem, root, flower,
@@ -225,15 +280,25 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const textures = buildProceduralTextures(isTouch);
   const random = createSeededRandom(0xc4aab15);
   const rootMaterial = new THREE.MeshStandardMaterial({ map: textures.root, bumpMap: textures.rootRelief, bumpScale: 0.016, color: 0xe1d0b6, roughness: 0.93, metalness: 0 });
+  // Fine absorbing roots sit paler than structural roots: instant depth cue.
+  const fineRootMaterial = rootMaterial.clone();
+  fineRootMaterial.color.setHex(0xf2e7d2);
+  fineRootMaterial.roughness = 0.88;
   const stemMaterial = new THREE.MeshStandardMaterial({ map: textures.stem, bumpMap: textures.stemRelief, bumpScale: 0.018, color: 0x758d58, roughness: 0.76, metalness: 0 });
-  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, bumpMap: textures.leafRelief, bumpScale: 0.008, color: 0xb0c7a0, roughness: 0.73, metalness: 0, clearcoat: 0.035, side: THREE.DoubleSide });
-  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, bumpMap: textures.flowerRelief, bumpScale: 0.010, color: 0xb5c4a0, roughness: 0.78, metalness: 0, clearcoat: 0.07 });
+  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, bumpMap: textures.leafRelief, bumpScale: 0.008, color: 0xd7e8c8, roughness: 0.62, metalness: 0, clearcoat: 0.08, sheen: 0.55, sheenRoughness: 0.55, sheenColor: 0x9fd47a, side: THREE.DoubleSide });
+  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, bumpMap: textures.flowerRelief, bumpScale: 0.010, color: 0xdce8c4, roughness: 0.68, metalness: 0, clearcoat: 0.12, sheen: 0.7, sheenRoughness: 0.45, sheenColor: 0xcfe39a });
+  // Bract tone variants so clusters read as many flowers, not one blob.
+  const flowerPaleMaterial = flowerMaterial.clone();
+  flowerPaleMaterial.color.setHex(0xeef0cd);
+  const flowerDeepMaterial = flowerMaterial.clone();
+  flowerDeepMaterial.color.setHex(0xb9cfa0);
+  const flowerMaterials = [flowerMaterial, flowerMaterial, flowerPaleMaterial, flowerDeepMaterial];
   const sugarLeafMaterial = leafMaterial.clone();
-  sugarLeafMaterial.color.setHex(0xb2c49b);
+  sugarLeafMaterial.color.setHex(0xe2eecb);
   sugarLeafMaterial.roughness = 0.65;
-  const stigmaMaterial = new THREE.MeshStandardMaterial({ color: 0xf1c5a0, roughness: 0.5, emissive: 0x3b1505, emissiveIntensity: 0.05 });
-  const trichomeMaterial = new THREE.MeshPhysicalMaterial({ color: 0xf4fff0, roughness: 0.16, transmission: 0.1, transparent: true, opacity: 0.84, clearcoat: 0.34 });
-  const veinMaterial = new THREE.LineBasicMaterial({ color: 0xb9dca6, transparent: true, opacity: 0.44 });
+  const stigmaMaterial = new THREE.MeshStandardMaterial({ color: 0xf6b98a, roughness: 0.42, emissive: 0x5a2408, emissiveIntensity: 0.14 });
+  const trichomeMaterial = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, transmission: 0.12, transparent: true, opacity: 0.9, clearcoat: 0.6, iridescence: 0.55, iridescenceIOR: 1.3, emissive: 0x2a3316, emissiveIntensity: 0.22 });
+  const veinMaterial = new THREE.LineBasicMaterial({ color: 0xcdeaab, transparent: true, opacity: 0.55 });
   Object.values(textures).forEach((texture) => { texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); });
 
   const model = new THREE.Group();
@@ -256,7 +321,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const rootDetailRandom = createSeededRandom(0xf17e008);
   const rootParentLinks = [];
   const addRootBranch = (name, points, radius, segments, sides, tipRatio, parent, t) => {
-    const mesh = tubeBetween(points, radius, rootMaterial, segments, sides, tipRatio);
+    const mesh = tubeBetween(points, radius, name === 'LateralRoot' ? rootMaterial : fineRootMaterial, segments, sides, tipRatio);
     mesh.name = name;
     rootParentLinks.push({ mesh, parent, t });
     roots.add(mesh);
@@ -476,21 +541,28 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const stalkGeometry = new THREE.CylinderGeometry(0.003, 0.004, 0.048, 5);
   const up = new THREE.Vector3(0, 1, 0);
 
+  // Separate stream: cluster variation must not reshuffle the rest of the plant.
+  const flowerRandom = createSeededRandom(0xb10c);
   function createFlowerCluster(position, scale = 1, twist = 0) {
     const cluster = new THREE.Group();
     cluster.name = 'FemaleInflorescence';
     const bracts = [];
     const bractCount = isTouch ? 18 : 30;
+    const clusterLean = (flowerRandom() - 0.5) * 0.16;
     for (let i = 0; i < bractCount; i += 1) {
       const t = i / Math.max(1, bractCount - 1);
-      const angle = i * 2.399963229728653;
-      const envelope = 0.205 * (1 - t * 0.5);
-      const bract = new THREE.Mesh(bractGeometry, flowerMaterial);
+      const angle = i * 2.399963229728653 + (flowerRandom() - 0.5) * 0.35;
+      // Fuller base, tighter crown: a cola silhouette, not a cylinder.
+      const envelope = 0.215 * (1 - t * t * 0.58) * (0.82 + flowerRandom() * 0.36);
+      const tone = flowerMaterials[Math.floor(flowerRandom() * flowerMaterials.length)];
+      const bract = new THREE.Mesh(bractGeometry, tone);
       bract.name = 'FloralBract';
-      bract.position.set(Math.cos(angle) * envelope * (0.72 + random() * 0.5), t * 0.84, Math.sin(angle) * envelope * (0.72 + random() * 0.5));
-      const s = (0.8 + random() * 0.38) * (1 - t * 0.2);
-      bract.scale.set(s * 0.86, s * 1.28, s * 0.94);
-      bract.rotation.set((random() - 0.5) * 0.32, angle, (random() - 0.5) * 0.32);
+      bract.position.set(Math.cos(angle) * envelope, t * 0.84 + (flowerRandom() - 0.5) * 0.05, Math.sin(angle) * envelope);
+      const s = (0.72 + flowerRandom() * 0.55) * (1 - t * 0.24);
+      bract.scale.set(s * (0.78 + flowerRandom() * 0.2), s * 1.28, s * 0.94);
+      // Lower bracts flare outward, crown bracts stand up.
+      const flare = (1 - t) * 0.34;
+      bract.rotation.set(Math.sin(angle) * flare + (flowerRandom() - 0.5) * 0.3, angle, -Math.cos(angle) * flare + (flowerRandom() - 0.5) * 0.3);
       bract.castShadow = true;
       cluster.add(bract);
       bract.updateMatrix();
@@ -513,9 +585,9 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       const sugar = new THREE.Mesh(bladeGeometry(0.43, 0.082, 7), sugarLeafMaterial);
       sugar.name = 'SugarLeaf';
       const angle = (i / sugarCount) * Math.PI * 2 + 0.28;
-      sugar.position.set(Math.cos(angle) * 0.11, 0.16 + (i % 4) * 0.16, Math.sin(angle) * 0.11);
-      sugar.rotation.set(-0.72 + (i % 2) * 0.13, angle, (i % 2 ? 1 : -1) * 0.14);
-      sugar.scale.setScalar(0.86);
+      sugar.position.set(Math.cos(angle) * 0.11, 0.14 + (i % 4) * 0.17 + flowerRandom() * 0.05, Math.sin(angle) * 0.11);
+      sugar.rotation.set(-0.78 + flowerRandom() * 0.3, angle + (flowerRandom() - 0.5) * 0.3, (i % 2 ? 1 : -1) * (0.08 + flowerRandom() * 0.16));
+      sugar.scale.setScalar(0.74 + flowerRandom() * 0.3);
       sugar.castShadow = true;
       cluster.add(sugar);
     }
@@ -554,7 +626,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     cluster.add(trichomes);
     cluster.position.copy(position);
     cluster.scale.setScalar(scale);
-    cluster.rotation.y = twist;
+    cluster.rotation.set(clusterLean, twist, clusterLean * 0.6);
     return cluster;
   }
 
@@ -698,7 +770,7 @@ export async function bootPhotorealAtlas() {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.13;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityTier === 'mobile' ? 1.2 : 1.7));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -780,16 +852,41 @@ export async function bootPhotorealAtlas() {
     host.dataset.specimenReliefLinear = String([...reliefTextures].every(texture => texture.colorSpace === THREE.NoColorSpace));
   }
 
+  const groundTexture = createCanvasTexture((ctx, w, h) => {
+    const gradient = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+    gradient.addColorStop(0, 'rgba(46,84,52,0.95)');
+    gradient.addColorStop(0.45, 'rgba(24,48,30,0.85)');
+    gradient.addColorStop(0.8, 'rgba(12,26,16,0.45)');
+    gradient.addColorStop(1, 'rgba(8,18,11,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  }, 256, 256);
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(Math.max(3.1, size.x * 0.72), 72),
-    new THREE.MeshStandardMaterial({ color: 0x07120c, roughness: 0.99, transparent: true, opacity: 0.74 }),
+    new THREE.MeshStandardMaterial({ map: groundTexture, color: 0xbfd4bd, roughness: 0.92, transparent: true, opacity: 0.95, emissive: 0x0d2413, emissiveIntensity: 0.22, depthWrite: false }),
   );
+  // Soft contact shadow grounds the specimen even where shadow maps are off (mobile).
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(1.15, size.x * 0.3), 48),
+    new THREE.MeshBasicMaterial({ map: createCanvasTexture((ctx, w, h) => {
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(0,0,0,0.55)');
+      gradient.addColorStop(0.65, 'rgba(0,0,0,0.28)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    }, 256, 256), transparent: true, depthWrite: false }),
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = bounds.min.y - 0.005;
+  contactShadow.renderOrder = 1;
+  scene.add(contactShadow);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = bounds.min.y - 0.02;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  scene.add(new THREE.HemisphereLight(0xf2f0df, 0x172719, 1.55));
+  scene.add(new THREE.HemisphereLight(0xf6f2df, 0x1c3320, 1.7));
   const key = new THREE.DirectionalLight(0xfff7e5, qualityTier === 'mobile' ? 3.1 : 4.0);
   key.position.set(4.8, 8.8, 5.4);
   key.castShadow = qualityTier !== 'mobile';
@@ -800,7 +897,7 @@ export async function bootPhotorealAtlas() {
   const fill = new THREE.DirectionalLight(0xc9d9b7, 0.95);
   fill.position.set(-5, 4.4, 4.2);
   scene.add(fill);
-  const rim = new THREE.PointLight(0xdce8b9, 6.4, 20, 2);
+  const rim = new THREE.PointLight(0xe8d9a0, 9.5, 22, 2);
   rim.position.set(-4.8, 5.8, -4.5);
   scene.add(rim);
   const warm = new THREE.PointLight(0xffdfae, 4.2, 14, 2);
@@ -829,16 +926,24 @@ export async function bootPhotorealAtlas() {
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.065;
+  controls.dampingFactor = 0.085;
+  controls.rotateSpeed = 0.85;
+  controls.zoomSpeed = isTouch ? 1.15 : 0.9;
   controls.enablePan = false;
   controls.minDistance = Math.max(0.48, sphere.radius * 0.19);
-  controls.maxDistance = Math.max(18, homeCamera.distanceTo(homeTarget) * 2.35);
+  controls.maxDistance = homeCamera.distanceTo(homeTarget) * 1.6;
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = 2.25;
   controls.target.copy(homeTarget);
   controls.autoRotate = !reducedMotion;
   controls.autoRotateSpeed = 0.2;
 
+  const hud = host.querySelector('.viewer-hud');
+  if (hud) {
+    hud.innerHTML = isTouch
+      ? '<span>Drag to spin</span><span>Pinch to zoom</span><span>Tap a gold ring</span>'
+      : '<span>Drag to spin</span><span>Scroll to zoom</span><span>Click a gold ring</span>';
+  }
   const anatomyLabel = document.createElement('div');
   anatomyLabel.dataset.plantAnatomyLabel = '';
   anatomyLabel.hidden = true;
@@ -846,6 +951,18 @@ export async function bootPhotorealAtlas() {
   anatomyLabel.className = 'plant-anatomy-label';
   host.appendChild(anatomyLabel);
 
+  // Visible tap markers on the six primary systems so visitors can see where
+  // to tap; the other structures stay unmarked until selected via focus buttons.
+  const PRIMARY_MARKERS = new Set(['root-system', 'stem-vascular', 'nodes-branching', 'leaf-module', 'flower-anatomy', 'trichomes-resin']);
+  const markerTexture = createCanvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,20,13,0.72)'; ctx.fill();
+    ctx.lineWidth = w * 0.07; ctx.strokeStyle = '#e8c96a'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.13, 0, Math.PI * 2);
+    ctx.fillStyle = '#f4dc96'; ctx.fill();
+  }, 128, 128);
+  const markers = [];
   const haloMaterial = new THREE.MeshBasicMaterial({ color: 0xa8f2ce, transparent: true, opacity: 0, wireframe: true, depthWrite: false, depthTest: false });
   const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false });
   const semantic = new Map();
@@ -948,7 +1065,7 @@ export async function bootPhotorealAtlas() {
     const points = proceduralAnchors.get(meta.id) || contextualAnchors.get(meta.id) || anchors.map(anchorValue => normalizedPoint(bounds, anchorValue));
     points.forEach((point) => {
       group.userData.anchors.push(point);
-      const radius = Math.max(0.055, size.y * Number(meta.radius || 0.075));
+      const radius = Math.max(isTouch ? 0.11 : 0.055, size.y * Number(meta.radius || 0.075));
       const hit = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), hitMaterial.clone());
       hit.position.copy(point);
       hit.userData.semanticGroup = group;
@@ -959,6 +1076,16 @@ export async function bootPhotorealAtlas() {
       halo.position.copy(point);
       halo.userData.highlightHalo = true;
       group.add(halo);
+      if (PRIMARY_MARKERS.has(meta.id) && group.userData.anchors.length === 1) {
+        const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
+        marker.position.copy(point);
+        marker.scale.setScalar(size.y * (isTouch ? 0.042 : 0.032));
+        marker.renderOrder = 10;
+        marker.userData.markerGroup = group;
+        marker.userData.baseScale = size.y * (isTouch ? 0.042 : 0.032);
+        group.add(marker);
+        markers.push(marker);
+      }
     });
     semantic.set(meta.id, group);
     scene.add(group);
@@ -987,6 +1114,14 @@ export async function bootPhotorealAtlas() {
       if (group === selected) setHaloState(group, 'selected');
       else if (group === hovered) setHaloState(group, 'hover');
       else setHaloState(group, 'off');
+    });
+    markers.forEach((marker) => {
+      const group = marker.userData.markerGroup;
+      const isSelected = group === selected;
+      marker.material.color.set(isSelected ? 0x9fe870 : 0xffffff);
+      marker.userData.baseOpacity = selected && !isSelected ? 0.4 : 0.95;
+      marker.material.opacity = marker.userData.baseOpacity;
+      marker.userData.stateScale = isSelected ? 1.45 : group === hovered ? 1.25 : 1;
     });
   }
 
@@ -1039,8 +1174,10 @@ export async function bootPhotorealAtlas() {
     anatomyLabel.hidden = false;
     const rect = canvas.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
-    anatomyLabel.style.left = `${rect.left - hostRect.left + (anchor.x * 0.5 + 0.5) * rect.width}px`;
-    anatomyLabel.style.top = `${rect.top - hostRect.top + (-anchor.y * 0.5 + 0.5) * rect.height}px`;
+    const labelX = rect.left - hostRect.left + (anchor.x * 0.5 + 0.5) * rect.width;
+    const labelY = rect.top - hostRect.top + (-anchor.y * 0.5 + 0.5) * rect.height;
+    anatomyLabel.style.left = `${THREE.MathUtils.clamp(labelX, 84, Math.max(84, hostRect.width - 84))}px`;
+    anatomyLabel.style.top = `${THREE.MathUtils.clamp(labelY, 44, Math.max(44, hostRect.height - 44))}px`;
   }
 
   function pointerToCanvas(event) {
@@ -1117,7 +1254,7 @@ export async function bootPhotorealAtlas() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     homeCamera.copy(fittedHomeCamera(camera.aspect));
-    controls.maxDistance = Math.max(18, homeCamera.distanceTo(homeTarget) * 2.35);
+    controls.maxDistance = homeCamera.distanceTo(homeTarget) * 1.6;
     if (host.dataset.plantInspection === 'whole' && !cameraGoal && !taps.active) {
       camera.position.copy(homeCamera);
       controls.target.copy(homeTarget);
@@ -1132,6 +1269,7 @@ export async function bootPhotorealAtlas() {
   canvas.addEventListener('pointerdown', (event) => {
     if (controls.enabled === false) return;
     taps.down(event);
+    canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
     if (!event.isPrimary || event.button !== 0) return;
     controls.autoRotate = false;
     cameraGoal = null;
@@ -1162,10 +1300,20 @@ export async function bootPhotorealAtlas() {
   canvas.addEventListener('pointercancel', (event) => taps.cancel(event));
   canvas.addEventListener('lostpointercapture', (event) => taps.cancel(event));
   canvas.addEventListener('blur', () => taps.cancel());
+  let lastTapAt = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
   canvas.addEventListener('pointerup', (event) => {
     if (!taps.up(event) || controls.enabled === false) return;
+    canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
     const group = hitTest(event);
+    const now = event.timeStamp || Date.now();
+    const isDoubleTap = now - lastTapAt < 380 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 48;
+    lastTapAt = isDoubleTap ? 0 : now;
+    lastTapX = event.clientX;
+    lastTapY = event.clientY;
     if (group) focusSystem(group.userData.meta.id);
+    else if (isDoubleTap) resetView();
   });
 
   canvas.tabIndex = 0;
@@ -1199,6 +1347,15 @@ export async function bootPhotorealAtlas() {
   });
 
   focusButtons.forEach((button) => button.addEventListener('click', () => focusSystem(button.dataset.plantFocus)));
+  const PART_ORDER = ['root-system', 'stem-vascular', 'nodes-branching', 'leaf-module', 'flower-anatomy', 'trichomes-resin'];
+  const stepPart = (step) => {
+    const current = selected ? PART_ORDER.indexOf(selected.userData.meta.id) : -1;
+    const next = PART_ORDER[(current + step + PART_ORDER.length) % PART_ORDER.length];
+    focusSystem(next);
+  };
+  focusButtons[0]?.ownerDocument?.querySelector('[data-plant-prev]')?.addEventListener('click', () => stepPart(-1));
+  focusButtons[0]?.ownerDocument?.querySelector('[data-plant-next]')?.addEventListener('click', () => stepPart(1));
+
   const externalFocusHandler = (event) => {
     const id = event?.detail?.id;
     if (typeof id === 'string' && semantic.has(id)) focusSystem(id);
@@ -1263,6 +1420,19 @@ export async function bootPhotorealAtlas() {
       }
     }
     controls.update();
+    if (markers.length) {
+      const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 0.0024) * 0.09;
+      // Dim markers on the far side of the specimen so depth reads clearly;
+      // selected marker stays fully visible. Cheap dot product, no raycast.
+      // Horizontal facing only, so the low root marker is not dimmed by height.
+      const toCamera = camera.position.clone().sub(center).setY(0).normalize();
+      markers.forEach((marker) => {
+        marker.scale.setScalar(marker.userData.baseScale * (marker.userData.stateScale || 1) * pulse);
+        const facing = marker.position.clone().sub(center).setY(0).normalize().dot(toCamera);
+        const depthFade = marker.userData.markerGroup === selected ? 1 : THREE.MathUtils.clamp(0.45 + facing * 0.55, 0.22, 1);
+        marker.material.opacity = (marker.userData.baseOpacity ?? 0.95) * depthFade;
+      });
+    }
     updateAnatomyLabel();
     renderer.render(scene, camera);
   });
