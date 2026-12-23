@@ -11,7 +11,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.15';
+export const PLANT_ATLAS_V4_VERSION = '4.2.16';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -926,16 +926,24 @@ export async function bootPhotorealAtlas() {
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
-  controls.dampingFactor = 0.065;
+  controls.dampingFactor = 0.085;
+  controls.rotateSpeed = 0.85;
+  controls.zoomSpeed = isTouch ? 1.15 : 0.9;
   controls.enablePan = false;
   controls.minDistance = Math.max(0.48, sphere.radius * 0.19);
-  controls.maxDistance = Math.max(18, homeCamera.distanceTo(homeTarget) * 2.35);
+  controls.maxDistance = homeCamera.distanceTo(homeTarget) * 1.6;
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = 2.25;
   controls.target.copy(homeTarget);
   controls.autoRotate = !reducedMotion;
   controls.autoRotateSpeed = 0.2;
 
+  const hud = host.querySelector('.viewer-hud');
+  if (hud) {
+    hud.innerHTML = isTouch
+      ? '<span>Drag to spin</span><span>Pinch to zoom</span><span>Tap a gold ring</span>'
+      : '<span>Drag to spin</span><span>Scroll to zoom</span><span>Click a gold ring</span>';
+  }
   const anatomyLabel = document.createElement('div');
   anatomyLabel.dataset.plantAnatomyLabel = '';
   anatomyLabel.hidden = true;
@@ -1057,7 +1065,7 @@ export async function bootPhotorealAtlas() {
     const points = proceduralAnchors.get(meta.id) || contextualAnchors.get(meta.id) || anchors.map(anchorValue => normalizedPoint(bounds, anchorValue));
     points.forEach((point) => {
       group.userData.anchors.push(point);
-      const radius = Math.max(0.055, size.y * Number(meta.radius || 0.075));
+      const radius = Math.max(isTouch ? 0.11 : 0.055, size.y * Number(meta.radius || 0.075));
       const hit = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), hitMaterial.clone());
       hit.position.copy(point);
       hit.userData.semanticGroup = group;
@@ -1071,10 +1079,10 @@ export async function bootPhotorealAtlas() {
       if (PRIMARY_MARKERS.has(meta.id) && group.userData.anchors.length === 1) {
         const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
         marker.position.copy(point);
-        marker.scale.setScalar(size.y * 0.032);
+        marker.scale.setScalar(size.y * (isTouch ? 0.042 : 0.032));
         marker.renderOrder = 10;
         marker.userData.markerGroup = group;
-        marker.userData.baseScale = size.y * 0.032;
+        marker.userData.baseScale = size.y * (isTouch ? 0.042 : 0.032);
         group.add(marker);
         markers.push(marker);
       }
@@ -1166,8 +1174,10 @@ export async function bootPhotorealAtlas() {
     anatomyLabel.hidden = false;
     const rect = canvas.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
-    anatomyLabel.style.left = `${rect.left - hostRect.left + (anchor.x * 0.5 + 0.5) * rect.width}px`;
-    anatomyLabel.style.top = `${rect.top - hostRect.top + (-anchor.y * 0.5 + 0.5) * rect.height}px`;
+    const labelX = rect.left - hostRect.left + (anchor.x * 0.5 + 0.5) * rect.width;
+    const labelY = rect.top - hostRect.top + (-anchor.y * 0.5 + 0.5) * rect.height;
+    anatomyLabel.style.left = `${THREE.MathUtils.clamp(labelX, 84, Math.max(84, hostRect.width - 84))}px`;
+    anatomyLabel.style.top = `${THREE.MathUtils.clamp(labelY, 44, Math.max(44, hostRect.height - 44))}px`;
   }
 
   function pointerToCanvas(event) {
@@ -1244,7 +1254,7 @@ export async function bootPhotorealAtlas() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     homeCamera.copy(fittedHomeCamera(camera.aspect));
-    controls.maxDistance = Math.max(18, homeCamera.distanceTo(homeTarget) * 2.35);
+    controls.maxDistance = homeCamera.distanceTo(homeTarget) * 1.6;
     if (host.dataset.plantInspection === 'whole' && !cameraGoal && !taps.active) {
       camera.position.copy(homeCamera);
       controls.target.copy(homeTarget);
@@ -1259,6 +1269,7 @@ export async function bootPhotorealAtlas() {
   canvas.addEventListener('pointerdown', (event) => {
     if (controls.enabled === false) return;
     taps.down(event);
+    canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
     if (!event.isPrimary || event.button !== 0) return;
     controls.autoRotate = false;
     cameraGoal = null;
@@ -1289,10 +1300,20 @@ export async function bootPhotorealAtlas() {
   canvas.addEventListener('pointercancel', (event) => taps.cancel(event));
   canvas.addEventListener('lostpointercapture', (event) => taps.cancel(event));
   canvas.addEventListener('blur', () => taps.cancel());
+  let lastTapAt = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
   canvas.addEventListener('pointerup', (event) => {
     if (!taps.up(event) || controls.enabled === false) return;
+    canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
     const group = hitTest(event);
+    const now = event.timeStamp || Date.now();
+    const isDoubleTap = now - lastTapAt < 380 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 48;
+    lastTapAt = isDoubleTap ? 0 : now;
+    lastTapX = event.clientX;
+    lastTapY = event.clientY;
     if (group) focusSystem(group.userData.meta.id);
+    else if (isDoubleTap) resetView();
   });
 
   canvas.tabIndex = 0;
@@ -1326,6 +1347,15 @@ export async function bootPhotorealAtlas() {
   });
 
   focusButtons.forEach((button) => button.addEventListener('click', () => focusSystem(button.dataset.plantFocus)));
+  const PART_ORDER = ['root-system', 'stem-vascular', 'nodes-branching', 'leaf-module', 'flower-anatomy', 'trichomes-resin'];
+  const stepPart = (step) => {
+    const current = selected ? PART_ORDER.indexOf(selected.userData.meta.id) : -1;
+    const next = PART_ORDER[(current + step + PART_ORDER.length) % PART_ORDER.length];
+    focusSystem(next);
+  };
+  focusButtons[0]?.ownerDocument?.querySelector('[data-plant-prev]')?.addEventListener('click', () => stepPart(-1));
+  focusButtons[0]?.ownerDocument?.querySelector('[data-plant-next]')?.addEventListener('click', () => stepPart(1));
+
   const externalFocusHandler = (event) => {
     const id = event?.detail?.id;
     if (typeof id === 'string' && semantic.has(id)) focusSystem(id);

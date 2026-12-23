@@ -666,3 +666,14 @@ html[data-plant-atlas-automated-browser="true"] .specimen-plaque{display:none}
   .plant-inspector p{font-size:.92rem}
   .anatomy-key button{min-width:104px}
 }
+
+/* Round 3 usability: plain hints, big tap targets, prev/next parts. */
+.viewer-hud{transition:opacity .6s ease}
+.viewer-hud.hud-dim{opacity:.38}
+.viewer-hud span{font-size:.72rem;padding:7px 10px;letter-spacing:.02em}
+.viewer-reset{min-height:48px;font-size:.9rem;font-weight:750;padding:10px 16px}
+.part-nav{display:flex;gap:8px;margin-top:14px}
+.part-nav button{flex:1;min-height:48px;padding:10px 12px;border:1px solid var(--atlas-border);border-radius:10px;background:rgba(159,232,112,.07);color:#e6f0e4;font-size:.9rem;font-weight:800;cursor:pointer}
+.part-nav button:hover,.part-nav button:focus-visible{border-color:rgba(159,232,112,.55);background:rgba(159,232,112,.14)}
+.plant-viewport canvas:focus-visible{outline:3px solid var(--atlas-accent);outline-offset:-3px}
+@media(max-width:820px){.viewer-reset{font-size:.85rem}.part-nav button{min-height:52px}}
