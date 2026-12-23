@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseStudyCsv,auditStudyCsv,verifyStudyBlob,buildStudyProfiles,partitionStudyProfiles} from './terpene-smith-review.mjs';
+import {parseStudyCsv,auditStudyCsv,verifyStudyBlob,buildStudyProfiles,partitionStudyProfiles,writeStudyBundle} from './terpene-smith-review.mjs';
 const fixture="u_id,strain_slug,product_category,has_terps,tot_ocimene,camphene,g_terpinene,tot_nerolidol_ct,humulene,caryophyllene,limonene,linalool,myrcene,bisabolol,b_pinene,a_terpinene,terpinolene,a_pinene\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n2,,FLOWER,FALSE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n3,,FLOWER,TRUE,-1,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n";
 const r=auditStudyCsv(fixture);
 test('eligible row',()=>assert.equal(r.counts.eligible,1));
@@ -29,3 +29,8 @@ test('profile conversion rejects duplicate source identifiers',()=>assert.throws
 
 test('partitions are deterministic and indexed by exact sample',()=>{const [a]=buildStudyProfiles(r);const b={...a,sampleId:'smith-2022-2',cultivarName:null};const out=partitionStudyProfiles([b,a],1);assert.deepEqual(out,partitionStudyProfiles([a,b],1));assert.equal(out.sampleIndex[a.sampleId],'p-0000');assert.equal(out.sampleIndex[b.sampleId],'p-0001');assert.equal(Object.keys(out.cultivarIndex).length,1);for(const p of out.partitions){assert.equal(createHash('sha256').update(p.content).digest('hex'),p.sha256);assert.equal(JSON.parse(p.content).profiles.length,p.count);}});
 test('partitioning rejects duplicate IDs and invalid sizes',()=>{const profiles=buildStudyProfiles(r);assert.throws(()=>partitionStudyProfiles([...profiles,...profiles]),/duplicate/);assert.throws(()=>partitionStudyProfiles(profiles,0),/size/);});
+
+import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('bundle writes exact partition bytes and refuses overwrite',()=>{const root=mkdtempSync(join(tmpdir(),'smith-test-'));try{const target=join(root,'bundle');const bundle=partitionStudyProfiles(buildStudyProfiles(r));writeStudyBundle(bundle,target,r.source);const manifest=JSON.parse(readFileSync(join(target,'manifest.json'),'utf8'));assert.equal(manifest.status,'review-only');assert.equal(manifest.totalProfiles,1);for(const p of manifest.partitions){assert.equal(createHash('sha256').update(readFileSync(join(target,p.id+'.json'))).digest('hex'),p.sha256);}assert.throws(()=>writeStudyBundle(bundle,target,r.source),/exists/);const bad=join(root,'bad');bundle.partitions[0].content+='x';assert.throws(()=>writeStudyBundle(bundle,bad,r.source),/integrity/);assert.equal(existsSync(bad),false);}finally{rmSync(root,{recursive:true,force:true});}});
