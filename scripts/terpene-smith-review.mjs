@@ -68,6 +68,22 @@ export function buildStudyProfiles(review){
   return profile;
  });
 }
+export function partitionStudyProfiles(profiles,size=400){
+ if(!Number.isSafeInteger(size)||size<1||size>1000)throw Error("Invalid partition size");
+ const ordered=[...profiles].sort((a,b)=>a.sampleId<b.sampleId?-1:a.sampleId>b.sampleId?1:0);
+ const sampleIndex=Object.create(null),cultivarIndex=Object.create(null),partitions=[];
+ for(let i=0;i<ordered.length;i+=size){
+  const chunk=ordered.slice(i,i+size),id="p-"+String(partitions.length).padStart(4,"0");
+  for(const profile of chunk){
+   if(validateProfile(profile).length||Object.hasOwn(sampleIndex,profile.sampleId))throw Error("Invalid or duplicate profile");
+   sampleIndex[profile.sampleId]=id;
+   if(profile.cultivarName){const key=profile.cultivarName.trim().toLowerCase();if(key)(cultivarIndex[key]??=[]).push(profile.sampleId);}
+  }
+  const content=JSON.stringify({schemaVersion:1,partitionId:id,profiles:chunk})+"\n";
+  partitions.push({id,count:chunk.length,sha256:createHash("sha256").update(content).digest("hex"),content});
+ }
+ return {schemaVersion:1,totalProfiles:ordered.length,sampleIndex,cultivarIndex,partitions};
+}
 export function verifyStudyBlob(buffer,studySource=source){return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex')===studySource.gitBlobSha1;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [input,output]=process.argv.slice(2);if(!input||!output)throw Error('Usage: node scripts/terpene-smith-review.mjs INPUT.csv OUTPUT.json');
