@@ -355,6 +355,12 @@ function bindStudySearch(){
     }else{const empty=document.createElement('p');empty.textContent='No complete positive profiles qualify.';section.append(empty);}
     statsResult.append(section);
    }
+   for(const [field,title] of [['region','Reported geographic coverage'],['laboratory','Anonymized laboratory coverage']]){
+    const metadata=summary.metadata?.[field];if(!metadata||!Array.isArray(metadata.groups))continue;
+    const details=document.createElement('details'),heading=document.createElement('summary');heading.textContent=title;details.append(heading);
+    const note=document.createElement('p');note.textContent='Unknown: '+metadata.unknown+' of '+summary.sampleCount+' samples. Counts describe coverage, not standardized laboratory or regional comparisons.';details.append(note);
+    const list=document.createElement('ul');for(const group of metadata.groups){const item=document.createElement('li');item.textContent=group.label+': '+group.count+' samples';list.append(item);}details.append(list);statsResult.append(details);
+   }
    status.textContent='Cultivar statistics loaded.';
   }catch(error){if(token===generation)status.textContent=error.message;}
  });
