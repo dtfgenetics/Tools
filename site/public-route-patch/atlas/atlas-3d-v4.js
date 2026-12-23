@@ -11,7 +11,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.2.13';
+export const PLANT_ATLAS_V4_VERSION = '4.2.14';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -820,10 +820,35 @@ export async function bootPhotorealAtlas() {
     host.dataset.specimenReliefLinear = String([...reliefTextures].every(texture => texture.colorSpace === THREE.NoColorSpace));
   }
 
+  const groundTexture = createCanvasTexture((ctx, w, h) => {
+    const gradient = ctx.createRadialGradient(w / 2, h / 2, 8, w / 2, h / 2, w / 2);
+    gradient.addColorStop(0, 'rgba(46,84,52,0.95)');
+    gradient.addColorStop(0.45, 'rgba(24,48,30,0.85)');
+    gradient.addColorStop(0.8, 'rgba(12,26,16,0.45)');
+    gradient.addColorStop(1, 'rgba(8,18,11,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, w, h);
+  }, 256, 256);
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(Math.max(3.1, size.x * 0.72), 72),
-    new THREE.MeshStandardMaterial({ color: 0x0a1a10, roughness: 0.92, transparent: true, opacity: 0.82, emissive: 0x0d2413, emissiveIntensity: 0.35 }),
+    new THREE.MeshStandardMaterial({ map: groundTexture, color: 0xbfd4bd, roughness: 0.92, transparent: true, opacity: 0.95, emissive: 0x0d2413, emissiveIntensity: 0.22, depthWrite: false }),
   );
+  // Soft contact shadow grounds the specimen even where shadow maps are off (mobile).
+  const contactShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(1.15, size.x * 0.3), 48),
+    new THREE.MeshBasicMaterial({ map: createCanvasTexture((ctx, w, h) => {
+      const gradient = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+      gradient.addColorStop(0, 'rgba(0,0,0,0.55)');
+      gradient.addColorStop(0.65, 'rgba(0,0,0,0.28)');
+      gradient.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w, h);
+    }, 256, 256), transparent: true, depthWrite: false }),
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = bounds.min.y - 0.005;
+  contactShadow.renderOrder = 1;
+  scene.add(contactShadow);
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = bounds.min.y - 0.02;
   ground.receiveShadow = true;
@@ -886,6 +911,18 @@ export async function bootPhotorealAtlas() {
   anatomyLabel.className = 'plant-anatomy-label';
   host.appendChild(anatomyLabel);
 
+  // Visible tap markers on the six primary systems so visitors can see where
+  // to tap; the other structures stay unmarked until selected via focus buttons.
+  const PRIMARY_MARKERS = new Set(['root-system', 'stem-vascular', 'nodes-branching', 'leaf-module', 'flower-anatomy', 'trichomes-resin']);
+  const markerTexture = createCanvasTexture((ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(10,20,13,0.72)'; ctx.fill();
+    ctx.lineWidth = w * 0.07; ctx.strokeStyle = '#e8c96a'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.13, 0, Math.PI * 2);
+    ctx.fillStyle = '#f4dc96'; ctx.fill();
+  }, 128, 128);
+  const markers = [];
   const haloMaterial = new THREE.MeshBasicMaterial({ color: 0xa8f2ce, transparent: true, opacity: 0, wireframe: true, depthWrite: false, depthTest: false });
   const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false });
   const semantic = new Map();
@@ -999,6 +1036,16 @@ export async function bootPhotorealAtlas() {
       halo.position.copy(point);
       halo.userData.highlightHalo = true;
       group.add(halo);
+      if (PRIMARY_MARKERS.has(meta.id) && group.userData.anchors.length === 1) {
+        const marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: markerTexture, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }));
+        marker.position.copy(point);
+        marker.scale.setScalar(size.y * 0.032);
+        marker.renderOrder = 10;
+        marker.userData.markerGroup = group;
+        marker.userData.baseScale = size.y * 0.032;
+        group.add(marker);
+        markers.push(marker);
+      }
     });
     semantic.set(meta.id, group);
     scene.add(group);
@@ -1027,6 +1074,13 @@ export async function bootPhotorealAtlas() {
       if (group === selected) setHaloState(group, 'selected');
       else if (group === hovered) setHaloState(group, 'hover');
       else setHaloState(group, 'off');
+    });
+    markers.forEach((marker) => {
+      const group = marker.userData.markerGroup;
+      const isSelected = group === selected;
+      marker.material.color.set(isSelected ? 0x9fe870 : 0xffffff);
+      marker.material.opacity = selected && !isSelected ? 0.4 : 0.95;
+      marker.userData.stateScale = isSelected ? 1.45 : group === hovered ? 1.25 : 1;
     });
   }
 
@@ -1303,6 +1357,12 @@ export async function bootPhotorealAtlas() {
       }
     }
     controls.update();
+    if (!reducedMotion && markers.length) {
+      const pulse = 1 + Math.sin(time * 0.0024) * 0.09;
+      markers.forEach((marker) => marker.scale.setScalar(marker.userData.baseScale * (marker.userData.stateScale || 1) * pulse));
+    } else {
+      markers.forEach((marker) => marker.scale.setScalar(marker.userData.baseScale * (marker.userData.stateScale || 1)));
+    }
     updateAnatomyLabel();
     renderer.render(scene, camera);
   });
