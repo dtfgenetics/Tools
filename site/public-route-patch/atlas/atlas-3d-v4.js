@@ -109,26 +109,50 @@ function createReliefTexture(kind, size) {
 function buildProceduralTextures(isTouch) {
   const random = createSeededRandom(0x51eed);
   const leaf = createCanvasTexture((ctx, w, h) => {
-    const gradient = ctx.createLinearGradient(0, h, w, 0);
-    gradient.addColorStop(0, '#15391f');
-    gradient.addColorStop(0.45, '#2c7036');
-    gradient.addColorStop(1, '#579c4f');
+    // Base (v=0, canvas bottom) deep green to a brighter apex, with darker
+    // margins so each leaflet reads as a shaped blade, not a flat card.
+    const gradient = ctx.createLinearGradient(0, h, 0, 0);
+    gradient.addColorStop(0, '#12351d');
+    gradient.addColorStop(0.45, '#256b31');
+    gradient.addColorStop(1, '#4d9a45');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = 0.16;
+    const margin = ctx.createLinearGradient(0, 0, w, 0);
+    margin.addColorStop(0, 'rgba(6,26,12,0.55)');
+    margin.addColorStop(0.22, 'rgba(6,26,12,0)');
+    margin.addColorStop(0.78, 'rgba(6,26,12,0)');
+    margin.addColorStop(1, 'rgba(6,26,12,0.55)');
+    ctx.fillStyle = margin;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.13;
     for (let i = 0; i < 2600; i += 1) {
       const value = Math.floor(68 + random() * 92);
       ctx.fillStyle = `rgb(${Math.floor(value * 0.42)},${value},${Math.floor(value * 0.46)})`;
       const size = 0.45 + random() * 1.7;
       ctx.fillRect(random() * w, random() * h, size, size);
     }
-    ctx.globalAlpha = 0.24;
-    ctx.strokeStyle = '#c6dda9';
-    ctx.lineWidth = 2;
+    // Lateral veins angle from the midrib toward the serration teeth,
+    // matching the modeled vein lines so texture and geometry agree.
+    ctx.globalAlpha = 0.34;
+    ctx.strokeStyle = '#b7d996';
+    ctx.lineWidth = 1.4;
+    for (let i = 1; i <= 11; i += 1) {
+      const t = i / 12, y = h * (1 - t), reach = w * 0.46 * Math.sin(Math.PI * Math.min(1, t * 1.08));
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, y);
+        ctx.quadraticCurveTo(w * 0.5 + side * reach * 0.55, y - h * 0.028, w * 0.5 + side * reach, y - h * 0.075);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.strokeStyle = '#d3e8b4';
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
     ctx.moveTo(w * 0.5, h);
     ctx.lineTo(w * 0.5, 0);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   });
   const stem = createCanvasTexture((ctx, w, h) => {
     const gradient = ctx.createLinearGradient(0, 0, w, 0);
@@ -163,9 +187,25 @@ function buildProceduralTextures(isTouch) {
     gradient.addColorStop(1, '#304b2c');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
-    ctx.globalAlpha = 0.42;
-    ctx.fillStyle = '#eef0d6';
-    for (let i = 0; i < 720; i += 1) ctx.fillRect(random() * w, random() * h, 1, 1);
+    // Overlapping bract-scale arcs give the inflorescence clustered depth
+    // instead of a smooth radial wash; pale tips catch the key light.
+    for (let row = 0; row < 9; row += 1) {
+      for (let col = 0; col < 7; col += 1) {
+        const cx = (col + (row % 2 ? 0.5 : 0)) * (w / 7), cy = row * (h / 8.2);
+        const scale = ctx.createRadialGradient(cx, cy, 2, cx, cy, w * 0.11);
+        scale.addColorStop(0, 'rgba(196,220,150,0.34)');
+        scale.addColorStop(0.72, 'rgba(96,138,74,0.18)');
+        scale.addColorStop(1, 'rgba(24,44,24,0.30)');
+        ctx.fillStyle = scale;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, w * 0.105, h * 0.085, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = '#f4f6dc';
+    for (let i = 0; i < 900; i += 1) ctx.fillRect(random() * w, random() * h, 1.2, 1.2);
+    ctx.globalAlpha = 1;
   });
   const reliefSize = isTouch ? 64 : 128;
   return { leaf, stem, root, flower,
@@ -226,14 +266,14 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const random = createSeededRandom(0xc4aab15);
   const rootMaterial = new THREE.MeshStandardMaterial({ map: textures.root, bumpMap: textures.rootRelief, bumpScale: 0.016, color: 0xe1d0b6, roughness: 0.93, metalness: 0 });
   const stemMaterial = new THREE.MeshStandardMaterial({ map: textures.stem, bumpMap: textures.stemRelief, bumpScale: 0.018, color: 0x758d58, roughness: 0.76, metalness: 0 });
-  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, bumpMap: textures.leafRelief, bumpScale: 0.008, color: 0xb0c7a0, roughness: 0.73, metalness: 0, clearcoat: 0.035, side: THREE.DoubleSide });
-  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, bumpMap: textures.flowerRelief, bumpScale: 0.010, color: 0xb5c4a0, roughness: 0.78, metalness: 0, clearcoat: 0.07 });
+  const leafMaterial = new THREE.MeshPhysicalMaterial({ map: textures.leaf, bumpMap: textures.leafRelief, bumpScale: 0.008, color: 0xd7e8c8, roughness: 0.62, metalness: 0, clearcoat: 0.08, sheen: 0.55, sheenRoughness: 0.55, sheenColor: 0x9fd47a, side: THREE.DoubleSide });
+  const flowerMaterial = new THREE.MeshPhysicalMaterial({ map: textures.flower, bumpMap: textures.flowerRelief, bumpScale: 0.010, color: 0xdce8c4, roughness: 0.68, metalness: 0, clearcoat: 0.12, sheen: 0.7, sheenRoughness: 0.45, sheenColor: 0xcfe39a });
   const sugarLeafMaterial = leafMaterial.clone();
-  sugarLeafMaterial.color.setHex(0xb2c49b);
+  sugarLeafMaterial.color.setHex(0xe2eecb);
   sugarLeafMaterial.roughness = 0.65;
-  const stigmaMaterial = new THREE.MeshStandardMaterial({ color: 0xf1c5a0, roughness: 0.5, emissive: 0x3b1505, emissiveIntensity: 0.05 });
-  const trichomeMaterial = new THREE.MeshPhysicalMaterial({ color: 0xf4fff0, roughness: 0.16, transmission: 0.1, transparent: true, opacity: 0.84, clearcoat: 0.34 });
-  const veinMaterial = new THREE.LineBasicMaterial({ color: 0xb9dca6, transparent: true, opacity: 0.44 });
+  const stigmaMaterial = new THREE.MeshStandardMaterial({ color: 0xf6b98a, roughness: 0.42, emissive: 0x5a2408, emissiveIntensity: 0.14 });
+  const trichomeMaterial = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.08, transmission: 0.12, transparent: true, opacity: 0.9, clearcoat: 0.6, iridescence: 0.55, iridescenceIOR: 1.3, emissive: 0x2a3316, emissiveIntensity: 0.22 });
+  const veinMaterial = new THREE.LineBasicMaterial({ color: 0xcdeaab, transparent: true, opacity: 0.55 });
   Object.values(textures).forEach((texture) => { texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); });
 
   const model = new THREE.Group();
@@ -698,7 +738,7 @@ export async function bootPhotorealAtlas() {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.13;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityTier === 'mobile' ? 1.2 : 1.7));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -782,14 +822,14 @@ export async function bootPhotorealAtlas() {
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(Math.max(3.1, size.x * 0.72), 72),
-    new THREE.MeshStandardMaterial({ color: 0x07120c, roughness: 0.99, transparent: true, opacity: 0.74 }),
+    new THREE.MeshStandardMaterial({ color: 0x0a1a10, roughness: 0.92, transparent: true, opacity: 0.82, emissive: 0x0d2413, emissiveIntensity: 0.35 }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = bounds.min.y - 0.02;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  scene.add(new THREE.HemisphereLight(0xf2f0df, 0x172719, 1.55));
+  scene.add(new THREE.HemisphereLight(0xf6f2df, 0x1c3320, 1.7));
   const key = new THREE.DirectionalLight(0xfff7e5, qualityTier === 'mobile' ? 3.1 : 4.0);
   key.position.set(4.8, 8.8, 5.4);
   key.castShadow = qualityTier !== 'mobile';
@@ -800,7 +840,7 @@ export async function bootPhotorealAtlas() {
   const fill = new THREE.DirectionalLight(0xc9d9b7, 0.95);
   fill.position.set(-5, 4.4, 4.2);
   scene.add(fill);
-  const rim = new THREE.PointLight(0xdce8b9, 6.4, 20, 2);
+  const rim = new THREE.PointLight(0xe8d9a0, 9.5, 22, 2);
   rim.position.set(-4.8, 5.8, -4.5);
   scene.add(rim);
   const warm = new THREE.PointLight(0xffdfae, 4.2, 14, 2);

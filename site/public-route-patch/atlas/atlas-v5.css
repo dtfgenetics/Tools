@@ -306,7 +306,8 @@ img,canvas{max-width:100%}
 }
 .plant-tooltip{left:50%;bottom:68px;transform:translateX(-50%);text-align:center}
 .plant-tooltip strong,.plant-tooltip span{display:block}
-.plant-tooltip span,.plant-anatomy-label span{margin-top:3px;color:#9bac9f;font-size:.65rem}
+.plant-tooltip span,.plant-anatomy-label span{margin-top:3px;color:#b9cbbd;font-size:.78rem;line-height:1.45}
+.plant-anatomy-label{font-size:.92rem;line-height:1.4;border-color:rgba(217,164,65,.45)}
 .webgl-fallback{position:absolute;z-index:10;inset:24px;display:grid;place-content:center;text-align:center;padding:28px;border:1px dashed var(--atlas-border);border-radius:16px;background:rgba(7,16,11,.94)}
 .webgl-fallback p{max-width:520px;color:var(--atlas-text-2)}
 
