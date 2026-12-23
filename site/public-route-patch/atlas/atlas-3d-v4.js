@@ -759,9 +759,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       // Petiolule: each leaflet rides its own short stalk from the fan center,
       // longest on the central leaflet — real palmate structure.
       const petioluleLength = 0.1 - distance * 0.016;
-      const petiolule = cylinderBetween([0, -0.01, 0], [0, petioluleLength, 0], 0.006, stemMaterial, 5);
-      petiolule.name = 'Petiolule';
-      leaflet.add(petiolule);
+
       // Blades are instanced globally after all fans are placed (one draw
       // call per geometry+material instead of ~320 individual meshes).
       bladeRecords.push({
@@ -854,6 +852,23 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       instanced.instanceMatrix.needsUpdate = true;
       leaves.add(instanced);
     }
+    const petioluleGeometry = new THREE.CylinderGeometry(0.006 * 0.82, 0.006, 1, 5);
+    const petiolules = new THREE.InstancedMesh(petioluleGeometry, stemMaterial, bladeRecords.length);
+    petiolules.name = 'Petiolules';
+    petiolules.castShadow = true;
+    petiolules.receiveShadow = true;
+    const stalkMatrix = new THREE.Matrix4();
+    const stalkOffset = new THREE.Matrix4();
+    const stalkScale = new THREE.Matrix4();
+    bladeRecords.forEach((record, i) => {
+      stalkOffset.makeTranslation(0, (record.petioluleLength - 0.01) / 2, 0);
+      stalkScale.makeScale(1, record.petioluleLength + 0.01, 1);
+      stalkMatrix.multiplyMatrices(record.fan.matrix, record.leaflet.matrix).multiply(stalkOffset).multiply(stalkScale);
+      petiolules.setMatrixAt(i, stalkMatrix);
+    });
+    petiolules.instanceMatrix.needsUpdate = true;
+    leaves.add(petiolules);
+    model.userData.petioluleInstances = bladeRecords.length;
     model.userData.bladeInstanceGroups = groups.size;
     model.userData.bladeInstances = bladeRecords.length;
   }
