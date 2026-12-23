@@ -1156,7 +1156,13 @@ export async function bootPhotorealAtlas() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isTouch = window.matchMedia('(pointer: coarse)').matches;
   const lowMemory = Number(navigator.deviceMemory || 8) <= 4;
-  const qualityTier = isTouch || lowMemory ? 'mobile' : 'desktop';
+  // Software WebGL (SwiftShader/llvmpipe, incl. CI and weak GPUs) cannot
+  // carry the desktop specimen: first render would stall for tens of
+  // seconds. The performance governor already detects it; honor it here
+  // by dropping to the mobile tier (smaller textures/specimen, no shadow
+  // pass) so the plant still becomes ready promptly.
+  const softwareWebGL = document.documentElement.dataset.plantAtlasSoftwareWebgl === 'true';
+  const qualityTier = isTouch || lowMemory || softwareWebGL ? 'mobile' : 'desktop';
   const targetFps = THREE.MathUtils.clamp(Number(document.documentElement.dataset.plantAtlasFrameRate || (qualityTier === 'mobile' ? 24 : 40)), 1, 60);
   const frameInterval = 1000 / targetFps;
 
@@ -1177,12 +1183,12 @@ export async function bootPhotorealAtlas() {
   if (fallback) fallback.hidden = true;
   if (window.getComputedStyle(host).position === 'static') host.style.position = 'relative';
 
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !softwareWebGL, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.13;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityTier === 'mobile' ? 1.2 : 1.7));
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = qualityTier !== 'mobile';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
