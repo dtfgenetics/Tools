@@ -103,7 +103,12 @@ export function summarizeStudyProfiles(profiles){
    if(winners.length!==1){dominant.tied++;continue;}
    dominant.counts[winners[0]]++;
   }
-  return {cultivar,sampleCount:rows.length,unit:first.unit,sourceBlob:first.source.gitBlobSha1,mode:"descriptive-study-only",dominant,analytes:columns.map(column=>{
+  const metadataCounts=field=>{
+   const counts=new Map();let unknown=0;
+   for(const p of rows){const label=typeof p[field]==="string"?p[field].trim():"";if(!label){unknown++;continue;}counts.set(label,(counts.get(label)||0)+1);}
+   return {unknown,groups:[...counts].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([label,count])=>({label,count}))};
+  };
+  return {cultivar,sampleCount:rows.length,unit:first.unit,sourceBlob:first.source.gitBlobSha1,mode:"descriptive-study-only",dominant,metadata:{region:metadataCounts("location"),laboratory:metadataCounts("laboratory")},analytes:columns.map(column=>{
    const entry=analytes.get(column)||{values:[],reported:0},a=entry.values.sort((x,y)=>x-y);
    return {column,quantified:a.length,reported:entry.reported,missing:rows.length-entry.reported,coverage:a.length/rows.length,median:a.length?quantile(a,.5):null,q1:a.length?quantile(a,.25):null,q3:a.length?quantile(a,.75):null,min:a.length?a[0]:null,max:a.length?a[a.length-1]:null};
   })};
