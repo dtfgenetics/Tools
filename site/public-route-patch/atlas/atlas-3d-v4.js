@@ -1193,10 +1193,10 @@ export async function bootPhotorealAtlas() {
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x07110a, 0.015);
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = softwareWebGL ? null : new THREE.PMREMGenerator(renderer);
   // Botanical environment: warm sky above, deep green bounce below, one soft
   // sun disc — reflections read as daylight in foliage, not an indoor room.
-  const environment = (() => {
+  const environment = softwareWebGL ? null : (() => {
     try {
       const envScene = new THREE.Scene();
       const sky = new THREE.Mesh(
@@ -1922,8 +1922,8 @@ export async function bootPhotorealAtlas() {
     controls.dispose();
     window.removeEventListener('plant-atlas:focus', externalFocusHandler);
     anatomyLabel.remove();
-    environment.dispose();
-    pmrem.dispose();
+    environment?.dispose();
+    pmrem?.dispose();
     const disposedGeometry = new Set();
     const disposedMaterial = new Set();
     const disposedTexture = new Set();
