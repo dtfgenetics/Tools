@@ -1,3 +1,4 @@
+import {validateProfile} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve,relative,isAbsolute} from 'node:path';
@@ -54,6 +55,18 @@ export function auditStudyCsv(csv,studySource=source){
   candidateRows.push({sourceRowId:id,reportedCultivarLabel:label||null,laboratory:ix.lab_id===undefined?null:row[ix.lab_id]||null,region:ix.region===undefined?null:row[ix.region]||null,measurements});
  }
  return {status:"review-only",source:studySource,counts,candidateRows,limitations:["Source values are preprocessed study values, not original certificates of analysis.","Exact per-sample laboratory method and measurement basis are not supplied in this anonymous release.","Combined ocimene and nerolidol values are not individual stereoisomer measurements.","Zero values are study-reported zeros and are not evidence of detection or absence.","Cultivar labels are reported commercial names, not verified genetic identities."]};
+}
+export function buildStudyProfiles(review){
+ const labels={tot_ocimene:"combined ocimene",camphene:"camphene",g_terpinene:"gamma-terpinene",tot_nerolidol_ct:"combined cis/trans-nerolidol",humulene:"humulene",caryophyllene:"caryophyllene",limonene:"limonene",linalool:"linalool",myrcene:"myrcene",bisabolol:"bisabolol",b_pinene:"beta-pinene",a_terpinene:"alpha-terpinene",terpinolene:"terpinolene",a_pinene:"alpha-pinene"};
+ const seen=new Set();
+ return review.candidateRows.map(row=>{
+  const sampleId="smith-2022-"+row.sourceRowId;
+  if(!/^smith-2022-\d+$/.test(sampleId)||seen.has(sampleId))throw Error("Invalid or duplicate sample ID");
+  seen.add(sampleId);
+  const profile={sampleId,displayName:row.reportedCultivarLabel||"Study sample "+row.sourceRowId,cultivarName:row.reportedCultivarLabel,source:{...review.source,sourceRowId:row.sourceRowId},matrix:"flower",method:"not reported per sample",unit:"percent-w-w",laboratory:row.laboratory??null,location:row.region??null,measurements:row.measurements.map(m=>{if(!Object.hasOwn(labels,m.reportedColumn))throw Error("Unknown study column");return {reportedName:labels[m.reportedColumn],sourceColumn:m.reportedColumn,value:m.value};}),notes:review.limitations.join(" ")};
+  const errors=validateProfile(profile);if(errors.length)throw Error(sampleId+": "+errors.join("; "));
+  return profile;
+ });
 }
 export function verifyStudyBlob(buffer,studySource=source){return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex')===studySource.gitBlobSha1;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
