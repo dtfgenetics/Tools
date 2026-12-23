@@ -1,4 +1,3 @@
-// Review-only adapter for Smith et al. (2022). No public dataset writes.
 import {createHash} from 'node:crypto';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve,relative,isAbsolute} from 'node:path';
@@ -38,7 +37,7 @@ export function auditStudyCsv(csv){
   if(row.length===1&&row[0]==="")continue;counts.rows++;
   if(row.length!==header.length){counts.invalid++;continue}
   const id=row[ix.u_id];if(conflictingIds.has(id)){counts.conflictingRows++;continue}
-  if(row[ix.has_terps]!=="TRUE"||row[ix.product_category]!=="FLOWER"){counts.excluded++;continue}
+  if(row[ix.has_terps].toUpperCase()!=="TRUE"||row[ix.product_category]!=="FLOWER"){counts.excluded++;continue}
   if(!/^\d+$/.test(id)){counts.invalid++;continue}
   if(seen.has(id)){counts.duplicateIds++;continue}
   const measurements=[];let missing=0,zero=0,combined=0,invalid=false;
@@ -51,7 +50,7 @@ export function auditStudyCsv(csv){
   if(invalid||!measurements.length){counts.invalid++;continue}
   seen.add(id);const label=row[ix.strain_slug].trim();
   counts.eligible++;counts.measurements+=measurements.length;counts.zeroValues+=zero;counts.missingValues+=missing;counts.combinedMeasurements+=combined;if(label)counts.withCultivarLabel++;
-  candidateRows.push({sourceRowId:id,reportedCultivarLabel:label||null,measurements});
+  candidateRows.push({sourceRowId:id,reportedCultivarLabel:label||null,laboratory:ix.lab_id===undefined?null:row[ix.lab_id]||null,region:ix.region===undefined?null:row[ix.region]||null,measurements});
  }
  return {status:"review-only",source,counts,candidateRows,limitations:["Source values are preprocessed study values, not original certificates of analysis.","Exact per-sample laboratory method and measurement basis are not supplied in this anonymous release.","Combined ocimene and nerolidol values are not individual stereoisomer measurements.","Zero values are study-reported zeros and are not evidence of detection or absence.","Cultivar labels are reported commercial names, not verified genetic identities."]};
 }
