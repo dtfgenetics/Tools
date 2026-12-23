@@ -344,7 +344,18 @@ function bindStudySearch(){
    }
    const scale=document.createElement('p');scale.textContent='Shared scale: 0 – '+fmt(max)+' '+summary.unit;chart.append(scale);
    if(!valid.length)legend.textContent='No quantified distributions available.';
-   statsResult.append(chart);status.textContent='Cultivar statistics loaded.';
+   statsResult.append(chart);
+   const d=summary.dominant;
+   if(d&&Number.isSafeInteger(d.eligible)&&d.eligible>=0&&d.counts){
+    const section=document.createElement('section'),title=document.createElement('h4');title.textContent='Dominant reported analyte frequency';section.append(title);
+    const info=document.createElement('p');info.textContent='Eligible: '+d.eligible+' of '+summary.sampleCount+'; incomplete: '+d.incomplete+'; all-zero: '+d.allZero+'; tied: '+d.tied+'. Combined analytes remain combined. Frequencies describe study samples, not genetic identity.';section.append(info);
+    if(d.eligible>0){
+     const entries=[...Object.entries(d.counts),['Tied maximum',d.tied]].filter(([,n])=>Number.isSafeInteger(n)&&n>0&&n<=d.eligible).sort((a,b)=>b[1]-a[1]);
+     for(const [name,n] of entries){const label=document.createElement('p');label.textContent=name+' — '+n+' / '+d.eligible+' ('+(100*n/d.eligible).toFixed(1)+'%)';const meter=document.createElement('meter');meter.min=0;meter.max=d.eligible;meter.value=n;meter.setAttribute('aria-label',label.textContent);section.append(label,meter);}
+    }else{const empty=document.createElement('p');empty.textContent='No complete positive profiles qualify.';section.append(empty);}
+    statsResult.append(section);
+   }
+   status.textContent='Cultivar statistics loaded.';
   }catch(error){if(token===generation)status.textContent=error.message;}
  });
  const pin=root.querySelector('[data-study-pin]'),compare=root.querySelector('[data-study-compare]'),comparison=root.querySelector('[data-study-comparison]');
