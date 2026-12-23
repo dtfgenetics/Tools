@@ -1,7 +1,7 @@
 import {validateProfile} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 import {createHash} from 'node:crypto';
-import {readFileSync,writeFileSync} from 'node:fs';
-import {resolve,relative,isAbsolute} from 'node:path';
+import {readFileSync,writeFileSync,mkdirSync,mkdtempSync,renameSync,rmSync,existsSync,realpathSync} from 'node:fs';
+import {resolve,relative,isAbsolute,dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const source={
   "repository": "https://github.com/cjsmith015/phytochemical-diversity-cannabis",
@@ -84,11 +84,29 @@ export function partitionStudyProfiles(profiles,size=400){
  }
  return {schemaVersion:1,totalProfiles:ordered.length,sampleIndex,cultivarIndex,partitions};
 }
+export function writeStudyBundle(bundle,output,studySource){
+ const target=resolve(output),parent=realpathSync(dirname(target)),publicRoot=realpathSync(fileURLToPath(new URL('../site/',import.meta.url)));
+ const rel=relative(publicRoot,join(parent,target.split(/[\\/]/).pop()));
+ if(rel===""||(!rel.startsWith(".."+(process.platform==="win32"?"\\":"/"))&&rel!==".."&&!isAbsolute(rel)))throw Error("Review bundle must not be inside public site");
+ if(existsSync(target))throw Error("Output already exists");
+ const staging=mkdtempSync(join(parent,".smith-review-"));
+ try{
+  const partitions=bundle.partitions.map(({content,...meta})=>{
+   if(!/^p-\d{4,}$/.test(meta.id)||createHash("sha256").update(content).digest("hex")!==meta.sha256)throw Error("Invalid partition integrity");
+   writeFileSync(join(staging,meta.id+".json"),content,{flag:"wx"});
+   return meta;
+  });
+  const manifest={schemaVersion:bundle.schemaVersion,status:"review-only",source:studySource,totalProfiles:bundle.totalProfiles,sampleIndex:bundle.sampleIndex,cultivarIndex:bundle.cultivarIndex,partitions};
+  writeFileSync(join(staging,"manifest.json"),JSON.stringify(manifest)+"\n",{flag:"wx"});
+  if(existsSync(target))throw Error("Output already exists");
+  renameSync(staging,target);
+ }finally{rmSync(staging,{recursive:true,force:true});}
+}
 export function verifyStudyBlob(buffer,studySource=source){return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex')===studySource.gitBlobSha1;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const [input,output]=process.argv.slice(2);if(!input||!output)throw Error('Usage: node scripts/terpene-smith-review.mjs INPUT.csv OUTPUT.json');
+ const [input,output,mode]=process.argv.slice(2);if(mode&&mode!=='--bundle')throw Error('Unknown output mode');if(!input||!output)throw Error('Usage: node scripts/terpene-smith-review.mjs INPUT.csv OUTPUT.json');
  const bytes=readFileSync(input);const studySource=[source,standardSource].find(candidate=>verifyStudyBlob(bytes,candidate));if(bytes.length>100*1024*1024||!studySource)throw Error('Pinned source file failed verification');
  const publicRoot=resolve(fileURLToPath(new URL('../site/',import.meta.url))),out=resolve(output),rel=relative(publicRoot,out);
  if(rel===''||(!rel.startsWith('..')&&!isAbsolute(rel)))throw Error('Review output must not be inside public site');
- const result=auditStudyCsv(bytes.toString('utf8'),studySource);writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
+ const result=auditStudyCsv(bytes.toString('utf8'),studySource);if(mode==='--bundle')writeStudyBundle(partitionStudyProfiles(buildStudyProfiles(result)),out,studySource);else writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
 }
