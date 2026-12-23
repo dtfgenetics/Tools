@@ -14,6 +14,7 @@ const source={
   "method": null,
   "basis": null
 };
+const standardSource={...source,path:"data/preproc_lab_data_pub_20220218.csv",gitBlobSha1:"193aa3101edbb47b3e63770ec2c130fb74d5a1c6"};
 const columns=["tot_ocimene","camphene","g_terpinene","tot_nerolidol_ct","humulene","caryophyllene","limonene","linalool","myrcene","bisabolol","b_pinene","a_terpinene","terpinolene","a_pinene"];
 export function parseStudyCsv(text){
  const rows=[];let row=[],field="",quoted=false,afterQuote=false;
@@ -25,7 +26,7 @@ export function parseStudyCsv(text){
  }
  if(quoted)throw Error("Unclosed CSV quote");if(field!==""||row.length||afterQuote){row.push(field);rows.push(row)}return rows;
 }
-export function auditStudyCsv(csv){
+export function auditStudyCsv(csv,studySource=source){
  const [header,...rows]=parseStudyCsv(csv.replace(/^\uFEFF/,""));
  if(!header||new Set(header).size!==header.length||["u_id","strain_slug","product_category","has_terps",...columns].some(k=>!header.includes(k)))throw Error("Unexpected study schema");
  const ix=Object.fromEntries(header.map((k,i)=>[k,i]));
@@ -52,13 +53,13 @@ export function auditStudyCsv(csv){
   counts.eligible++;counts.measurements+=measurements.length;counts.zeroValues+=zero;counts.missingValues+=missing;counts.combinedMeasurements+=combined;if(label)counts.withCultivarLabel++;
   candidateRows.push({sourceRowId:id,reportedCultivarLabel:label||null,laboratory:ix.lab_id===undefined?null:row[ix.lab_id]||null,region:ix.region===undefined?null:row[ix.region]||null,measurements});
  }
- return {status:"review-only",source,counts,candidateRows,limitations:["Source values are preprocessed study values, not original certificates of analysis.","Exact per-sample laboratory method and measurement basis are not supplied in this anonymous release.","Combined ocimene and nerolidol values are not individual stereoisomer measurements.","Zero values are study-reported zeros and are not evidence of detection or absence.","Cultivar labels are reported commercial names, not verified genetic identities."]};
+ return {status:"review-only",source:studySource,counts,candidateRows,limitations:["Source values are preprocessed study values, not original certificates of analysis.","Exact per-sample laboratory method and measurement basis are not supplied in this anonymous release.","Combined ocimene and nerolidol values are not individual stereoisomer measurements.","Zero values are study-reported zeros and are not evidence of detection or absence.","Cultivar labels are reported commercial names, not verified genetic identities."]};
 }
-export function verifyStudyBlob(buffer){return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex')===source.gitBlobSha1;}
+export function verifyStudyBlob(buffer,studySource=source){return createHash('sha1').update('blob '+buffer.length+'\0').update(buffer).digest('hex')===studySource.gitBlobSha1;}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const [input,output]=process.argv.slice(2);if(!input||!output)throw Error('Usage: node scripts/terpene-smith-review.mjs INPUT.csv OUTPUT.json');
- const bytes=readFileSync(input);if(bytes.length>25*1024*1024||!verifyStudyBlob(bytes))throw Error('Pinned source file failed verification');
+ const bytes=readFileSync(input);const studySource=[source,standardSource].find(candidate=>verifyStudyBlob(bytes,candidate));if(bytes.length>100*1024*1024||!studySource)throw Error('Pinned source file failed verification');
  const publicRoot=resolve(fileURLToPath(new URL('../site/',import.meta.url))),out=resolve(output),rel=relative(publicRoot,out);
  if(rel===''||(!rel.startsWith('..')&&!isAbsolute(rel)))throw Error('Review output must not be inside public site');
- const result=auditStudyCsv(bytes.toString('utf8'));writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
+ const result=auditStudyCsv(bytes.toString('utf8'),studySource);writeFileSync(out,JSON.stringify(result,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(result.counts));
 }
