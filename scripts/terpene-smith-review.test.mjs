@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {parseStudyCsv,auditStudyCsv,verifyStudyBlob} from './terpene-smith-review.mjs';
 const fixture="u_id,strain_slug,product_category,has_terps,tot_ocimene,camphene,g_terpinene,tot_nerolidol_ct,humulene,caryophyllene,limonene,linalool,myrcene,bisabolol,b_pinene,a_terpinene,terpinolene,a_pinene\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n2,,FLOWER,FALSE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n3,,FLOWER,TRUE,-1,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n";
@@ -19,3 +20,6 @@ test('conflict also blocks an excluded variant',()=>{const [header,row]=fixture.
 
 test('standard source retains laboratory and region and accepts title-case boolean',()=>{const [header,row]=fixture.trimEnd().split('\n');const out=auditStudyCsv(header+',lab_id,region\n'+row.replace('FLOWER,TRUE','FLOWER,True')+',lab0,AK\n');assert.equal(out.counts.eligible,1);assert.equal(out.candidateRows[0].laboratory,'lab0');assert.equal(out.candidateRows[0].region,'AK');});
 test('anonymous source does not invent laboratory metadata',()=>{assert.equal(r.candidateRows[0].laboratory,null);assert.equal(r.candidateRows[0].region,null);});
+
+test('review preserves selected source provenance',()=>{const source={path:'fixture.csv',gitBlobSha1:'fixture'};assert.deepEqual(auditStudyCsv(fixture,source).source,source);});
+test('blob verification uses selected source digest',()=>{const bytes=Buffer.from(fixture);const digest=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');assert.equal(verifyStudyBlob(bytes,{gitBlobSha1:digest}),true);assert.equal(verifyStudyBlob(Buffer.concat([bytes,Buffer.from('x')]),{gitBlobSha1:digest}),false);});
