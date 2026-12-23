@@ -221,7 +221,12 @@ try {
       await page.close();
     }
   }
-  if (failures.length) throw new AggregateError(failures,failures.map(x=>x.message).join('\n'));
+  if (failures.length) {
+    // Surface each failure as a CI annotation so the reason is visible
+    // without downloading the full job log.
+    for (const failure of failures) console.error('::error::' + failure.message.replaceAll('\n',' '));
+    throw new AggregateError(failures,failures.map(x=>x.message).join('\n'));
+  }
 } finally {
   await browser.close();
 }
