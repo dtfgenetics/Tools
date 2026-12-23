@@ -68,6 +68,36 @@ export function buildStudyProfiles(review){
   return profile;
  });
 }
+export function summarizeStudyProfiles(profiles){
+ const groups=new Map(),seen=new Set();
+ for(const p of profiles){
+  if(validateProfile(p).length||seen.has(p.sampleId))throw Error("Invalid or duplicate profile");
+  seen.add(p.sampleId);
+  if(!p.cultivarName?.trim())continue;
+  const key=p.cultivarName.trim().toLowerCase();
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(p);
+ }
+ const quantile=(a,q)=>{const pos=(a.length-1)*q,i=Math.floor(pos);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(pos-i);};
+ return [...groups].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([cultivar,rows])=>{
+  const analytes=new Map(),first=rows[0];
+  for(const p of rows){
+   if(p.unit!==first.unit||p.matrix!==first.matrix||p.source?.gitBlobSha1!==first.source?.gitBlobSha1||!first.source?.gitBlobSha1)throw Error("Mixed study provenance or units");
+   const labels=new Set();
+   for(const m of p.measurements){
+    if(!columns.includes(m.sourceColumn)||labels.has(m.sourceColumn))throw Error("Invalid study column");
+    labels.add(m.sourceColumn);
+    if(!analytes.has(m.sourceColumn))analytes.set(m.sourceColumn,{values:[],reported:0});
+    const entry=analytes.get(m.sourceColumn);entry.reported++;
+    if(typeof m.value==="number"&&!m.qualifier)entry.values.push(m.value);
+   }
+  }
+  return {cultivar,sampleCount:rows.length,unit:first.unit,sourceBlob:first.source.gitBlobSha1,mode:"descriptive-study-only",analytes:columns.map(column=>{
+   const entry=analytes.get(column)||{values:[],reported:0},a=entry.values.sort((x,y)=>x-y);
+   return {column,quantified:a.length,reported:entry.reported,missing:rows.length-entry.reported,coverage:a.length/rows.length,median:a.length?quantile(a,.5):null,q1:a.length?quantile(a,.25):null,q3:a.length?quantile(a,.75):null,min:a.length?a[0]:null,max:a.length?a[a.length-1]:null};
+  })};
+ });
+}
 export function partitionStudyProfiles(profiles,size=400){
  if(!Number.isSafeInteger(size)||size<1||size>1000)throw Error("Invalid partition size");
  const ordered=[...profiles].sort((a,b)=>a.sampleId<b.sampleId?-1:a.sampleId>b.sampleId?1:0);
