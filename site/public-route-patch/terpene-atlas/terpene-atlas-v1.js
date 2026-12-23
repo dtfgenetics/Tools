@@ -326,7 +326,25 @@ function bindStudySearch(){
    for(const label of ['Analyte','Quantified / total','Median','Q1–Q3','Range']){const th=document.createElement('th');th.scope='col';th.textContent=label;head.append(th);}
    const body=table.createTBody(),fmt=v=>Number.isFinite(v)?Number(v.toPrecision(4)).toString():'Not reported';
    for(const a of summary.analytes){const tr=body.insertRow();for(const value of [a.column,a.quantified+' / '+summary.sampleCount,fmt(a.median),fmt(a.q1)+' – '+fmt(a.q3),fmt(a.min)+' – '+fmt(a.max)])tr.insertCell().textContent=value;}
-   statsResult.append(table);status.textContent='Cultivar statistics loaded.';
+   statsResult.append(table);
+   const chart=document.createElement('div');chart.className='study-distribution-chart';
+   const chartTitle=document.createElement('h4');chartTitle.textContent='Reported concentration distributions';chart.append(chartTitle);
+   const legend=document.createElement('p');legend.textContent='Whiskers: minimum and maximum. Box: first to third quartile. Line: median. Shared scale starts at zero.';chart.append(legend);
+   const valid=summary.analytes.filter(a=>[a.min,a.q1,a.median,a.q3,a.max].every(Number.isFinite)&&a.min>=0&&a.min<=a.q1&&a.q1<=a.median&&a.median<=a.q3&&a.q3<=a.max);
+   const max=Math.max(0,...valid.map(a=>a.max))||1,ns='http://www.w3.org/2000/svg';
+   for(const a of valid){
+    const label=document.createElement('p');label.textContent=a.column+' · n='+a.quantified;chart.append(label);
+    const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 320 36');svg.setAttribute('width','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label',a.column+' minimum '+a.min+', first quartile '+a.q1+', median '+a.median+', third quartile '+a.q3+', maximum '+a.max+' '+summary.unit);
+    const x=v=>8+304*v/max;
+    const shape=(tag,attrs)=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));svg.append(el);};
+    shape('line',{x1:x(a.min),x2:x(a.max),y1:18,y2:18,stroke:'currentColor'});
+    for(const v of [a.min,a.max])shape('line',{x1:x(v),x2:x(v),y1:10,y2:26,stroke:'currentColor'});
+    shape('rect',{x:x(a.q1),y:7,width:Math.max(0,x(a.q3)-x(a.q1)),height:22,fill:'currentColor','fill-opacity':.18,stroke:'currentColor'});
+    shape('line',{x1:x(a.median),x2:x(a.median),y1:7,y2:29,stroke:'currentColor','stroke-width':2});chart.append(svg);
+   }
+   const scale=document.createElement('p');scale.textContent='Shared scale: 0 – '+fmt(max)+' '+summary.unit;chart.append(scale);
+   if(!valid.length)legend.textContent='No quantified distributions available.';
+   statsResult.append(chart);status.textContent='Cultivar statistics loaded.';
   }catch(error){if(token===generation)status.textContent=error.message;}
  });
  const pin=root.querySelector('[data-study-pin]'),compare=root.querySelector('[data-study-compare]'),comparison=root.querySelector('[data-study-comparison]');
