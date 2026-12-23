@@ -16,3 +16,6 @@ test('wrong source rejected',()=>assert.equal(verifyStudyBlob(Buffer.from(fixtur
 
 test('conflicting source ID quarantines both rows',()=>{const [header,row]=fixture.trimEnd().split('\n');const conflict=row.replace('0.25','0.5');const out=auditStudyCsv(header+'\n'+row+'\n'+conflict+'\n');assert.equal(out.counts.eligible,0);assert.equal(out.counts.conflictingIds,1);assert.equal(out.counts.conflictingRows,2);});
 test('conflict also blocks an excluded variant',()=>{const [header,row]=fixture.trimEnd().split('\n');const out=auditStudyCsv(header+'\n'+row+'\n'+row.replace('FLOWER,TRUE','FLOWER,FALSE')+'\n');assert.equal(out.counts.eligible,0);assert.equal(out.counts.conflictingRows,2);});
+
+test('standard source retains laboratory and region and accepts title-case boolean',()=>{const [header,row]=fixture.trimEnd().split('\n');const out=auditStudyCsv(header+',lab_id,region\n'+row.replace('FLOWER,TRUE','FLOWER,True')+',lab0,AK\n');assert.equal(out.counts.eligible,1);assert.equal(out.candidateRows[0].laboratory,'lab0');assert.equal(out.candidateRows[0].region,'AK');});
+test('anonymous source does not invent laboratory metadata',()=>{assert.equal(r.candidateRows[0].laboratory,null);assert.equal(r.candidateRows[0].region,null);});
