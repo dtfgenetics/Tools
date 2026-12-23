@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseStudyCsv,auditStudyCsv,verifyStudyBlob} from './terpene-smith-review.mjs';
+import {parseStudyCsv,auditStudyCsv,verifyStudyBlob,buildStudyProfiles} from './terpene-smith-review.mjs';
 const fixture="u_id,strain_slug,product_category,has_terps,tot_ocimene,camphene,g_terpinene,tot_nerolidol_ct,humulene,caryophyllene,limonene,linalool,myrcene,bisabolol,b_pinene,a_terpinene,terpinolene,a_pinene\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n2,,FLOWER,FALSE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n3,,FLOWER,TRUE,-1,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n";
 const r=auditStudyCsv(fixture);
 test('eligible row',()=>assert.equal(r.counts.eligible,1));
@@ -23,3 +23,6 @@ test('anonymous source does not invent laboratory metadata',()=>{assert.equal(r.
 
 test('review preserves selected source provenance',()=>{const source={path:'fixture.csv',gitBlobSha1:'fixture'};assert.deepEqual(auditStudyCsv(fixture,source).source,source);});
 test('blob verification uses selected source digest',()=>{const bytes=Buffer.from(fixture);const digest=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');assert.equal(verifyStudyBlob(bytes,{gitBlobSha1:digest}),true);assert.equal(verifyStudyBlob(Buffer.concat([bytes,Buffer.from('x')]),{gitBlobSha1:digest}),false);});
+
+test('profile conversion preserves uncertainty and combined analytes',()=>{const [profile]=buildStudyProfiles(r);assert.equal(profile.sampleId,'smith-2022-1');assert.equal(profile.method,'not reported per sample');assert.equal(profile.basis,undefined);assert.equal(profile.measurements[0].reportedName,'combined ocimene');assert.equal(profile.measurements[0].value,0);assert.equal(profile.measurements[0].compoundId,undefined);assert.equal(profile.measurements.some(m=>m.sourceColumn==='camphene'),false);});
+test('profile conversion rejects duplicate source identifiers',()=>assert.throws(()=>buildStudyProfiles({...r,candidateRows:[r.candidateRows[0],r.candidateRows[0]]}),/duplicate/));
