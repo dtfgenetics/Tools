@@ -82,3 +82,57 @@ for(const [method,input,field] of writeCases){
   if(method==='addTasks')assert.equal(result.created,1);
 }
 console.log('All nine GrowLens write APIs validated against quota rejection, preservation, success and event receipts.');
+
+const operations=[
+  ['addEnvironmentReading','readings',{temperatureC:22,humidity:55}],
+  ['addIrrigationRecord','irrigationRecords',{volumeAppliedMl:90}],
+  ['addObservation','observations',{notes:'Fixture observation'}],
+  ['addDiaryEntry','diary',{title:'Fixture diary note',notes:'Fixture text'}],
+  ['addFeedingRecord','feedingRecords',{waterVolumeMl:50}],
+  ['addReservoirRecord','reservoirRecords',{name:'Fixture sample'}],
+  ['addHarvestRecord','harvestRecords',{lotId:'Fixture lot'}],
+  ['addCycle','cycles',{name:'New fixture cycle',startDate:'2026-12-19'}],
+  ['addTasks','tasks',[{title:'Fixture task',dueDate:'2026-12-20'}]]
+];
+for(const [method,collection,input] of operations){
+  const key='thc-growlens-state-v1';
+  const entry={id:'existing-1'};
+  const original={
+    spaces:[{id:'space-1',name:'Fixture room'}],
+    plants:[{id:'plant-1',name:'Fixture plant'}],
+    cycles:[{id:'cycle-1',spaceId:'space-1',name:'Fixture cycle',status:'active'}],
+    ...(collection==='cycles'?{}:{[collection]:[entry]})
+  };
+  const initialJson=JSON.stringify(original);
+  const map=new Map([[key,initialJson],['thc-cultivation-context-v1',JSON.stringify({room:'Fixture room',plant:'Fixture plant',grow:'Fixture cycle'})]]);
+  const events=[];
+  let allowWrite=false;
+  const window={dispatchEvent:event=>events.push({type:event.type,atDispatch:map.get(key)})};
+  const fixture={
+    document:{querySelector:()=>null,querySelectorAll:()=>[]},
+    localStorage:{getItem:k=>map.get(k)??null,setItem:(k,value)=>{
+      if(k===key&&!allowWrite)throw new Error('Fixture storage write rejected');
+      map.set(k,value);
+    }},
+    window,CustomEvent:class{constructor(type,{detail}){this.type=type;this.detail=detail}},
+  };
+  vm.runInNewContext(shared,fixture,{filename:'thc-tool-suite-v1.js'});
+  const bridge=window.THC.growlens;
+  const rejected=bridge[method](input);
+  assert.equal(rejected.ok,false,method+' must not report an unsaved write as success');
+  assert.match(rejected.reason,/storage is unavailable/i);
+  if(method==='addTasks')assert.equal(rejected.created,0);
+  assert.equal(map.get(key),initialJson,method+' must leave saved state intact');
+  assert.equal(events.length,0,method+' must not notify listeners about an unsaved write');
+  allowWrite=true;
+  const success=bridge[method](input);
+  assert.equal(success.ok,true,method+' retry should succeed');
+  if(method==='addTasks')assert.equal(success.created,1);
+  const persisted=JSON.parse(map.get(key));
+  assert.equal(persisted[collection].length,original[collection].length+1);
+  assert.deepEqual(persisted[collection].slice(0,-1),original[collection]);
+  assert.equal(events.length,1);
+  assert.equal(events[0].type,'growlens:state-saved');
+  assert.equal(events[0].atDispatch,map.get(key),method+' must persist before dispatching');
+}
+console.log('All nine GrowLens write bridges preserve saved entries, report rejected writes, and notify only after persistence.');
