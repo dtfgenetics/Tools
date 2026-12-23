@@ -848,6 +848,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
         offsetMatrix.makeTranslation(0, record.petioluleLength, 0);
         bladeMatrix.multiplyMatrices(record.fan.matrix, record.leaflet.matrix).multiply(offsetMatrix);
         instanced.setMatrixAt(i, bladeMatrix);
+        if (record.central) record.fan.userData.centralBlade = { meshId: instanced.id, index: i };
       });
       instanced.instanceMatrix.needsUpdate = true;
       leaves.add(instanced);
@@ -1454,17 +1455,22 @@ export async function bootPhotorealAtlas() {
   const proceduralAnchors = new Map();
   const contextualAnchors = new Map();
   if (specimen.mode === 'procedural-pbr') {
-    const fanLeaves = model.getObjectByName('FanLeaves')?.children || [];
+    const fanLeaves = (model.getObjectByName('FanLeaves')?.children || []).filter(object => object.name === 'FanLeaf');
     const nodes = model.getObjectByName('Nodes')?.children || [];
     const flowers = model.getObjectByName('Flowers')?.children || [];
     const select = (items, count) => Array.from({length: Math.min(items.length, count)}, (_, i) =>
       items[Math.floor(i * items.length / Math.min(items.length, count))]);
-    const pointAtCenter = object => object.getWorldPosition(new THREE.Vector3());
+    const instancePoint = (mesh, point, index = 0) => {
+      if (mesh.isInstancedMesh) { const matrix = new THREE.Matrix4(); mesh.getMatrixAt(index, matrix); point.applyMatrix4(matrix); }
+      return mesh.localToWorld(point);
+    };
+    const pointAtCenter = object => instancePoint(object, new THREE.Vector3());
+    const centralBlade = fan => { const record = fan.userData.centralBlade; return { mesh: model.getObjectById(record.meshId), index: record.index }; };
     const rootMeshes = model.getObjectByName('Roots')?.children || [];
     const mainRoot = rootMeshes.find(mesh => mesh.name === 'PrimaryRoot');
     const lateralRoots = rootMeshes.filter(mesh => mesh.name === 'LateralRoot');
     const fineRoots = rootMeshes.filter(mesh => mesh.name === 'FineRoot');
-    const rootPoint = (mesh, t) => mesh.localToWorld(mesh.geometry.parameters.path.getPointAt(t));
+    const rootPoint = (mesh, t) => instancePoint(mesh, mesh.geometry.parameters.path.getPointAt(t));
     proceduralAnchors.set('root-system', [rootPoint(mainRoot, 0.52)]);
     proceduralAnchors.set('root-crown', [rootPoint(mainRoot, 0.05)]);
     proceduralAnchors.set('lateral-root', select(lateralRoots, 2).map(mesh => rootPoint(mesh, 0.5)));
@@ -1473,9 +1479,8 @@ export async function bootPhotorealAtlas() {
     const representativeFans = select(fanLeaves, 4);
     proceduralAnchors.set('nodes-branching', select(nodes, 3).map(pointAtCenter));
     proceduralAnchors.set('leaf-module', representativeFans.map(fan => {
-      const blade = fan.getObjectByName('CentralLeaflet');
-      const p = blade.geometry.getAttribute('position');
-      return blade.localToWorld(new THREE.Vector3().fromBufferAttribute(p, 35));
+      const {mesh, index} = centralBlade(fan);
+      return instancePoint(mesh, new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), 35), index);
     }));
     proceduralAnchors.set('petiole', select(fanLeaves, 2).map(fan =>
       pointAtCenter(fan.getObjectByName('FanLeafPetiole'))));
@@ -1485,8 +1490,8 @@ export async function bootPhotorealAtlas() {
     // structures use nearby visible anatomy as a context, not a false mesh claim.
     const stemMesh = model.getObjectByName('MainStem');
     const stemPoint = t => rootPoint(stemMesh, t);
-    const vertexPoint = (mesh, index) => mesh.localToWorld(new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), index));
-    const centralBlades = representativeFans.map(fan => fan.getObjectByName('CentralLeaflet'));
+    const vertexPoint = (target, index) => { const mesh = target.mesh || target; return instancePoint(mesh, new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), index), target.mesh ? target.index : 0); };
+    const centralBlades = representativeFans.map(centralBlade);
     const sampleBlades = select(centralBlades, 2);
     const apicalFlower = flowers[0];
     const parts = name => {
@@ -1494,9 +1499,9 @@ export async function bootPhotorealAtlas() {
       apicalFlower.traverse(object => { if (object.name === name) found.push(object); });
       return found;
     };
-    const bracts = parts('FloralBract');
-    const sugars = parts('SugarLeaf');
-    const stigmas = parts('StigmaBranch');
+    const bracts = parts('FloralBracts');
+    const sugars = parts('SugarLeaves');
+    const stigmas = parts('StigmaBranches');
     const heads = parts('TrichomeHead');
     const stalks = parts('TrichomeStalk');
     proceduralAnchors.set('stem-vascular', [stemPoint(0.35), stemPoint(0.62)]);
