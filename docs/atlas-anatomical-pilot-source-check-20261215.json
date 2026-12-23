@@ -1,0 +1,92 @@
+{
+  "checkedOn": "2026-12-15",
+  "status": "assistant-source-transcription-check-only",
+  "datasetBlob": "e029cc3069e21be85e78c314e80fb5a0fadd6cee",
+  "scope": "Numerical transcription, reported measurement context and statistical labels checked against primary article HTML; not independent expert review or publication authorization.",
+  "sources": [
+    {
+      "sourceId": "punja-2023",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10071647/",
+      "locator": "Abstract and methods",
+      "checks": "Both reported ranges, units, genotypes and microscopy methods match."
+    },
+    {
+      "sourceId": "hesami-2023",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10610221/",
+      "locator": "Results 2.1; Figure 2 caption; Methods 4.2; Conclusions 5",
+      "checks": "All eleven reported values match; Figure 2 identifies SD; Methods 4.2 identifies six leaves from six plants at each time point."
+    }
+  ],
+  "observations": [
+    {
+      "id": "punja-2023-head-diameter",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "punja-2023-stalk-length",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-leaflet-count-nodes-6-13",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-leaflet-count-node-25",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-width-L1",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-width-L9",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-width-L25",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-third-right-length-L5",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-third-right-length-L13",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-third-right-length-L19",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L1",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L14",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    },
+    {
+      "id": "hesami-2023-terminal-serrations-L25",
+      "status": "source-value-matched",
+      "independentReview": "pending"
+    }
+  ],
+  "limitations": [
+    "Supplementary raw records not independently inspected.",
+    "No species-wide inference or individual specimen data.",
+    "Independent scientific reviewer approval still required."
+  ]
+}
