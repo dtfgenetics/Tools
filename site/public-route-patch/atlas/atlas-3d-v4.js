@@ -11,7 +11,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.3.0';
+export const PLANT_ATLAS_V4_VERSION = '4.3.1';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -242,6 +242,25 @@ function buildProceduralTextures(isTouch) {
       ctx.quadraticCurveTo(x + drift * 0.5, y - h * 0.02, x + drift, y - h * (0.03 + random() * 0.03));
       ctx.stroke();
     }
+    // Tertiary vein web + epidermal cell noise: close-zoom surface life.
+    ctx.globalAlpha = 0.09;
+    ctx.strokeStyle = '#d8efba';
+    ctx.lineWidth = Math.max(0.4, w * 0.0011);
+    for (let i = 0; i < 700 * detailScale; i += 1) {
+      const x = random() * w, y = random() * h;
+      const drift = (x < w * 0.5 ? -1 : 1) * (0.008 + random() * 0.02) * w;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + drift, y - h * (0.012 + random() * 0.02));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.07;
+    for (let i = 0; i < 5200 * detailScale; i += 1) {
+      const value = Math.floor(90 + random() * 110);
+      ctx.fillStyle = `rgb(${Math.floor(value * 0.45)},${value},${Math.floor(value * 0.5)})`;
+      const size = 0.35 + random() * 0.9;
+      ctx.fillRect(random() * w, random() * h, size, size);
+    }
     // Vein shadow pass offset below the highlight pass: embossed relief.
     ctx.globalAlpha = 0.22;
     ctx.strokeStyle = '#0d2c15';
@@ -418,6 +437,37 @@ function cylinderBetween(a, b, radius, material, radialSegments = 10) {
 
 function buildProceduralSpecimen({ renderer, isTouch }) {
   const textures = buildProceduralTextures(isTouch);
+  // Lifelike wind: one shared time uniform drives a cheap vertex-shader sway
+  // on foliage/flower/stem materials. Amplitude scales with local height so
+  // bases stay planted while tips flutter; per-vertex phase from position
+  // desynchronizes leaflets. No per-frame geometry rebuild. The boot loop
+  // only advances time when motion is allowed and the tab is visible.
+  const windTime = { value: 0 };
+  const applyWind = (material, strength, flutter) => {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uWindTime = windTime;
+      shader.vertexShader = 'uniform float uWindTime;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          float windH = clamp(position.y, 0.0, 1.4);
+          float windPhase = position.x * 7.3 + position.z * 5.1 + position.y * 2.7;
+          #ifdef USE_INSTANCING
+            windPhase += instanceMatrix[3].x * 3.7 + instanceMatrix[3].y * 2.9 + instanceMatrix[3].z * 4.3;
+            windH = clamp(windH + instanceMatrix[3].y * 0.12, 0.0, 1.6);
+          #endif
+          float gust = 0.65 + 0.35 * sin(uWindTime * 0.45 + windPhase * 0.22);
+          float sway = sin(uWindTime * 1.35 + windPhase) * ${strength.toFixed(4)} * gust;
+          float flut = sin(uWindTime * 3.9 + windPhase * 2.6) * ${flutter.toFixed(4)};
+          transformed.x += (sway + flut) * windH * windH;
+          transformed.z += (sway * 0.62 + flut * 0.5) * windH * windH;
+          transformed.y -= abs(sway) * 0.35 * windH;
+        }`,
+      );
+    };
+    material.customProgramCacheKey = () => `atlas-wind-${strength}-${flutter}`;
+    return material;
+  };
   const random = createSeededRandom(0xc4aab15);
   const rootMaterial = new THREE.MeshStandardMaterial({ map: textures.root, bumpMap: textures.rootRelief, bumpScale: 0.008, normalMap: textures.rootNormal, normalScale: new THREE.Vector2(0.55, 0.55), color: 0xe1d0b6, roughness: 0.93, metalness: 0 });
   // Fine absorbing roots sit paler than structural roots: instant depth cue.
@@ -454,18 +504,31 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const glintMaterial = new THREE.PointsMaterial({ map: glintTexture, color: 0xf6f8dc, size: 0.028, sizeAttenuation: true, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending });
   // Per-fan tint variation: real canopies are never one flat green.
   const leafMaterials = [leafMaterial];
+  // Senescence hint: oldest fans yellow from the margins as chlorophyll
+  // breaks down late in flower — a real mature plant is never uniform green.
+  const senescentMaterial = leafMaterial.clone();
+  senescentMaterial.color.setHex(0xd8d9a4);
+  senescentMaterial.sheenColor = new THREE.Color(0xe6d98f);
   for (const tint of [0xc4dcb2, 0xe4efc9, 0xb9d6ae]) {
     const variant = leafMaterial.clone();
     variant.color.setHex(tint);
     leafMaterials.push(variant);
   }
+  applyWind(stemMaterial, 0.004, 0.001);
+  leafMaterials.forEach((material) => applyWind(material, 0.016, 0.007));
+  applyWind(sugarLeafMaterial, 0.012, 0.006);
+  applyWind(senescentMaterial, 0.016, 0.007);
+  flowerMaterials.forEach((material) => applyWind(material, 0.007, 0.0025));
+  stigmaMaterials.forEach((material) => applyWind(material, 0.01, 0.006));
   let fanLeafCounter = 0;
   Object.values(textures).forEach((texture) => { texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); });
 
   const model = new THREE.Group();
   model.name = 'CannabisSpecimenProceduralPBR';
   model.userData.plantAtlasGenerated = true;
-  model.userData.specimenProvenance = 'self-made procedural specimen v4.3.0, seeded deterministic, no external asset';
+  model.userData.specimenProvenance = 'self-made procedural specimen v4.3.1, seeded deterministic, no external asset';
+  model.userData.windTime = windTime;
+  model.userData.glintMaterial = glintMaterial;
 
   const roots = new THREE.Group();
   roots.name = 'Roots';
@@ -673,7 +736,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   };
   const veinPathCache = new Map();
   function createFanLeaf(attachment, scale, yaw, pitch, roll = 0, azimuth = 0, leafletCount = 7) {
-    const fanMaterial = leafMaterials[fanLeafCounter % leafMaterials.length];
+    const fanMaterial = attachment.y < 2.1 ? senescentMaterial : leafMaterials[fanLeafCounter % leafMaterials.length];
     fanLeafCounter += 1;
     const fan = new THREE.Group();
     fan.name = 'FanLeaf';
@@ -699,12 +762,13 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
       const petiolule = cylinderBetween([0, -0.01, 0], [0, petioluleLength, 0], 0.006, stemMaterial, 5);
       petiolule.name = 'Petiolule';
       leaflet.add(petiolule);
-      const blade = new THREE.Mesh(bladeGeometry(length, width, isTouch ? 12 : 14, (index + fanLeafCounter) % 3), fanMaterial);
-      blade.position.y = petioluleLength;
-      blade.castShadow = true;
-      blade.receiveShadow = true;
-      if (distance === 0) blade.name = 'CentralLeaflet';
-      leaflet.add(blade);
+      // Blades are instanced globally after all fans are placed (one draw
+      // call per geometry+material instead of ~320 individual meshes).
+      bladeRecords.push({
+        geometry: bladeGeometry(length, width, isTouch ? 12 : 14, (index + fanLeafCounter) % 3),
+        material: fanMaterial,
+        fan: null, leaflet, petioluleLength, central: distance === 0,
+      });
       const key = [length, width, isTouch ? 12 : 14].join(':');
       if (!veinPathCache.has(key)) {
         const surface = buildLeafletSurface(length, width, isTouch ? 12 : 14);
@@ -741,9 +805,11 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     fan.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(branchRotationAxis, azimuth));
     // Transform the petiole's proximal end onto the actual parent axis.
     fan.position.copy(attachment).add(new THREE.Vector3(0, 0.38 * scale, 0).applyQuaternion(fan.quaternion));
+    for (const record of bladeRecords) if (!record.fan) record.fan = fan;
     return fan;
   }
 
+  const bladeRecords = [];
   const leaves = new THREE.Group();
   leaves.name = 'FanLeaves';
   branchEnds.forEach(({ curve, side, index, azimuth }) => {
@@ -764,6 +830,33 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     leaves.add(createFanLeaf(stemPointAtHeight(y), scale, index % 2 ? 1.5 : -1.5, -0.38, index % 2 ? 0.05 : -0.05, 0, index<2?5:3));
   });
   model.add(leaves);
+  {
+    const groups = new Map();
+    for (const record of bladeRecords) {
+      const key = `${record.geometry.uuid}|${record.material.uuid}`;
+      if (!groups.has(key)) groups.set(key, { ...record, list: [] });
+      groups.get(key).list.push(record);
+    }
+    const bladeMatrix = new THREE.Matrix4();
+    const offsetMatrix = new THREE.Matrix4();
+    for (const group of groups.values()) {
+      const instanced = new THREE.InstancedMesh(group.geometry, group.material, group.list.length);
+      instanced.name = 'FanLeafletBlades';
+      instanced.castShadow = true;
+      instanced.receiveShadow = true;
+      group.list.forEach((record, i) => {
+        record.fan.updateMatrix();
+        record.leaflet.updateMatrix();
+        offsetMatrix.makeTranslation(0, record.petioluleLength, 0);
+        bladeMatrix.multiplyMatrices(record.fan.matrix, record.leaflet.matrix).multiply(offsetMatrix);
+        instanced.setMatrixAt(i, bladeMatrix);
+      });
+      instanced.instanceMatrix.needsUpdate = true;
+      leaves.add(instanced);
+    }
+    model.userData.bladeInstanceGroups = groups.size;
+    model.userData.bladeInstances = bladeRecords.length;
+  }
 
   // Shared low-poly floral geometry; educational proportions, not a measured scan.
   const bractSides = isTouch ? 8 : 10;
@@ -775,6 +868,21 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   bractGeometry.setIndex(bractSurface.indices);
   bractGeometry.computeVertexNormals();
   const headGeometry = new THREE.SphereGeometry(0.016, 5, 4);
+  // Unit stigma: gently curved tapered tube along +Y, instanced per branch.
+  const stigmaCurve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.16, 0.54, 0.07), new THREE.Vector3(0.42, 1, 0.2)]);
+  const stigmaGeometry = new THREE.TubeGeometry(stigmaCurve, 6, 0.032, 4, false);
+  {
+    const pos = stigmaGeometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const t = THREE.MathUtils.clamp(pos.getY(i), 0, 1);
+      const center = stigmaCurve.getPointAt(t);
+      const ratio = 1 - t * 0.65;
+      pos.setX(i, center.x + (pos.getX(i) - center.x) * ratio);
+      pos.setZ(i, center.z + (pos.getZ(i) - center.z) * ratio);
+    }
+    pos.needsUpdate = true;
+    stigmaGeometry.computeVertexNormals();
+  }
   const stalkGeometry = new THREE.CylinderGeometry(0.003, 0.004, 0.048, 4);
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -793,48 +901,79 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     const bracts = [];
     const bractCount = isTouch ? 24 : 38;
     const clusterLean = (flowerRandom() - 0.5) * 0.16;
+    const bractTransforms = [];
+    const stigmaTransforms = [];
     for (let i = 0; i < bractCount; i += 1) {
       const t = i / Math.max(1, bractCount - 1);
       const angle = i * 2.399963229728653 + (flowerRandom() - 0.5) * 0.35;
       // Fuller base, tighter crown: a cola silhouette, not a cylinder.
       const envelope = 0.215 * (1 - t * t * 0.58) * (0.82 + flowerRandom() * 0.36);
       const tone = flowerMaterials[Math.floor(flowerRandom() * flowerMaterials.length)];
-      const bract = new THREE.Mesh(bractGeometry, tone);
-      bract.name = 'FloralBract';
-      bract.position.set(Math.cos(angle) * envelope, t * 0.84 + (flowerRandom() - 0.5) * 0.05, Math.sin(angle) * envelope);
+      const position = new THREE.Vector3(Math.cos(angle) * envelope, t * 0.84 + (flowerRandom() - 0.5) * 0.05, Math.sin(angle) * envelope);
       const s = (0.72 + flowerRandom() * 0.55) * (1 - t * 0.24);
-      bract.scale.set(s * (0.78 + flowerRandom() * 0.2), s * 1.28, s * 0.94);
+      const scaleVec = new THREE.Vector3(s * (0.78 + flowerRandom() * 0.2), s * 1.28, s * 0.94);
       // Lower bracts flare outward, crown bracts stand up.
       const flare = (1 - t) * 0.34;
-      bract.rotation.set(Math.sin(angle) * flare + (flowerRandom() - 0.5) * 0.3, angle, -Math.cos(angle) * flare + (flowerRandom() - 0.5) * 0.3);
-      bract.castShadow = true;
-      cluster.add(bract);
-      bract.updateMatrix();
-      bracts.push(bract);
+      const rotation = new THREE.Euler(Math.sin(angle) * flare + (flowerRandom() - 0.5) * 0.3, angle, -Math.cos(angle) * flare + (flowerRandom() - 0.5) * 0.3);
+      const matrix = new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromEuler(rotation), scaleVec);
+      // Baked AO feel: inner/lower bracts darker; anthocyanin blush on some
+      // crown tips where cool nights purple real colas.
+      const ao = 0.62 + t * 0.38;
+      const color = new THREE.Color(tone.color.r / flowerMaterial.color.r, tone.color.g / flowerMaterial.color.g, tone.color.b / flowerMaterial.color.b).multiplyScalar(ao);
+      if (t > 0.72 && flowerRandom() > 0.62) color.lerp(new THREE.Color(0x9a7fae), 0.34);
+      bractTransforms.push({ matrix, color });
+      bracts.push({ matrix, position });
       // Two unequal stigmatic branches emerge from the same bract apex.
       if (i % (isTouch ? 2 : 1) === 0) {
-        const apex = new THREE.Vector3().fromArray(bractSurface.positions, bractSurface.tip * 3).applyMatrix4(bract.matrix);
+        const apex = new THREE.Vector3().fromArray(bractSurface.positions, bractSurface.tip * 3).applyMatrix4(matrix);
         for (const side of [-1, 1]) {
           const length = side < 0 ? 0.145 : 0.195;
-          const mid = apex.clone().add(new THREE.Vector3(side * 0.027, length * 0.54, 0.012));
           const tip = apex.clone().add(new THREE.Vector3(side * 0.075, length, 0.035));
-          const stigma = tubeBetween([apex, mid, tip], 0.006, stigmaMaterials[Math.floor(flowerRandom() * stigmaMaterials.length)], 6, 4, 0.35);
-          stigma.name = 'StigmaBranch';
-          cluster.add(stigma);
+          const dir = tip.clone().sub(apex);
+          const quat = new THREE.Quaternion().setFromUnitVectors(up, dir.clone().normalize());
+          const stigmaTone = stigmaMaterials[Math.floor(flowerRandom() * stigmaMaterials.length)];
+          stigmaTransforms.push({
+            matrix: new THREE.Matrix4().compose(apex, quat, new THREE.Vector3(0.19, dir.length(), 0.19)),
+            color: new THREE.Color(stigmaTone.color.r / stigmaMaterial.color.r, stigmaTone.color.g / stigmaMaterial.color.g, stigmaTone.color.b / stigmaMaterial.color.b),
+          });
         }
       }
     }
-    const sugarCount = isTouch ? 9 : 14;
-    for (let i = 0; i < sugarCount; i += 1) {
-      const sugar = new THREE.Mesh(bladeGeometry(0.43, 0.082, 7), sugarLeafMaterial);
-      sugar.name = 'SugarLeaf';
-      const angle = (i / sugarCount) * Math.PI * 2 + 0.28;
-      sugar.position.set(Math.cos(angle) * 0.11, 0.14 + (i % 4) * 0.17 + flowerRandom() * 0.05, Math.sin(angle) * 0.11);
-      sugar.rotation.set(-0.78 + flowerRandom() * 0.3, angle + (flowerRandom() - 0.5) * 0.3, (i % 2 ? 1 : -1) * (0.08 + flowerRandom() * 0.16));
-      sugar.scale.setScalar(0.74 + flowerRandom() * 0.3);
-      sugar.castShadow = true;
-      cluster.add(sugar);
+    // One instanced draw per organ type per cluster instead of ~90 meshes.
+    const bractInstances = new THREE.InstancedMesh(bractGeometry, flowerMaterial, bractTransforms.length);
+    bractInstances.name = 'FloralBracts';
+    bractInstances.castShadow = true;
+    bractInstances.receiveShadow = true;
+    bractTransforms.forEach((entry, i) => { bractInstances.setMatrixAt(i, entry.matrix); bractInstances.setColorAt(i, entry.color); });
+    bractInstances.instanceMatrix.needsUpdate = true;
+    if (bractInstances.instanceColor) bractInstances.instanceColor.needsUpdate = true;
+    cluster.add(bractInstances);
+    if (stigmaTransforms.length) {
+      const stigmaInstances = new THREE.InstancedMesh(stigmaGeometry, stigmaMaterial, stigmaTransforms.length);
+      stigmaInstances.name = 'StigmaBranches';
+      stigmaTransforms.forEach((entry, i) => { stigmaInstances.setMatrixAt(i, entry.matrix); stigmaInstances.setColorAt(i, entry.color); });
+      stigmaInstances.instanceMatrix.needsUpdate = true;
+      if (stigmaInstances.instanceColor) stigmaInstances.instanceColor.needsUpdate = true;
+      cluster.add(stigmaInstances);
     }
+    const sugarCount = isTouch ? 9 : 14;
+    const sugarInstances = new THREE.InstancedMesh(bladeGeometry(0.43, 0.082, 7), sugarLeafMaterial, sugarCount);
+    sugarInstances.name = 'SugarLeaves';
+    sugarInstances.castShadow = true;
+    for (let i = 0; i < sugarCount; i += 1) {
+      const angle = (i / sugarCount) * Math.PI * 2 + 0.28;
+      const pos = new THREE.Vector3(Math.cos(angle) * 0.11, 0.14 + (i % 4) * 0.17 + flowerRandom() * 0.05, Math.sin(angle) * 0.11);
+      const rot = new THREE.Euler(-0.78 + flowerRandom() * 0.3, angle + (flowerRandom() - 0.5) * 0.3, (i % 2 ? 1 : -1) * (0.08 + flowerRandom() * 0.16));
+      const scl = 0.74 + flowerRandom() * 0.3;
+      sugarInstances.setMatrixAt(i, new THREE.Matrix4().compose(pos, new THREE.Quaternion().setFromEuler(rot), new THREE.Vector3(scl, scl, scl)));
+      // Anthocyanin hint on some sugar leaves, deeper toward the crown.
+      const tint = new THREE.Color(0xffffff);
+      if (flowerRandom() > 0.55) tint.lerp(new THREE.Color(0xb08fc0), 0.22 + (i % 4) * 0.07);
+      sugarInstances.setColorAt(i, tint);
+    }
+    sugarInstances.instanceMatrix.needsUpdate = true;
+    if (sugarInstances.instanceColor) sugarInstances.instanceColor.needsUpdate = true;
+    cluster.add(sugarInstances);
     // Attach each illustrative stalk to an actual bract mesh vertex and orient it
     // along the transformed outward normal (including nonuniform bract scale).
     const trichomes = new THREE.Group();
@@ -1203,8 +1342,8 @@ export async function bootPhotorealAtlas() {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  scene.add(new THREE.HemisphereLight(0xf6f2df, 0x1c3320, 1.7));
-  const key = new THREE.DirectionalLight(0xfff7e5, qualityTier === 'mobile' ? 3.1 : 4.0);
+  scene.add(new THREE.HemisphereLight(0xfff3d9, 0x24402a, 1.85));
+  const key = new THREE.DirectionalLight(0xffe9c4, qualityTier === 'mobile' ? 3.3 : 4.25);
   key.position.set(4.8, 8.8, 5.4);
   key.castShadow = qualityTier !== 'mobile';
   key.shadow.mapSize.set(qualityTier === 'mobile' ? 1024 : 2048, qualityTier === 'mobile' ? 1024 : 2048);
@@ -1224,7 +1363,7 @@ export async function bootPhotorealAtlas() {
   scene.add(warm);
   // Backlight through the canopy: double-sided blades glow from behind the
   // way real leaves transmit light, instead of going flat dark.
-  const backlight = new THREE.DirectionalLight(0xd8f0b8, 1.35);
+  const backlight = new THREE.DirectionalLight(0xe4f5bc, 1.6);
   backlight.position.set(-2.5, 7.5, -6.5);
   scene.add(backlight);
 
@@ -1744,6 +1883,13 @@ export async function bootPhotorealAtlas() {
       }
     }
     controls.update();
+    if (!reducedMotion && !document.hidden) {
+      // Lifelike motion: wind sway/flutter via shared shader uniform,
+      // trichome glint shimmer, and a barely-there sunlight breathing.
+      if (model.userData.windTime) model.userData.windTime.value = time * 0.001;
+      if (model.userData.glintMaterial) model.userData.glintMaterial.opacity = 0.42 + Math.sin(time * 0.0016) * 0.14 + Math.sin(time * 0.0047) * 0.06;
+      key.intensity = (qualityTier === 'mobile' ? 3.3 : 4.25) * (1 + Math.sin(time * 0.00035) * 0.035);
+    }
     if (markers.length) {
       const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 0.0024) * 0.09;
       // Dim markers on the far side of the specimen so depth reads clearly;
