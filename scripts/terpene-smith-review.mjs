@@ -92,7 +92,18 @@ export function summarizeStudyProfiles(profiles){
     if(typeof m.value==="number"&&!m.qualifier)entry.values.push(m.value);
    }
   }
-  return {cultivar,sampleCount:rows.length,unit:first.unit,sourceBlob:first.source.gitBlobSha1,mode:"descriptive-study-only",analytes:columns.map(column=>{
+  const dominant={eligible:0,incomplete:0,allZero:0,tied:0,counts:Object.fromEntries(columns.map(c=>[c,0]))};
+  for(const p of rows){
+   const values=new Map(p.measurements.filter(m=>typeof m.value==="number"&&!m.qualifier).map(m=>[m.sourceColumn,m.value]));
+   if(!columns.every(c=>values.has(c))){dominant.incomplete++;continue;}
+   const maximum=Math.max(...columns.map(c=>values.get(c)));
+   if(maximum===0){dominant.allZero++;continue;}
+   dominant.eligible++;
+   const winners=columns.filter(c=>values.get(c)===maximum);
+   if(winners.length!==1){dominant.tied++;continue;}
+   dominant.counts[winners[0]]++;
+  }
+  return {cultivar,sampleCount:rows.length,unit:first.unit,sourceBlob:first.source.gitBlobSha1,mode:"descriptive-study-only",dominant,analytes:columns.map(column=>{
    const entry=analytes.get(column)||{values:[],reported:0},a=entry.values.sort((x,y)=>x-y);
    return {column,quantified:a.length,reported:entry.reported,missing:rows.length-entry.reported,coverage:a.length/rows.length,median:a.length?quantile(a,.5):null,q1:a.length?quantile(a,.25):null,q3:a.length?quantile(a,.75):null,min:a.length?a[0]:null,max:a.length?a[a.length-1]:null};
   })};
