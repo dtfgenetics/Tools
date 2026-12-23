@@ -65,3 +65,7 @@ root-hair points. All PBR textures (color, relief, normal, roughness) are
 canvas-generated at load. No external model, texture, or asset is used, so
 there is no license or attribution obligation. The external GLB path above
 remains available but disabled.
+
+v4.3.1 adds lifelike wind motion (shader sway/flutter, reduced-motion safe),
+instanced bracts/stigmas/sugar leaves/leaflets, baked cola shading,
+anthocyanin and senescence color variation, and warmer sunlit lighting.
