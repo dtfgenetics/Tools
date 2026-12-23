@@ -1,7 +1,7 @@
 import test from 'node:test';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {parseStudyCsv,auditStudyCsv,verifyStudyBlob,buildStudyProfiles,partitionStudyProfiles,writeStudyBundle} from './terpene-smith-review.mjs';
+import {parseStudyCsv,auditStudyCsv,verifyStudyBlob,buildStudyProfiles,partitionStudyProfiles,writeStudyBundle,summarizeStudyProfiles} from './terpene-smith-review.mjs';
 const fixture="u_id,strain_slug,product_category,has_terps,tot_ocimene,camphene,g_terpinene,tot_nerolidol_ct,humulene,caryophyllene,limonene,linalool,myrcene,bisabolol,b_pinene,a_terpinene,terpinolene,a_pinene\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n1,\"name, test\",FLOWER,TRUE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n2,,FLOWER,FALSE,0,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n3,,FLOWER,TRUE,-1,,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25,0.25\n";
 const r=auditStudyCsv(fixture);
 test('eligible row',()=>assert.equal(r.counts.eligible,1));
@@ -41,3 +41,5 @@ test('browser loader evicts least recently used partition',async()=>{const [a]=b
 
 import {compareStudySamples} from '../site/public-route-patch/terpene-atlas/terpene-profile-v1.mjs';
 test('descriptive study comparison preserves missing and combined measurements',()=>{const [a]=buildStudyProfiles(r);const b={...a,sampleId:'smith-2022-2',measurements:a.measurements.slice(1)};const result=compareStudySamples(a,b);assert.equal(result.standardizedComparison,false);assert.equal(result.rows[0].left.value,0);assert.equal(result.rows[0].right,null);assert.equal(result.rows[0].column,'tot_ocimene');assert.throws(()=>compareStudySamples(a,{...b,unit:'ppm'}),/differs/);assert.throws(()=>compareStudySamples(a,{...b,source:{...b.source,gitBlobSha1:'different'}}),/differs/);});
+
+test('cultivar statistics distinguish zero, missing and quantified coverage',()=>{const [a]=buildStudyProfiles(r);const b={...a,sampleId:'smith-2022-2',measurements:a.measurements.map(m=>m.sourceColumn==='tot_ocimene'?{...m,value:2}:m)};const c={...a,sampleId:'smith-2022-3',measurements:a.measurements.slice(1)};const [summary]=summarizeStudyProfiles([a,b,c]);const row=summary.analytes.find(m=>m.column==='tot_ocimene');assert.equal(row.median,1);assert.equal(row.q1,.5);assert.equal(row.q3,1.5);assert.equal(row.missing,1);assert.equal(row.coverage,2/3);assert.equal(summary.analytes.find(m=>m.column==='camphene').median,null);assert.throws(()=>summarizeStudyProfiles([a,{...b,unit:'ppm'}]),/Mixed/);});
