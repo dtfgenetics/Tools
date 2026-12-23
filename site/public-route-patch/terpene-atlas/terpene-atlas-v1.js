@@ -2,7 +2,7 @@ import {formulaDerivedProperties} from '../assets/thc-chemistry-formula-v1.mjs';
 import {buildTerpeneSearchIndex,searchTerpenes} from './terpene-search-v1.mjs';
 import {bindMolecularViewer} from './terpene-model-viewer-v1.mjs';
 import {validateProfile,populationComparisonAllowed,resolveProfileMeasurement,analyteComparisonAllowed} from './terpene-profile-v1.mjs';
-import {loadAtlasDatasets} from './terpene-data-loader-v1.mjs';
+import {loadAtlasDatasets,createStudyProfileLoader} from './terpene-data-loader-v1.mjs';
 const state={searchIndex:[],catalog:null,sources:null,population:null,profiles:null,factors:null,evidence:null,query:'',family:'all',scope:'all',factorCategory:'all'};
 const $=(s)=>document.querySelector(s);
 const esc=(v='')=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -310,3 +310,15 @@ $('[data-profile-file]')?.addEventListener('change',async e=>{
   try{if(!state.catalog)throw new Error('Atlas data not ready');if(file.size>5*1024*1024)throw new Error('Profile exceeds 5 MB limit');const profile=JSON.parse(await file.text());renderImportedProfile(profile);}
   catch(error){$('[data-profile-status]').innerHTML=`<strong>Profile rejected</strong><p>${esc(error.message)}</p>`; $('[data-profile-result]').hidden=true;}
 });
+function bindStudySearch(){
+ const root=$('[data-study-search]');if(!root)return;
+ const status=root.querySelector('[data-study-status]'),query=root.querySelector('[data-study-query]'),cultivar=root.querySelector('[data-study-cultivar]'),sample=root.querySelector('[data-study-sample]'),open=root.querySelector('[data-study-open]');
+ let loader=null,results=[],generation=0;
+ const base='/terpene-atlas/data/study-profiles/';
+ function fillSamples(){sample.replaceChildren();const entry=results[Number(cultivar.value)];for(const id of entry?.sampleIds||[])sample.add(new Option(id,id));open.disabled=!sample.value;}
+ function search(){results=loader.listCultivars(query.value);cultivar.replaceChildren();results.forEach((entry,i)=>cultivar.add(new Option(entry.name+' ('+entry.sampleCount+')',String(i))));fillSamples();status.textContent=results.length?'Select a reported cultivar and study sample.':'No matching cultivar labels.';}
+ root.querySelector('[data-study-load]').addEventListener('click',async()=>{const token=++generation;status.textContent='Loading study index…';try{const manifest=await requestDataset(base+'manifest.json');if(manifest.status!=='publication-approved')throw Error('Study dataset not released');loader=createStudyProfileLoader(manifest,async path=>{const response=await fetch(base+path,{signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('HTTP '+response.status);return response.arrayBuffer();});if(token!==generation)return;query.disabled=false;search();}catch(error){if(token===generation)status.textContent='Study profiles are not available: '+error.message;}});
+ query.addEventListener('input',()=>{if(loader){generation++;search();}});cultivar.addEventListener('change',()=>{generation++;fillSamples();});sample.addEventListener('change',()=>{generation++;});
+ open.addEventListener('click',async()=>{const token=++generation;try{if(!state.catalog)throw Error('Atlas data not ready');const profile=await loader.getProfile(sample.value);if(token!==generation)return;renderImportedProfile(profile);status.textContent='Study sample loaded. Reported cultivar names are not verified genetic identities.';}catch(error){if(token===generation)status.textContent=error.message;}});
+}
+bindStudySearch();
