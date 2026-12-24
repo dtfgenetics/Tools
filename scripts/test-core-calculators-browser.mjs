@@ -193,12 +193,21 @@ try {
       // Require an independent document response at each viewport, not a cached 304.
       await page.setCacheEnabled(false);
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
+      const atlasDiagnostics = [];
+      page.on('pageerror', error => atlasDiagnostics.push(error.message));
+      page.on('console', message => { if (message.type() === 'error') atlasDiagnostics.push(message.text()); });
+      page.on('requestfailed', request => atlasDiagnostics.push(`${request.url()}: ${request.failure()?.errorText}`));
       const response = await page.goto(origin+'/atlas/?atlas3d=1',{waitUntil:'domcontentloaded',timeout:30000});
       assert.equal(response?.status(),200);
-      await page.waitForFunction(()=> {
-        const host=document.querySelector('[data-plant-3d]');
-        return host?.dataset.rendererGeneration==='v4' && host.dataset.renderState==='ready' && host.dataset.controlsReady==='true';
-      },{timeout:60000});
+      try {
+        await page.waitForFunction(()=> {
+          const host=document.querySelector('[data-plant-3d]');
+          return host?.dataset.rendererGeneration==='v4' && host.dataset.renderState==='ready' && host.dataset.controlsReady==='true';
+        },{timeout:60000});
+      } catch (error) {
+        const state = await page.evaluate(() => ({ renderer: {...document.querySelector('[data-plant-3d]')?.dataset}, status: document.querySelector('[data-plant-model-status]')?.textContent, fallback: document.querySelector('[data-plant-fallback]')?.textContent?.trim() }));
+        throw new Error(`Atlas initialization failed: ${JSON.stringify(state)}; browser diagnostics: ${JSON.stringify(atlasDiagnostics)}`, {cause:error});
+      }
       const canvas='[data-plant-canvas]';
       assert.ok(await page.$eval(canvas,el=>el.width>0 && el.height>0),'renderer must allocate a drawing buffer');
       for(const id of ['root-system','leaf-module','flower-anatomy','trichomes-resin']){
@@ -221,7 +230,12 @@ try {
       await page.close();
     }
   }
-  if (failures.length) throw new AggregateError(failures,failures.map(x=>x.message).join('\n'));
+  if (failures.length) {
+    // Surface each failure as a CI annotation so the reason is visible
+    // without downloading the full job log.
+    for (const failure of failures) console.error('::error::' + failure.message.replaceAll('\n',' '));
+    throw new AggregateError(failures,failures.map(x=>x.message).join('\n'));
+  }
 } finally {
   await browser.close();
 }
