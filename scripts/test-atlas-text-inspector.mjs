@@ -160,7 +160,7 @@ test('explicit browser qualification bypasses only the static audit shortcut', (
 test('3D camera input cancels automatic motion and bounds keyboard zoom', () => {
   const renderer = readFileSync(new URL('atlas-3d-v4.js', atlas), 'utf8');
   const listeners = new Map();
-  const canvas = { addEventListener: (name, handler) => listeners.set(name, handler), hasPointerCapture: () => false };
+  const canvas = { addEventListener: (name, handler) => listeners.set(name, handler), hasPointerCapture: () => false, setAttribute() {} };
   class Vector {
     constructor(x=0,y=0,z=0) { Object.assign(this,{x,y,z}); }
     clone() { return new Vector(this.x,this.y,this.z); }
@@ -173,7 +173,7 @@ test('3D camera input cancels automatic motion and bounds keyboard zoom', () => 
   const controls = { target:new Vector(), autoRotate:true,minDistance:2,maxDistance:10,update(){} };
   const camera = { position:new Vector(0,0,3) };
   const taps = createAtlasTapTracker(7);
-  const context = { canvas, controls, camera, cameraGoal:{},targetGoal:{},taps, isTouch:true, resetView(){},hitTest(){throw new Error('cancelled gesture must not select');} };
+  const context = { canvas, controls, camera, cameraGoal:{},targetGoal:{},taps, isTouch:true, resetView(){},hitTest(){throw new Error('cancelled gesture must not select');}, pinchPointers:new Map(), pinchMidpoint:null, pinchMid:()=>null, releasePinchPointer(){} };
   const start=renderer.indexOf("  canvas.addEventListener('pointerdown'");
   const end=renderer.indexOf('  focusButtons.forEach((button) => button.addEventListener',start);
   assert.ok(start>=0 && end>start);
@@ -303,6 +303,8 @@ test('whole-plant and emergency renderers discriminate genuine selection from dr
     };
     const context = {
       canvas, taps, controls:{enabled:true}, isTouch:true,
+      pinchPointers:new Map(), pinchMidpoint:null, pinchMid:()=>null,
+      releasePinchPointer(){},
       cameraGoal:null, targetGoal:null, hovered:null, tooltip:null,
       refreshHighlights(){}, clearHover(){},
       hitTest(){return {userData:{meta:{id:'leaf-module'}}};},

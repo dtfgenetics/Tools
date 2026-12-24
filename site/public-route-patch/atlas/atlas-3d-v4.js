@@ -11,7 +11,7 @@ const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.3.1';
+export const PLANT_ATLAS_V4_VERSION = '4.3.2';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -435,6 +435,55 @@ function cylinderBetween(a, b, radius, material, radialSegments = 10) {
   return mesh;
 }
 
+// Merge static meshes that share one material into a single draw call.
+// Root/stem/node tubes were ~380 individual meshes; geometry, materials and
+// silhouettes are unchanged, only the mesh count drops. Counts by original
+// name are kept in userData so diagnostics stay truthful after merging.
+function mergeStaticMeshes(group, material, mergedName) {
+  const parts = group.children.filter((child) => child.isMesh && !child.isInstancedMesh && child.material === material);
+  if (parts.length < 2) return null;
+  const counts = {};
+  let vertexTotal = 0, indexTotal = 0;
+  const prepared = parts.map((mesh) => {
+    counts[mesh.name] = (counts[mesh.name] || 0) + 1;
+    mesh.updateMatrix();
+    const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    vertexTotal += geometry.attributes.position.count;
+    indexTotal += geometry.index ? geometry.index.count : geometry.attributes.position.count;
+    return geometry;
+  });
+  const positions = new Float32Array(vertexTotal * 3);
+  const normals = new Float32Array(vertexTotal * 3);
+  const uvs = new Float32Array(vertexTotal * 2);
+  const indices = new Uint32Array(indexTotal);
+  let vertexOffset = 0, indexOffset = 0;
+  for (const geometry of prepared) {
+    positions.set(geometry.attributes.position.array, vertexOffset * 3);
+    if (geometry.attributes.normal) normals.set(geometry.attributes.normal.array, vertexOffset * 3);
+    if (geometry.attributes.uv) uvs.set(geometry.attributes.uv.array, vertexOffset * 2);
+    const source = geometry.index ? geometry.index.array : null;
+    const count = source ? source.length : geometry.attributes.position.count;
+    for (let i = 0; i < count; i += 1) indices[indexOffset + i] = (source ? source[i] : i) + vertexOffset;
+    vertexOffset += geometry.attributes.position.count;
+    indexOffset += count;
+    geometry.dispose();
+  }
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  merged.setIndex(new THREE.BufferAttribute(indices, 1));
+  const mesh = new THREE.Mesh(merged, material);
+  mesh.name = mergedName;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.mergedCounts = counts;
+  mesh.userData.mergedParts = parts.length;
+  for (const part of parts) group.remove(part);
+  group.add(mesh);
+  return mesh;
+}
+
 function buildProceduralSpecimen({ renderer, isTouch }) {
   const textures = buildProceduralTextures(isTouch);
   // Lifelike wind: one shared time uniform drives a cheap vertex-shader sway
@@ -526,7 +575,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const model = new THREE.Group();
   model.name = 'CannabisSpecimenProceduralPBR';
   model.userData.plantAtlasGenerated = true;
-  model.userData.specimenProvenance = 'self-made procedural specimen v4.3.1, seeded deterministic, no external asset';
+  model.userData.specimenProvenance = 'self-made procedural specimen v4.3.2, seeded deterministic, no external asset';
   model.userData.windTime = windTime;
   model.userData.glintMaterial = glintMaterial;
 
@@ -623,6 +672,8 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     maxRootGap = Math.max(maxRootGap, center.divideScalar(radial).distanceTo(parent.geometry.parameters.path.getPointAt(t)));
   }
   model.userData.rootAttachmentGap = maxRootGap;
+  mergeStaticMeshes(roots, rootMaterial, 'RootSystemMerged');
+  mergeStaticMeshes(roots, fineRootMaterial, 'FineRootsMerged');
 
   const stem = new THREE.Group();
   stem.name = 'StemAndBranches';
@@ -675,8 +726,18 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     stem.add(branch);
     const twig = end.clone().add(new THREE.Vector3(side * 0.2, 0.3, z * 0.14).applyAxisAngle(branchRotationAxis, azimuth));
     stem.add(cylinderBetween(end.clone().lerp(origin, 0.035), twig, 0.021, stemMaterial, 7));
-    branchEnds.push({ end, side, index, y, azimuth, curve: branch.geometry.parameters.path });
+    const ringPositions = branch.geometry.getAttribute('position');
+    const ringRadial = branch.geometry.parameters.radialSegments;
+    const ringCenter = new THREE.Vector3();
+    for (let i = 0; i < ringRadial; i += 1) ringCenter.add(new THREE.Vector3().fromBufferAttribute(ringPositions, i));
+    ringCenter.divideScalar(ringRadial);
+    branchEnds.push({ end, side, index, y, azimuth, curve: branch.geometry.parameters.path, attachment: origin.toArray(), ringCenter: ringCenter.toArray() });
   });
+  model.userData.branchDiagnostics = branchEnds.map(({ curve, attachment, ringCenter }) => ({
+    attachment, ringCenter,
+    delta: curve.getPointAt(1).sub(curve.getPointAt(0)).toArray(),
+  }));
+  mergeStaticMeshes(stem, stemMaterial, 'StemAndBranchesMerged');
   model.add(stem);
 
   const nodes = new THREE.Group();
@@ -708,6 +769,9 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
     bud.name = 'AxillaryBud';
     nodes.add(bud);
   });
+  mergeStaticMeshes(nodes, stemMaterial, 'NodeSwellingsMerged');
+  mergeStaticMeshes(nodes, nodeRingMaterial, 'NodeRingsMerged');
+  mergeStaticMeshes(nodes, budMaterial, 'AxillaryBudsMerged');
   model.add(nodes);
 
   // Reuse identical blade buffers and batch each fan's vein segments in fan-local
@@ -1278,6 +1342,12 @@ export async function bootPhotorealAtlas() {
         leafletCounts.set(count, (leafletCounts.get(count)||0)+1);
       }
       if (object.material?.bumpMap?.name.startsWith('AtlasRelief:')) reliefTextures.add(object.material.bumpMap);
+      const mergedCounts = object.userData?.mergedCounts;
+      if (mergedCounts) {
+        lateralRoots += mergedCounts.LateralRoot || 0;
+        fineRoots += mergedCounts.FineRoot || 0;
+        thirdOrderRoots += mergedCounts.ThirdOrderRoot || 0;
+      }
       if (object.name === 'LateralRoot') lateralRoots += 1;
       if (object.name === 'FineRoot') fineRoots += 1;
       if (object.name === 'ThirdOrderRoot') thirdOrderRoots += 1;
@@ -1303,6 +1373,15 @@ export async function bootPhotorealAtlas() {
         segments += object.geometry.getAttribute('position').count / 2;
       }
     });
+    if (!branches && Array.isArray(model.userData.branchDiagnostics)) {
+      for (const diag of model.userData.branchDiagnostics) {
+        branches += 1;
+        const expected = model.localToWorld(new THREE.Vector3().fromArray(diag.attachment));
+        maxGap = Math.max(maxGap, expected.distanceTo(model.localToWorld(new THREE.Vector3().fromArray(diag.ringCenter))));
+        const angle = (Math.atan2(diag.delta[2], diag.delta[0]) + Math.PI * 2) % (Math.PI * 2);
+        azimuthSectors.add(Math.floor(angle / (Math.PI / 4)));
+      }
+    }
     host.dataset.specimenLeafletCount = String(totalLeaflets);
     host.dataset.specimenLeafletVariety = JSON.stringify([...leafletCounts.keys()].sort((a,b)=>a-b));
     host.dataset.specimenVeinBatches = String(batches);
@@ -1448,6 +1527,8 @@ export async function bootPhotorealAtlas() {
     ctx.fillStyle = '#f4dc96'; ctx.fill();
   }, 128, 128);
   const markers = [];
+  const occlusionRay = new THREE.Raycaster();
+  let occlusionFrame = 0;
   const haloMaterial = new THREE.MeshBasicMaterial({ color: 0xa8f2ce, transparent: true, opacity: 0, wireframe: true, depthWrite: false, depthTest: false });
   const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, depthTest: false });
   const semantic = new Map();
@@ -1755,7 +1836,18 @@ export async function bootPhotorealAtlas() {
     cameraGoal = null;
     targetGoal = null;
   });
+  // Pinch focal point: OrbitControls dollies toward the orbit target only,
+  // so a two-finger drag also pans camera+target together by the midpoint
+  // movement. Zoom then happens around where the fingers actually are.
+  const pinchPointers = new Map();
+  let pinchMidpoint = null;
+  const pinchMid = () => {
+    const points = [...pinchPointers.values()];
+    return points.length === 2 ? { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 } : null;
+  };
   canvas.addEventListener('pointerdown', (event) => {
+    pinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    pinchMidpoint = pinchMid();
     if (controls.enabled === false) return;
     taps.down(event);
     canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
@@ -1765,6 +1857,26 @@ export async function bootPhotorealAtlas() {
     targetGoal = null;
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (pinchPointers.has(event.pointerId)) {
+      pinchPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const mid = pinchMid();
+      if (mid && pinchMidpoint && controls.enabled !== false) {
+        const rect = canvas.getBoundingClientRect();
+        const distance = camera.position.distanceTo(controls.target);
+        const worldPerPixel = (2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / Math.max(1, rect.height);
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        const shift = right.multiplyScalar(-(mid.x - pinchMidpoint.x) * worldPerPixel)
+          .add(up.multiplyScalar((mid.y - pinchMidpoint.y) * worldPerPixel));
+        // Keep the plant from being panned out of reach.
+        const nextTarget = controls.target.clone().add(shift);
+        if (nextTarget.distanceTo(homeTarget) < sphere.radius * 1.1) {
+          controls.target.copy(nextTarget);
+          camera.position.add(shift);
+        }
+      }
+      pinchMidpoint = mid;
+    }
     taps.move(event);
     if (isTouch || taps.active || controls.enabled === false) return;
     const next = hitTest(event);
@@ -1786,13 +1898,15 @@ export async function bootPhotorealAtlas() {
     if (tooltip) tooltip.hidden = true;
     canvas.style.cursor = 'grab';
   });
-  canvas.addEventListener('pointercancel', (event) => taps.cancel(event));
+  const releasePinchPointer = (event) => { pinchPointers.delete(event.pointerId); pinchMidpoint = pinchMid(); };
+  canvas.addEventListener('pointercancel', (event) => { releasePinchPointer(event); taps.cancel(event); });
   canvas.addEventListener('lostpointercapture', (event) => taps.cancel(event));
   canvas.addEventListener('blur', () => taps.cancel());
   let lastTapAt = 0;
   let lastTapX = 0;
   let lastTapY = 0;
   canvas.addEventListener('pointerup', (event) => {
+    releasePinchPointer(event);
     if (!taps.up(event) || controls.enabled === false) return;
     canvas.closest?.('.plant-viewport')?.querySelector('.viewer-hud')?.classList.add('hud-dim');
     const group = hitTest(event);
@@ -1806,6 +1920,8 @@ export async function bootPhotorealAtlas() {
   });
 
   canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'application');
+  canvas.setAttribute('aria-label', 'Interactive 3D plant. Drag to spin, pinch or scroll to zoom, tap a gold ring to inspect a part. Arrow keys spin, plus and minus zoom, R resets the view.');
   canvas.addEventListener('keydown', (event) => {
     const orbitStep = 0.12;
     const zoomStep = 0.9;
@@ -1918,6 +2034,22 @@ export async function bootPhotorealAtlas() {
     }
     if (markers.length) {
       const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 0.0024) * 0.09;
+      // Raycast occlusion, throttled: a marker behind the stem/root mass dims
+      // even when its horizontal facing looks front. Non-instanced meshes
+      // only (merged tubes make this cheap); instanced foliage is skipped.
+      occlusionFrame = (occlusionFrame + 1) % 8;
+      if (occlusionFrame === 0) {
+        for (const marker of markers) {
+          const world = marker.getWorldPosition(new THREE.Vector3());
+          const toMarker = world.clone().sub(camera.position);
+          const markerDistance = toMarker.length();
+          occlusionRay.set(camera.position, toMarker.normalize());
+          occlusionRay.far = markerDistance - 0.18;
+          const blocked = occlusionRay.intersectObject(model, true)
+            .some((hit) => hit.object.isMesh && !hit.object.isInstancedMesh && hit.object.visible);
+          marker.userData.occluded = blocked;
+        }
+      }
       // Dim markers on the far side of the specimen so depth reads clearly;
       // selected marker stays fully visible. Cheap dot product, no raycast.
       // Horizontal facing only, so the low root marker is not dimmed by height.
@@ -1925,7 +2057,7 @@ export async function bootPhotorealAtlas() {
       markers.forEach((marker) => {
         marker.scale.setScalar(marker.userData.baseScale * (marker.userData.stateScale || 1) * pulse);
         const facing = marker.position.clone().sub(center).setY(0).normalize().dot(toCamera);
-        const depthFade = marker.userData.markerGroup === selected ? 1 : THREE.MathUtils.clamp(0.45 + facing * 0.55, 0.22, 1);
+        const depthFade = marker.userData.markerGroup === selected ? 1 : THREE.MathUtils.clamp(0.45 + facing * 0.55, 0.22, 1) * (marker.userData.occluded ? 0.3 : 1);
         marker.material.opacity = (marker.userData.baseOpacity ?? 0.95) * depthFade;
       });
     }
