@@ -120,7 +120,7 @@ async function boot() {
     const started = await bootPlantAtlasV4();
     if (started) return;
   } catch (error) {
-    console.error('[Plant Atlas] V4 failed to start; loading V3 emergency renderer.', error);
+    console.error('[Plant Atlas] V4 failed to start; loading V3 emergency renderer. ' + (error instanceof Error ? (error.stack || error.message) : String(error)));
   }
 
   if (host) {
