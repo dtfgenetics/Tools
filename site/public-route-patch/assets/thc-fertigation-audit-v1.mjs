@@ -47,7 +47,7 @@ export function auditFertigationRecipe({volumeL,sourceWater={},targets={},produc
   const targetKeys=Object.keys(targets);
   for(const k of targetKeys){
     const source=sourceWater[k]??0;
-    if(source>targets[k]+1e-9)add('error','source-exceeds-target','Source water '+k+' exceeds the specified target; adding fertilizer cannot reduce it',k);
+    if(source>targets[k]+1e-9)add(targets[k]===0?'info':'error','source-exceeds-target','Source water '+k+' exceeds the specified target; adding fertilizer cannot reduce it',k);
     const supplied=products.some(p=>((k==='P'?(p.P2O5??p.P??0):k==='K'?(p.K2O??p.K??0):p[k]??0)>0));
     if(targets[k]>source&&!supplied)add('error','missing-source','No product supplies '+k+' to reach the target',k);
   }
@@ -66,7 +66,8 @@ export function auditFertigationRecipe({volumeL,sourceWater={},targets={},produc
     };
     for(const k of targetKeys){
       const achieved=result.achieved[k],goal=targets[k];
-      const tolerance=Math.max(absoluteToleranceMgL,relativeTolerance*goal);
+      if(goal===0)continue;
+      const tolerance=goal>=10?Math.max(absoluteToleranceMgL,relativeTolerance*goal):Math.max(Math.min(absoluteToleranceMgL,0.02),relativeTolerance*goal);
       if(Math.abs(achieved-goal)>tolerance)add('warning','target-miss',k+' differs from target by '+(achieved-goal).toFixed(2)+' mg/L',k);
     }
   }
