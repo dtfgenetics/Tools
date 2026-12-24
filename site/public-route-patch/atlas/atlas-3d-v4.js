@@ -1583,7 +1583,7 @@ export async function bootPhotorealAtlas() {
       new THREE.Box3().setFromObject(flower).getCenter(new THREE.Vector3())));
     // Visible structures have explicit geometry targets; internal or microscopic
     // structures use nearby visible anatomy as a context, not a false mesh claim.
-    const stemGroup = model.getObjectByName('MainStem') || model.getObjectByName('Stem');
+    const stemGroup = model.getObjectByName('StemAndBranches');
     const stemMesh = stemGroup?.userData.semanticParts?.find(part => part.name === 'MainStem') || model.getObjectByName('MainStem');
     const stemPoint = t => rootPoint(stemMesh, t);
     const vertexPoint = (target, index) => { const mesh = target.mesh || target; return instancePoint(mesh, new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), index), target.mesh ? target.index : 0); };
