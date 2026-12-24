@@ -442,6 +442,18 @@ function cylinderBetween(a, b, radius, material, radialSegments = 10) {
 function mergeStaticMeshes(group, material, mergedName) {
   const parts = group.children.filter((child) => child.isMesh && !child.isInstancedMesh && child.material === material);
   if (parts.length < 2) return null;
+  if (!group.userData.semanticParts) {
+    group.userData.semanticParts = group.children.map(part => {
+      const anchor = new THREE.Object3D();
+      anchor.name = part.name;
+      anchor.position.copy(part.position);
+      anchor.quaternion.copy(part.quaternion);
+      anchor.scale.copy(part.scale);
+      anchor.parent = group;
+      anchor.geometry = { parameters: { path: part.geometry?.parameters?.path } };
+      return anchor;
+    });
+  }
   const counts = {};
   let vertexTotal = 0, indexTotal = 0;
   const prepared = parts.map((mesh) => {
@@ -1537,7 +1549,8 @@ export async function bootPhotorealAtlas() {
   const contextualAnchors = new Map();
   if (specimen.mode === 'procedural-pbr') {
     const fanLeaves = (model.getObjectByName('FanLeaves')?.children || []).filter(object => object.name === 'FanLeaf');
-    const nodes = model.getObjectByName('Nodes')?.children || [];
+    const nodeGroup = model.getObjectByName('Nodes');
+    const nodes = nodeGroup?.userData.semanticParts || nodeGroup?.children || [];
     const flowers = model.getObjectByName('Flowers')?.children || [];
     const select = (items, count) => Array.from({length: Math.min(items.length, count)}, (_, i) =>
       items[Math.floor(i * items.length / Math.min(items.length, count))]);
@@ -1547,7 +1560,8 @@ export async function bootPhotorealAtlas() {
     };
     const pointAtCenter = object => instancePoint(object, new THREE.Vector3());
     const centralBlade = fan => { const record = fan.userData.centralBlade; return { mesh: model.getObjectById(record.meshId), index: record.index }; };
-    const rootMeshes = model.getObjectByName('Roots')?.children || [];
+    const rootGroup = model.getObjectByName('Roots');
+    const rootMeshes = rootGroup?.userData.semanticParts || rootGroup?.children || [];
     const mainRoot = rootMeshes.find(mesh => mesh.name === 'PrimaryRoot');
     const lateralRoots = rootMeshes.filter(mesh => mesh.name === 'LateralRoot');
     const fineRoots = rootMeshes.filter(mesh => mesh.name === 'FineRoot');
@@ -1569,7 +1583,8 @@ export async function bootPhotorealAtlas() {
       new THREE.Box3().setFromObject(flower).getCenter(new THREE.Vector3())));
     // Visible structures have explicit geometry targets; internal or microscopic
     // structures use nearby visible anatomy as a context, not a false mesh claim.
-    const stemMesh = model.getObjectByName('MainStem');
+    const stemGroup = model.getObjectByName('MainStem') || model.getObjectByName('Stem');
+    const stemMesh = stemGroup?.userData.semanticParts?.find(part => part.name === 'MainStem') || model.getObjectByName('MainStem');
     const stemPoint = t => rootPoint(stemMesh, t);
     const vertexPoint = (target, index) => { const mesh = target.mesh || target; return instancePoint(mesh, new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute('position'), index), target.mesh ? target.index : 0); };
     const centralBlades = representativeFans.map(centralBlade);
