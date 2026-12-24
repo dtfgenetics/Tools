@@ -4,12 +4,12 @@
 <main class="shell main">
 <div class="grid2">
 <section class="panel"><h2>Current conditions</h2><div class="fields">
-<div class="field"><label for="et">Air temperature (°C)</label><input id="et" type="number" step=".1"></div>
-<div class="field"><label for="erh">RH (%)</label><input id="erh" type="number" min="1" max="100"></div>
-<div class="field"><label for="leaf">Leaf temperature (°C)</label><input id="leaf" type="number" step=".1"></div>
-<div class="field"><label for="ppfd">PPFD (µmol·m⁻²·s⁻¹)</label><input id="ppfd" type="number" min="0"></div>
-<div class="field"><label for="photo">Photoperiod (hours)</label><input id="photo" type="number" min="0" max="24" step=".25"></div>
-<div class="field"><label for="root">Root-zone temperature (°C)</label><input id="root" type="number" step=".1"></div><div class="field"><label for="co2">CO₂ (ppm, optional)</label><input id="co2" type="number" min="0" step="1" placeholder="Optional measured CO₂"></div>
+<div class="field"><label for="et">Air temperature (°C)</label><input id="et" type="number" inputmode="decimal" step=".1"></div>
+<div class="field"><label for="erh">RH (%)</label><input id="erh" type="number" inputmode="decimal" min="1" max="100"></div>
+<div class="field"><label for="leaf">Leaf temperature (°C)</label><input id="leaf" type="number" inputmode="decimal" step=".1"></div>
+<div class="field"><label for="ppfd">PPFD (µmol·m⁻²·s⁻¹)</label><input id="ppfd" type="number" inputmode="decimal" min="0"></div>
+<div class="field"><label for="photo">Photoperiod (hours)</label><input id="photo" type="number" inputmode="decimal" min="0" max="24" step=".25"></div>
+<div class="field"><label for="root">Root-zone temperature (°C)</label><input id="root" type="number" inputmode="decimal" step=".1"></div><div class="field"><label for="co2">CO₂ (ppm, optional)</label><input id="co2" type="number" inputmode="decimal" min="0" step="1" placeholder="Optional measured CO₂"></div>
 <div class="field"><label for="period">Period</label><select id="period"><option value="day">Lights on / day</option><option value="night">Lights off / night</option></select></div>
 <div class="field"><label for="zone">Zone / room</label><input id="zone" value="Room A"></div>
 </div>
@@ -17,10 +17,10 @@
 </section>
 <section><div id="liveToolAdapter"></div></section>
 <section class="panel"><h2>User guardrails</h2><div class="fields">
-<div class="field"><label for="vpdLow">VPD low alert (kPa)</label><input id="vpdLow" type="number" min="0" step=".05" value=".8"></div>
-<div class="field"><label for="vpdHigh">VPD high alert (kPa)</label><input id="vpdHigh" type="number" min="0" step=".05" value="1.6"></div>
-<div class="field"><label for="rhHigh">RH high alert (%)</label><input id="rhHigh" type="number" min="1" max="100" value="75"></div>
-<div class="field"><label for="dewMargin">Dew-point margin alert (°C)</label><input id="dewMargin" type="number" min="0" step=".1" value="2"></div>
+<div class="field"><label for="vpdLow">VPD low alert (kPa)</label><input id="vpdLow" type="number" inputmode="decimal" min="0" step=".05" value=".8"></div>
+<div class="field"><label for="vpdHigh">VPD high alert (kPa)</label><input id="vpdHigh" type="number" inputmode="decimal" min="0" step=".05" value="1.6"></div>
+<div class="field"><label for="rhHigh">RH high alert (%)</label><input id="rhHigh" type="number" inputmode="decimal" min="1" max="100" value="75"></div>
+<div class="field"><label for="dewMargin">Dew-point margin alert (°C)</label><input id="dewMargin" type="number" inputmode="decimal" min="0" step=".1" value="2"></div>
 </div><div class="toolbar"><div class="field"><label for="guardrailProfileName">Profile name</label><input id="guardrailProfileName" placeholder="e.g. Flower week 4"></div><button class="btn primary" id="saveGuardrailProfile" type="button">Save guardrail profile</button><div class="field"><label for="guardrailProfileSelect">Saved profiles</label><select id="guardrailProfileSelect"><option value="">Choose profile</option></select></div><button class="btn" id="loadGuardrailProfile" type="button">Load</button><button class="btn" id="deleteGuardrailProfile" type="button">Delete</button></div><div class="callout"><strong>These are your guardrails.</strong> The tool does not present them as universal crop targets. Save them with the room/zone context and adjust from documented crop response.</div>
 </section></div>
 <section class="section"><div class="metric-grid">
@@ -53,7 +53,7 @@ function normalizeEnvironmentRecord(x){
  const t=manualNumber(x.t),rh=manualNumber(x.rh),l=manualNumber(x.l),p=manualNumber(x.p),ph=manualNumber(x.ph),root=manualNumber(x.root),co2=x.co2==null||(typeof x.co2==='string'&&!x.co2.trim())?null:manualNumber(x.co2),period=x.period==='night'?'night':x.period==='day'?'day':null;
  const g=x.guardrails||{},vpdLow=manualNumber(g.vpdLow),vpdHigh=manualNumber(g.vpdHigh),rhHigh=manualNumber(g.rhHigh),dewMargin=manualNumber(g.dewMargin);
  if(!period||!Number.isFinite(t)||t<-273.15||!Number.isFinite(rh)||rh<1||rh>100||!Number.isFinite(l)||l<-273.15||!Number.isFinite(p)||p<0||!Number.isFinite(ph)||ph<0||ph>24||!Number.isFinite(root)||root<-273.15||(co2!==null&&(!Number.isFinite(co2)||co2<0))||!Number.isFinite(vpdLow)||vpdLow<0||!Number.isFinite(vpdHigh)||vpdHigh<vpdLow||!Number.isFinite(rhHigh)||rhHigh<1||rhHigh>100||!Number.isFinite(dewMargin)||dewMargin<0)return null;
- let v,dew,dli;try{v=Math.max(0,leafVpd(t,rh,l));dew=dewPoint(t,rh);dli=dliFromPpfd(p,ph)}catch{return null}
+ let v,dew,dli;try{v=leafVpd(t,rh,l);dew=dewPoint(t,rh);dli=dliFromPpfd(p,ph)}catch{return null}
  if(![v,dew,dli].every(Number.isFinite))return null
  const guardrails={valid:true,vpdLow,vpdHigh,rhHigh,dewMargin},record={...x,t,rh,l,p,ph,root,co2,period,zone:String(x.zone||'Unspecified').slice(0,120),guardrails,v,dew,dli,at:String(x.at)};
  record.alerts=alertMessages(record,guardrails);
@@ -70,7 +70,7 @@ function renderEnvironmentAlertHistory(){const rows=document.getElementById('env
 function handleTelemetryAlertModel(model){const next={};for(const item of model?.evaluations||[]){const key=(item.deviceId||'')+'::'+item.ruleId,nextState=item.state,prev=lastTelemetryAlertStates[key];next[key]=nextState;if(nextState==='active'&&prev!=='active'){const record={at:new Date().toISOString(),deviceId:String(item.deviceId||'Unspecified').slice(0,120),zone:String(item.zone||'Unspecified').slice(0,120),ruleId:String(item.ruleId||'unknown').slice(0,120),direction:String(item.direction||''),value:item.value??null,state:'active'};alertHistory.push(record);alertHistory=alertHistory.slice(-500);THC.save(alertHistoryKey,alertHistory);if('Notification'in window&&Notification.permission==='granted'){try{new Notification('THC environment alert',{body:record.deviceId+' · '+record.zone+' · '+record.ruleId+' '+record.direction+' '+(record.value??'')})}catch{}}}}lastTelemetryAlertStates=next;renderEnvironmentAlertHistory()}
 function normalizeGuardrails(g){if(!g||typeof g!=='object')return null;const low=manualNumber(g.vpdLow),high=manualNumber(g.vpdHigh),rhLimit=manualNumber(g.rhHigh),margin=manualNumber(g.dewMargin);if(!Number.isFinite(low)||low<0||!Number.isFinite(high)||high<low||!Number.isFinite(rhLimit)||rhLimit<1||rhLimit>100||!Number.isFinite(margin)||margin<0)return null;return{vpdLow:low,vpdHigh:high,rhHigh:rhLimit,dewMargin:margin}}
 function guardrails(){const low=manualNumber($('vpdLow').value),high=manualNumber($('vpdHigh').value),rhLimit=manualNumber($('rhHigh').value),margin=manualNumber($('dewMargin').value),normalized=normalizeGuardrails({vpdLow:low,vpdHigh:high,rhHigh:rhLimit,dewMargin:margin});return normalized?{valid:true,...normalized}:{valid:false,vpdLow:low,vpdHigh:high,rhHigh:rhLimit,dewMargin:margin}}
-function values(){const t=manualNumber($('et').value),rh=manualNumber($('erh').value),l=manualNumber($('leaf').value),p=manualNumber($('ppfd').value),ph=manualNumber($('photo').value),rootValue=manualNumber($('root').value),co2Value=$('co2').value,co2=co2Value.trim()===''?null:manualNumber(co2Value),valid=Number.isFinite(t)&&t>=-273.15&&Number.isFinite(rh)&&rh>=1&&rh<=100&&Number.isFinite(l)&&l>=-273.15&&Number.isFinite(p)&&p>=0&&Number.isFinite(ph)&&ph>=0&&ph<=24&&Number.isFinite(rootValue)&&rootValue>=-273.15&&(co2===null||(Number.isFinite(co2)&&co2>=0));let v=NaN,dew=NaN,dli=NaN;try{if(valid){v=Math.max(0,leafVpd(t,rh,l));dew=dewPoint(t,rh);dli=dliFromPpfd(p,ph)}}catch{}return {valid:valid&&[v,dew,dli].every(Number.isFinite),t,rh,l,p,ph,root:rootValue,co2,v,dew,dli}}
+function values(){const t=manualNumber($('et').value),rh=manualNumber($('erh').value),l=manualNumber($('leaf').value),p=manualNumber($('ppfd').value),ph=manualNumber($('photo').value),rootValue=manualNumber($('root').value),co2Value=$('co2').value,co2=co2Value.trim()===''?null:manualNumber(co2Value),valid=Number.isFinite(t)&&t>=-273.15&&Number.isFinite(rh)&&rh>=1&&rh<=100&&Number.isFinite(l)&&l>=-273.15&&Number.isFinite(p)&&p>=0&&Number.isFinite(ph)&&ph>=0&&ph<=24&&Number.isFinite(rootValue)&&rootValue>=-273.15&&(co2===null||(Number.isFinite(co2)&&co2>=0));let v=NaN,dew=NaN,dli=NaN;try{if(valid){v=leafVpd(t,rh,l);dew=dewPoint(t,rh);dli=dliFromPpfd(p,ph)}}catch{}return {valid:valid&&[v,dew,dli].every(Number.isFinite),t,rh,l,p,ph,root:rootValue,co2,v,dew,dli}}
 function alertMessages(x,g=guardrails()){const alerts=[],leafMargin=x.l-x.dew;if(x.v<g.vpdLow)alerts.push('VPD below low guardrail');if(x.v>g.vpdHigh)alerts.push('VPD above high guardrail');if(x.rh>g.rhHigh)alerts.push('RH above guardrail');if(leafMargin<=g.dewMargin)alerts.push('leaf near dew point');return alerts}
 function filteredHistory(){return filterRecords(history,{zone:zoneFilter.value})}
 function refreshZoneFilter(){const selected=zoneFilter.value,zones=uniqueFieldValues(history,'zone');zoneFilter.innerHTML='<option value="">All saved zones</option>'+zones.map(x=>'<option value="'+THC.esc(x)+'">'+THC.esc(x)+'</option>').join('');if(zones.includes(selected))zoneFilter.value=selected}

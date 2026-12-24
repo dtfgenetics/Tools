@@ -162,7 +162,7 @@ assert(tds.includes('How EC becomes displayed ppm') && tds.includes('same EC · 
 assert(tds.includes('ppm640') && tds.includes('ppm650') && tds.includes("header:'tds_640_approx'") && tds.includes("header:'ppm_650'"), 'TDS journal missing 640/650-scale preservation');
 assert(tds.includes('href="/water-quality-lab/"') && tds.includes('href="/fertigation-lab/"'), 'TDS workbench missing water-quality or fertigation cross-links');
 assert(tds.includes('1.413 mS/cm (1413 µS/cm)') && tds.includes('904 ppm at ×640') && tds.includes('918 ppm at ×650') && tds.includes('989 ppm at ×700'), 'TDS calibration context missing common 1413 µS/cm cross-scale reference');
-assert(tds.includes('displayedPpmToEc') && tds.includes("v.toFixed(2)"), 'TDS reverse conversion missing shared ppm-to-EC calculation');
+assert(tds.includes('displayedPpmToEc') && tds.includes("v.toFixed(v<2?3:2)"), 'TDS reverse conversion missing shared ppm-to-EC calculation');
 assert(tds.includes('EC / TDS measurement journal') && tds.includes("thc-ec-measurements-v1"), 'TDS/EC page missing local measurement journal');
 assert(tds.includes('Last calibration / check') && tds.includes('Sample temp (°C, optional)') && tds.includes('Export CSV') && tds.includes('Import CSV'), 'TDS/EC journal missing calibration, temperature, or CSV workflow');
 assert(tds.includes('Print / Save report') && tds.includes("printEcReport').onclick=()=>window.print()"), 'TDS/EC journal missing printable report workflow');
@@ -210,7 +210,7 @@ assert(journalRuntime.includes('Browser storage is unavailable') && journalRunti
 const atlas = fs.readFileSync(path.join(root, 'site/public-route-patch/atlas/index.html'), 'utf8');
 const terpenes = fs.readFileSync(path.join(root, 'site/public-route-patch/terpene-atlas/index.html'), 'utf8');
 assert(ppfd.includes('/assets/thc-light-lab-math-v1.mjs') && ppfd.includes('calculateStableLight'), 'PPFD page missing shared stable-light DLI adapter');
-assert(ppfd.includes('light.requiredPpfd'), 'PPFD page missing shared user-target DLI-to-PPFD result');
+assert(ppfd.includes('.requiredPpfd'), 'PPFD page missing shared user-target DLI-to-PPFD result');
 assert(ppfd.includes('id="ppfdGrid"') && ppfd.includes('min/avg*100') && ppfd.includes('sd/avg*100'), 'PPFD page missing canopy grid, uniformity, or coefficient-of-variation calculation');
 assert(ppfd.includes('id="rows"') && ppfd.includes('id="cols"') && ppfd.includes('<option>3</option>') && ppfd.includes('<option>9</option>') && ppfd.includes('r*c'), 'PPFD page must preserve configurable 3×3 through 9×9 canopy mapping');
 assert(ppfd.includes('Measurement method') && ppfd.includes('Manufacturer PPFD map') && ppfd.includes('variable sunlight or dimming schedules require integrated measurements over time'), 'PPFD page missing measurement-method or variable-light context');

@@ -1,13 +1,14 @@
 const finite=(value,label)=>{if(typeof value!=='number'&&(typeof value!=='string'||value.trim()===''))throw new RangeError(`${label} must be a finite number`);const n=Number(value);if(!Number.isFinite(n))throw new RangeError(`${label} must be a finite number`);return n};
 const nonnegative=(value,label)=>{const n=finite(value,label);if(n<0)throw new RangeError(`${label} must be non-negative`);return n};
 const positive=(value,label)=>{const n=finite(value,label);if(n<=0)throw new RangeError(`${label} must be greater than zero`);return n};
-const humidity=(value)=>{const n=finite(value,'Relative humidity');if(n<=0||n>100)throw new RangeError('Relative humidity must be greater than 0 and no more than 100');return n};
+const humidity=(value)=>{const n=finite(value,'Relative humidity');if(n<0||n>100)throw new RangeError('Relative humidity must be between 0 and 100');return n};
 
-export function dliFromPpfd(ppfd,photoperiodHours){return nonnegative(ppfd,'PPFD')*nonnegative(photoperiodHours,'Photoperiod')*0.0036}
-export function ppfdFromDli(dli,photoperiodHours){return nonnegative(dli,'DLI')/(positive(photoperiodHours,'Photoperiod')*0.0036)}
+const photoperiod=(value,allowZero=false)=>{const n=allowZero?nonnegative(value,'Photoperiod'):positive(value,'Photoperiod');if(n>24)throw new RangeError('Photoperiod must be no more than 24 hours');return n};
+export function dliFromPpfd(ppfd,photoperiodHours){return nonnegative(ppfd,'PPFD')*photoperiod(photoperiodHours,true)*0.0036}
+export function ppfdFromDli(dli,photoperiodHours){return nonnegative(dli,'DLI')/(photoperiod(photoperiodHours)*0.0036)}
 export function integrateDli(segments){if(!Array.isArray(segments)||!segments.length)throw new RangeError('Light segments are required');return segments.reduce((sum,segment)=>sum+dliFromPpfd(segment.ppfd,segment.hours),0)}
 
-export function saturationVaporPressure(tempC){const t=finite(tempC,'Temperature');return 0.6108*Math.exp((17.27*t)/(t+237.3))}
+export function saturationVaporPressure(tempC){const t=finite(tempC,'Temperature');if(t<-60||t>80)throw new RangeError('Temperature must be between -60 and 80 °C');return 0.6108*Math.exp((17.27*t)/(t+237.3))}
 export function airVpd(airTempC,relativeHumidity){const rh=humidity(relativeHumidity);return saturationVaporPressure(airTempC)*(1-rh/100)}
 export function leafVpd(airTempC,relativeHumidity,leafTempC){const rh=humidity(relativeHumidity);return saturationVaporPressure(leafTempC)-saturationVaporPressure(airTempC)*(rh/100)}
 export function relativeHumidityForLeafVpd(airTempC,leafTempC,targetVpdKpa){const target=nonnegative(targetVpdKpa,'Target VPD');return (saturationVaporPressure(leafTempC)-target)/saturationVaporPressure(airTempC)*100}
@@ -36,7 +37,7 @@ export function serialDilutionBySteps({initialConcentration,targetConcentration,
   });
 }
 
-export function dewPoint(tempC,relativeHumidity){const t=finite(tempC,'Temperature');const rh=humidity(relativeHumidity);const a=17.625,b=243.04,g=Math.log(rh/100)+(a*t)/(b+t);return b*g/(a-g)}
+export function dewPoint(tempC,relativeHumidity){const t=finite(tempC,'Temperature');const rh=humidity(relativeHumidity);if(rh<=0)throw new RangeError('Relative humidity must be greater than 0 for dew point');const a=17.625,b=243.04,g=Math.log(rh/100)+(a*t)/(b+t);return b*g/(a-g)}
 export function airChangesPerHour(deliveredCfm,roomVolumeCubicFeet){return nonnegative(deliveredCfm,'Delivered airflow')*60/positive(roomVolumeCubicFeet,'Room volume')}
 export function deliveredCfmForAirChanges(targetAirChangesPerHour,roomVolumeCubicFeet){return nonnegative(targetAirChangesPerHour,'Target air changes per hour')*positive(roomVolumeCubicFeet,'Room volume')/60}
 
