@@ -5,6 +5,7 @@ import path from 'node:path';
 import { buildLeafletSurface, leafletSurfaceZ, sampleLeafletSurface } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
 
 import { buildBractSurface } from '../site/public-route-patch/atlas/atlas-flower-geometry.mjs';
+import { validateEvidenceRegistry } from '../site/public-route-patch/atlas/atlas-specimen-controller-v1.js';
 
 const root = process.cwd();
 const atlasRoot = path.join(root, 'site/public-route-patch/atlas');
@@ -40,6 +41,14 @@ for (const relative of [
   'data/systems.json',
   'data/hotspots-v4.json',
   'data/anatomy-registry-v1.json',
+  'data/evidence-registry-v1.json',
+  'atlas-specimen-controller-v1.js',
+  'atlas-sectioning-v1.js',
+  'atlas-annotation-v1.js',
+  'atlas-material-library-v1.js',
+  'atlas-microscopy-v1.js',
+  'atlas-context-recovery-v1.js',
+  'atlas-specimen-ui-v1.js',
   'data/evidence-map-v1.json',
   'models/model-manifest-v4.json',
   'models/README.md'
@@ -470,6 +479,20 @@ if (registry) {
   ok(registry.schemaVersion === 1, 'anatomy registry must use schemaVersion 1');
   const entries = Array.isArray(registry.structures) ? registry.structures : [];
   ok(entries.length === 32, `Expected exactly 32 anatomy structures; found ${entries.length}`);
+}
+
+let evidenceRegistry;
+try { evidenceRegistry = JSON.parse(read('data/evidence-registry-v1.json')); }
+catch (error) { errors.push(`Invalid evidence-registry-v1.json: ${error.message}`); }
+if (evidenceRegistry) {
+  const { errors: evidenceErrors, warnings: evidenceWarnings } = validateEvidenceRegistry(evidenceRegistry);
+  for (const message of evidenceErrors) errors.push(`Evidence registry: ${message}`);
+  // Unreviewed placeholder citations are allowed but always flagged.
+  for (const message of evidenceWarnings) console.warn(`Evidence registry warning: ${message}`);
+  const entries = Array.isArray(evidenceRegistry.structures) ? evidenceRegistry.structures : [];
+  ok(entries.length === 16, `Expected exactly 16 evidence structures; found ${entries.length}`);
+  ok(entries.every((entry) => entry.reviewStatus === 'unreviewed' || entry.sources.every((source) => !/placeholder/i.test(source.citation))),
+    'Approved evidence entries must not carry placeholder citations');
 }
 
 let manifest;

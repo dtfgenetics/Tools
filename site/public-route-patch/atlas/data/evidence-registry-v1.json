@@ -1,0 +1,558 @@
+{
+  "schemaVersion": 1,
+  "title": "Plant Atlas evidence registry",
+  "reviewPolicy": "Every entry is unreviewed with placeholder citations until a human expert approves real sources. Placeholder citations must never be presented as verified.",
+  "structures": [
+    {
+      "displayName": "Root System (Primary, Lateral, and Fine Roots)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "primaryRootDiameterMm": {
+          "max": 18,
+          "min": 2,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "notes": "Branching density and depth scale procedurally by developmental stage.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Standard dicot taproot morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement",
+            "development"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "germination",
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "root_system",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Root Hairs (Epidermal Extensions)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "hairDiameterUm": {
+          "max": 17,
+          "min": 5,
+          "typical": 10,
+          "unit": "um"
+        },
+        "hairLengthUm": {
+          "max": 1500,
+          "min": 80,
+          "typical": 400,
+          "unit": "um"
+        }
+      },
+      "notes": "Rendered via dedicated microscopic inspection view rather than whole-plant mesh.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Standard root epidermis histology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "microscopy"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "germination",
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering"
+      ],
+      "structureId": "root_hairs",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Stem (Nodes, Internodes, and Internal Anatomy)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "matureInternodeLengthCm": {
+          "max": 15,
+          "min": 2,
+          "typical": 6,
+          "unit": "cm"
+        }
+      },
+      "notes": "Supports cross-sectional cutaway for epidermis, cortex, vascular ring, and pith.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Standard herbaceous dicot stem anatomy reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "internal_anatomy",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "stem_anatomy",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Branches (Lateral Shoots)",
+      "evidenceTier": "illustrative_approximation",
+      "measurements": {
+        "branchingAngleDeg": {
+          "max": 75,
+          "min": 30,
+          "typical": 45,
+          "unit": "deg"
+        }
+      },
+      "notes": "Transitions from opposite to alternate phyllotaxis during pre-flower.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Botanical phyllotaxis and branching geometry reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "branches",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Compound Palmate Leaves",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "leafletCount": {
+          "max": 11,
+          "min": 1,
+          "typical": 7,
+          "unit": "count"
+        }
+      },
+      "notes": "Leaflet count and blade width vary across genotype and nodal position.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Palmate leaf morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "development"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "leaves",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Leaf Margin Serration",
+      "evidenceTier": "illustrative_approximation",
+      "measurements": {
+        "toothHeightMm": {
+          "max": 6,
+          "min": 1,
+          "typical": 3,
+          "unit": "mm"
+        }
+      },
+      "notes": "Procedural tooth profile requires comparison against pressed specimen scans.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Leaf margin morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "leaf_serration",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Leaf Venation (Primary and Secondary Veins)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "midribWidthMm": {
+          "max": 2.2,
+          "min": 0.4,
+          "typical": 1.1,
+          "unit": "mm"
+        }
+      },
+      "notes": "Secondary veins terminate cleanly at marginal teeth.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Craspedodromous venation reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "leaf_venation",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Petioles (Leaf Stalks)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "petioleLengthCm": {
+          "max": 12,
+          "min": 2,
+          "typical": 5,
+          "unit": "cm"
+        }
+      },
+      "notes": "Adaxial groove geometry needs verification on close-up views.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Petiole attachment anatomy reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "petioles",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Stipules (Nodal Appendages)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "stipuleLengthMm": {
+          "max": 12,
+          "min": 3,
+          "typical": 6,
+          "unit": "mm"
+        }
+      },
+      "notes": "Positioned in pairs flanking the petiole base at each node.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Cannabis nodal morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "stipules",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Female Flowers (Bracts, Stigmas, and Pistillate Anatomy)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "bractLengthMm": {
+          "max": 7,
+          "min": 2,
+          "typical": 4.5,
+          "unit": "mm"
+        },
+        "stigmaLengthMm": {
+          "max": 14,
+          "min": 4,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "notes": "Includes internal ovule cutaway for cross-sectional inspection.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Pistillate inflorescence anatomy reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "internal_anatomy",
+            "placement",
+            "development"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "structureId": "flower_female",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Male Flowers (Sepals, Anthers, and Pollen)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "antherLengthMm": {
+          "max": 5,
+          "min": 2,
+          "typical": 3.5,
+          "unit": "mm"
+        },
+        "pollenDiameterUm": {
+          "max": 35,
+          "min": 20,
+          "typical": 27,
+          "unit": "um"
+        }
+      },
+      "notes": "Pollen grain detail is routed to the microscopic inspection view.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Staminate flower and palynology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "microscopy"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "pre_flower",
+        "flowering"
+      ],
+      "structureId": "flower_male",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Seeds (Achenes \u2014 External and Internal Anatomy)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "seedLengthMm": {
+          "max": 6,
+          "min": 3,
+          "typical": 4.5,
+          "unit": "mm"
+        },
+        "seedWidthMm": {
+          "max": 4.5,
+          "min": 2.5,
+          "typical": 3.2,
+          "unit": "mm"
+        }
+      },
+      "notes": "Cross-section displays pericarp, testa, cotyledons, and radicle.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Seed coat and embryo morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "internal_anatomy"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seed",
+        "germination"
+      ],
+      "structureId": "seeds",
+      "microscopyMedia": []
+    },
+    {
+      "displayName": "Meristems (Apical and Axillary)",
+      "evidenceTier": "illustrative_approximation",
+      "measurements": {
+        "domeWidthUm": {
+          "max": 400,
+          "min": 100,
+          "typical": 220,
+          "unit": "um"
+        }
+      },
+      "notes": "Tunica-corpus zonation is represented schematically for educational clarity.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Shoot apical meristem (SAM) histology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "placement",
+            "internal_anatomy"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering"
+      ],
+      "structureId": "meristems",
+      "microscopyMedia": []
+    },
+    {
+      "structureId": "trichomes",
+      "displayName": "Glandular Trichomes (Bulbous, Sessile, Capitate-Stalked)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "capitateStalkedHeightUm": {
+          "min": 150,
+          "max": 500,
+          "typical": 300,
+          "unit": "um"
+        },
+        "glandHeadDiameterUm": {
+          "min": 50,
+          "max": 120,
+          "typical": 80,
+          "unit": "um"
+        }
+      },
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Cannabis glandular trichome morphology reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "microscopy",
+            "development"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "microscopyMedia": []
+    },
+    {
+      "structureId": "stomata",
+      "displayName": "Stomata (Guard Cells and Pore)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "stomaLengthUm": {
+          "min": 18,
+          "max": 32,
+          "typical": 25,
+          "unit": "um"
+        },
+        "poreWidthUm": {
+          "min": 2,
+          "max": 10,
+          "typical": 5,
+          "unit": "um"
+        }
+      },
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Rendered in the microscope view at 10 um per unit; density and distribution are not claimed.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Leaf stomatal anatomy reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "dimensions",
+            "microscopy"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "microscopyMedia": []
+    },
+    {
+      "structureId": "vascular_system",
+      "displayName": "Vascular System (Xylem, Cambium, and Phloem)",
+      "evidenceTier": "supported_representation",
+      "measurements": {
+        "vascularBundleCount": {
+          "min": 8,
+          "max": 24,
+          "typical": 14,
+          "unit": "count"
+        }
+      },
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Bundle count in the stem cutaway is illustrative pending sectioned-specimen counts.",
+      "reviewStatus": "unreviewed",
+      "sources": [
+        {
+          "citation": "Herbaceous dicot vascular anatomy reference (placeholder \u2014 replace with project citation)",
+          "supports": [
+            "geometry",
+            "internal_anatomy",
+            "placement"
+          ]
+        }
+      ],
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "microscopyMedia": []
+    }
+  ]
+}
