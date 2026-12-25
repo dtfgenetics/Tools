@@ -1,7 +1,7 @@
 {
   "fixtureSet": "anatomical-reference-fixtures",
   "schema": "anatomical-reference.schema.json",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "note": "Synthetic fixtures; no measured dimensions or external citations.",
   "records": [
     {
@@ -36,11 +36,11 @@
           "evidenceClass": "illustrative",
           "basis": "procedural approximation for educational visualization",
           "source": null,
-          "note": "Fixture only; no external citation."
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -48,7 +48,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "root_hair",
@@ -75,14 +77,14 @@
       ],
       "evidence": [
         {
-          "evidenceClass": "supported",
-          "basis": "structured representation for educational visualization",
-          "source": "fixture-only-no-external-citation",
-          "note": "Fixture only; no external citation."
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -90,7 +92,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "stem",
@@ -125,14 +129,14 @@
       ],
       "evidence": [
         {
-          "evidenceClass": "supported",
-          "basis": "structured representation for educational visualization",
-          "source": "fixture-only-no-external-citation",
-          "note": "Fixture only; no external citation."
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -140,7 +144,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "leaflet",
@@ -174,11 +180,11 @@
           "evidenceClass": "illustrative",
           "basis": "procedural approximation for educational visualization",
           "source": null,
-          "note": "Fixture only; no external citation."
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -186,7 +192,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "stoma",
@@ -213,14 +221,14 @@
       ],
       "evidence": [
         {
-          "evidenceClass": "supported",
-          "basis": "structured representation for educational visualization",
-          "source": "fixture-only-no-external-citation",
-          "note": "Fixture only; no external citation."
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -228,7 +236,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "trichome",
@@ -262,11 +272,11 @@
           "evidenceClass": "illustrative",
           "basis": "procedural approximation for educational visualization",
           "source": null,
-          "note": "Fixture only; no external citation."
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -274,7 +284,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "female_flower",
@@ -312,11 +324,11 @@
           "evidenceClass": "illustrative",
           "basis": "procedural approximation for educational visualization",
           "source": null,
-          "note": "Fixture only; no external citation."
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -324,7 +336,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "bract",
@@ -355,14 +369,14 @@
       ],
       "evidence": [
         {
-          "evidenceClass": "supported",
-          "basis": "structured representation for educational visualization",
-          "source": "fixture-only-no-external-citation",
-          "note": "Fixture only; no external citation."
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -370,7 +384,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "vascular_tissue",
@@ -401,14 +417,14 @@
       ],
       "evidence": [
         {
-          "evidenceClass": "supported",
-          "basis": "structured representation for educational visualization",
-          "source": "fixture-only-no-external-citation",
-          "note": "Fixture only; no external citation."
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -416,7 +432,9 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
-      ]
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
     },
     {
       "semanticName": "tissue_cross_section",
@@ -446,11 +464,11 @@
           "evidenceClass": "illustrative",
           "basis": "procedural approximation for educational visualization",
           "source": null,
-          "note": "Fixture only; no external citation."
+          "note": "Fixture record; no external citation is embedded."
         }
       ],
       "licensing": {
-        "license": "TO_BE_SUPPLIED",
+        "license": "FIXTURE_LICENSE_PENDING",
         "attribution": "DTF Genetics Project",
         "redistribution": "unknown"
       },
@@ -458,6 +476,264 @@
         "Fixture record for schema validation only.",
         "No measured dimensions are declared.",
         "Semantic name is provisional pending the canonical registry."
+      ],
+      "_fixture": true,
+      "licensingStatus": "fixture"
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "root_tip",
+      "category": "root",
+      "description": "Synthetic reference for root tip",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "apical terminus"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateRootTip",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "root_system"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
+      ]
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "node",
+      "category": "stem",
+      "description": "Synthetic reference for node",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "node axis center"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateNode",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "stem"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
+      ]
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "internode",
+      "category": "stem",
+      "description": "Synthetic reference for internode",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "internode midpoint"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateInternode",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "stem"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
+      ]
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "compound_leaf",
+      "category": "leaf",
+      "description": "Synthetic reference for compound leaf",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "leaf base attachment"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateCompoundLeaf",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contains",
+          "target": "leaflet"
+        },
+        {
+          "type": "contains",
+          "target": "leaf_venation"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
+      ]
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "leaf_venation",
+      "category": "vascular",
+      "description": "Synthetic reference for leaf venation",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "primary vein base"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateLeafVenation",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "compound_leaf"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
+      ]
+    },
+    {
+      "_fixture": true,
+      "licensingStatus": "fixture",
+      "semanticName": "stigma",
+      "category": "reproductive",
+      "description": "Synthetic reference for stigma",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "stigma base attachment"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateStigma",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "female_flower"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null
+        }
+      ],
+      "licensing": {
+        "license": "FIXTURE_LICENSE_PENDING",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared."
       ]
     }
   ]
