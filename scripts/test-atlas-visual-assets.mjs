@@ -29,3 +29,17 @@ for (const s of approved) {
 }
 assert.ok(approved[2].scaleOverlay, 'root plate scale overlay spec');
 console.log('atlas visual assets: 4 approved, hashes/PNG/IDs verified');
+// Plate content + structure filtering + href (wiring round)
+import { plateHrefForStructure } from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
+const content = JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/data/atlas-plate-content-v1.json', import.meta.url),'utf8'));
+for (const s of approved) {
+  const c = content.plates[s.slotId];
+  assert.ok(c?.copy?.length > 40 && c.labels.length >= 4 && c.limits, `${s.slotId} content`);
+  assert.ok(['supported_representation','illustrative_approximation'].includes(c.tier));
+}
+assert.ok(getApprovedVisuals(manifest, 'root-system').length >= 1);
+assert.equal(getApprovedVisuals(manifest, 'no-such-structure').length, 0);
+assert.match(plateHrefForStructure(manifest, 'leaf-module'), /^#plate-/);
+const index = readFileSync(new URL('../site/public-route-patch/atlas/index.html', import.meta.url),'utf8');
+assert.ok(index.includes('data-plate-gallery') && index.includes('mountPlateGallery'));
+console.log('plate content/wiring verified');

@@ -2050,8 +2050,9 @@ export async function bootPhotorealAtlas() {
     initial: hashState,
     onChange: (state, reason) => applySpecimenState(state, reason),
   });
+  const plateLinks = new Map();
   const annotationEngine = createAnnotationEngine(THREE, {
-    host, camera, evidenceById,
+    host, camera, evidenceById, plateLinks,
     onSelect: (id, { mode } = {}) => { focusSystem(id); if (mode) specimenController.setMode(mode); },
     requestRender,
   });
@@ -2132,6 +2133,12 @@ export async function bootPhotorealAtlas() {
   loadJSON('/atlas/data/evidence-registry-v1.json', { structures: [] }).then((doc) => {
     const entries = Array.isArray(doc?.structures) ? doc.structures : [];
     for (const entry of entries) evidenceById.set(entry.structureId, entry);
+    loadJSON('/atlas/assets/atlas-visual-manifest-v1.json', { slots: [] }).then((manifest) => {
+      for (const slot of manifest.slots || []) {
+        if (slot.approvalStatus !== 'approved' || slot.enabled !== true) continue;
+        for (const id of slot.structureIds || []) if (!plateLinks.has(id)) plateLinks.set(id, `#plate-${slot.slotId.toLowerCase()}`);
+      }
+    }).catch(() => {});
     specimenController.setEvidence(entries);
     host.dataset.evidenceEntries = String(entries.length);
     host.dataset.evidenceUnreviewed = String(entries.filter((e) => e.reviewStatus === 'unreviewed').length);
