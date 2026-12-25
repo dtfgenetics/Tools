@@ -1,4 +1,4 @@
-// Materializes ATLAS-REF PNGs from .b64 payloads (snapshot push is UTF-8 only).
+// Materializes ATLAS-REF + ANA PNGs from .b64 payloads (snapshot push is UTF-8 only).
 // Verifies sha256 against manifest; refuses mismatch.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
