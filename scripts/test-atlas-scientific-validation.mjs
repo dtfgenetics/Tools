@@ -29,3 +29,19 @@ test('unknown structure',()=>assert.equal(stage(makeStage('seedling',0),{knownSt
 test('invalid stage sequences',()=>{for(const input of [[],new Array(2),[makeStage('a',0),makeStage('a',1)],[makeStage('a',0),makeStage('b',2)],[makeStage('a',0),makeStage('b',0)],[makeStage('a',0,{transitions:['missing']})]])assert.equal(stages(input).ok,false);});
 test('age overlap policy',()=>{const input=[makeStage('a',0,{ageRange:{minDays:0,maxDays:15}}),makeStage('b',1)];assert.equal(stages(input).ok,false);assert.equal(stages(input,{allowAgeOverlap:true}).ok,true);});
 test('forward transition policy',()=>assert.equal(stages([makeStage('a',0),makeStage('b',1,{transitions:['a']})],{forwardOnly:true}).ok,false));
+
+import {readFileSync} from 'node:fs';
+const fixtureData=JSON.parse(readFileSync(new URL('./geometry/anatomical-reference-fixtures.json',import.meta.url),'utf8'));
+test('all ten anatomical fixtures carry valid fixture evidence',()=>{
+ assert.equal(fixtureData.records.length,10);
+ const records=fixtureData.records.flatMap(f=>f.evidence.map((e,i)=>({...e,id:'fixture-'+f.semanticName+'-'+i,claim:f.description,limitations:f.limitations})));
+ assert.equal(list(records,{mode:'fixture'}).ok,true);
+ assert.equal(list(records,{mode:'production'}).ok,false);
+});
+test('anatomical fixture names and limitations',()=>{
+ const names=new Set();
+ for(const f of fixtureData.records){assert.match(f.semanticName,/^[a-z][a-z0-9_]*$/);assert.ok(!names.has(f.semanticName));names.add(f.semanticName);assert.ok(f.limitations.length);assert.ok(f.evidence.length);}
+});
+test('missing evidence ID and claim',()=>{const r=evidence({evidenceClass:'illustrative',limitations:['fixture']});for(const code of ['MISSING_ID','MISSING_CLAIM'])assert.ok(r.errors.some(e=>e.code===code));});
+test('invalid stage presence and evidence',()=>{const r=stage(makeStage('seedling',0,{structures:[{semanticName:'stem',presence:'maybe'}]}));for(const code of ['INVALID_PRESENCE','INVALID_EVIDENCE_CLASS'])assert.ok(r.errors.some(e=>e.code===code));});
+test('stage sequence may start at one',()=>assert.equal(stages([makeStage('seedling',1),makeStage('vegetative',2)]).ok,true));
