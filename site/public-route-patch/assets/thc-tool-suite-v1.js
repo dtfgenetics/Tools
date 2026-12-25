@@ -39,6 +39,6 @@ form.addEventListener('submit',e=>{e.preventDefault();const fd=new FormData(form
 el.querySelector('[data-context-clear]').addEventListener('click',()=>{context.clear();for(const input of form.querySelectorAll('input'))input.value=''});
 }
 function labelTableInputs(){document.querySelectorAll('table input,table select,table textarea').forEach(el=>{if(el.getAttribute('aria-label')||el.closest('label'))return;const cell=el.closest('td,th'),row=el.closest('tr'),table=el.closest('table');if(!cell||!row||!table)return;const col=[...row.children].indexOf(cell),head=table.querySelector('thead tr')?.children[col]?.textContent.trim(),rowName=row.children[0]?.textContent.trim();const parts=[rowName,head].filter(Boolean);if(parts.length)el.setAttribute('aria-label',parts.join(' — '))})}
-labelTableInputs();new MutationObserver(()=>labelTableInputs()).observe(document.body,{childList:true,subtree:true});
+labelTableInputs();if(typeof MutationObserver!=='undefined'&&document.body)new MutationObserver(()=>labelTableInputs()).observe(document.body,{childList:true,subtree:true});
 injectContext();
 })();
