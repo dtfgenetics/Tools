@@ -14,15 +14,15 @@
           "unit": "mm"
         }
       },
-      "notes": "Branching density and depth scale procedurally by developmental stage.",
+      "notes": "Branching density and depth scale procedurally by developmental stage. Figures 1–2 distinguish seed-origin taproots from adventitious root systems. Modeled primary diameter is not validated.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard dicot taproot morphology reference (placeholder — replace with project citation)",
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
           "supports": [
             "geometry",
             "placement",
-            "development"
+            "internal_anatomy"
           ]
         }
       ],
@@ -56,15 +56,13 @@
           "unit": "um"
         }
       },
-      "notes": "Rendered via dedicated microscopic inspection view rather than whole-plant mesh.",
+      "notes": "Rendered via dedicated microscopic inspection view rather than whole-plant mesh. Figure 2 provides root tissue context only; direct root hair morphology and numerical dimensions remain unverified.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard root epidermis histology reference (placeholder — replace with project citation)",
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
           "supports": [
-            "geometry",
-            "dimensions",
-            "microscopy"
+            "placement"
           ]
         }
       ],
@@ -91,15 +89,13 @@
           "unit": "cm"
         }
       },
-      "notes": "Supports cross-sectional cutaway for epidermis, cortex, vascular ring, and pith.",
+      "notes": "Supports cross-sectional cutaway for epidermis, cortex, vascular ring, and pith. Figure 2 documents cortex, vascular tissue and pith; internode lengths and cutaway proportions remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard herbaceous dicot stem anatomy reference (placeholder — replace with project citation)",
+          "citation": "Microscopy of Cannabis sativa stem, Figure 2 (2022). Research Journal of Pharmacognosy and Phytochemistry. https://rjpponline.org/HTML_Papers/Research%20Journal%20of%20Pharmacognosy%20and%20Phytochemistry__PID__2022-14-1-4.html",
           "supports": [
-            "geometry",
-            "internal_anatomy",
-            "placement"
+            "internal_anatomy"
           ]
         }
       ],
@@ -536,14 +532,13 @@
           "unit": "um"
         }
       },
-      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Rendered in the microscope view at 10 um per unit; density and distribution are not claimed.",
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Rendered in the microscope view at 10 um per unit; density and distribution are not claimed. Figure 2 documents anomocytic stomata; modeled guard cell length and pore width remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Leaf stomatal anatomy reference (placeholder — replace with project citation)",
+          "citation": "Assessment of pharmacognostic specification of Cannabis sativa leaves in Thailand (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC9355051/",
           "supports": [
             "geometry",
-            "dimensions",
             "microscopy"
           ]
         }
@@ -571,15 +566,21 @@
           "unit": "count"
         }
       },
-      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Bundle count in the stem cutaway is illustrative pending sectioned-specimen counts.",
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Bundle count in the stem cutaway is illustrative pending sectioned-specimen counts. Figure 2 describes root diarch xylem and radial phloem; the modeled stem bundle count is not validated by root anatomy.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Herbaceous dicot vascular anatomy reference (placeholder — replace with project citation)",
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
           "supports": [
-            "geometry",
             "internal_anatomy",
             "placement"
+          ]
+        },
+        {
+          "citation": "Assessment of pharmacognostic specification of Cannabis sativa leaves in Thailand (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC9355051/; Figure 3",
+          "supports": [
+            "internal_anatomy",
+            "microscopy"
           ]
         }
       ],
