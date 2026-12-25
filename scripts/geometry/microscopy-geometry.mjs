@@ -16,3 +16,26 @@ export function measureMicrometers(a,b,{width,height,umPerPixelX,umPerPixelY}){
  const dx=positive(umPerPixelX,'umPerPixelX'),dy=positive(umPerPixelY,'umPerPixelY');
  return new Point(start.x*dx,start.y*dy).distanceTo(new Point(end.x*dx,end.y*dy));
 }
+
+const lengthUnits=new Map([['m',1],['mm',1e-3],['um',1e-6],['nm',1e-9]]);
+export function convertLength(value,from,to){
+ finite(value,'length');
+ if(!lengthUnits.has(from)||!lengthUnits.has(to))throw new RangeError('Unsupported length unit');
+ const result=value*(lengthUnits.get(from)/lengthUnits.get(to));
+ return finite(result,'converted length');
+}
+export function validateMicroscopyCalibration(input,{relativeTolerance=.02}={}){
+ unit(relativeTolerance,'relativeTolerance');
+ const {pixelWidth,pixelHeight,fieldWidth,fieldUnit,barLength,barUnit,barPixels}=input;
+ for(const [value,label] of [[pixelWidth,'pixelWidth'],[pixelHeight,'pixelHeight']]){
+  positive(value,label);
+  if(!Number.isSafeInteger(value))throw new RangeError(label+' must be a safe integer');
+ }
+ const width=positive(convertLength(positive(fieldWidth,'fieldWidth'),fieldUnit,'um'),'field width in um');
+ const length=positive(convertLength(positive(barLength,'barLength'),barUnit,'um'),'bar length in um');
+ positive(barPixels,'barPixels');
+ const umPerPixel=positive(width/pixelWidth,'umPerPixel');
+ const expectedBarPixels=positive(length/umPerPixel,'expectedBarPixels');
+ const relativeError=finite(Math.abs(barPixels-expectedBarPixels)/expectedBarPixels,'relativeError');
+ return {ok:barPixels<=pixelWidth&&expectedBarPixels<=pixelWidth&&relativeError<=relativeTolerance,umPerPixel,expectedBarPixels,relativeError,physicalCalibrationVerified:false};
+}
