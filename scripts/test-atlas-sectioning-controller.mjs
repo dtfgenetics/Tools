@@ -14,22 +14,25 @@ import { ndcToScreen, tierBadge, createAnnotationEngine } from '../site/public-r
 const evidence = JSON.parse(fs.readFileSync(
   new URL('../site/public-route-patch/atlas/data/evidence-registry-v1.json', import.meta.url), 'utf8'));
 
-test('evidence registry: 16 entries, human-approved by Donald 2026-12-24, placeholders still flagged', () => {
+test('evidence registry: coverage and scientific approval integrity', () => {
   const { errors, warnings } = validateEvidenceRegistry(evidence);
   assert.deepEqual(errors, []);
   assert.equal(evidence.structures.length, 16);
   assert.deepEqual(evidence.structures.map((e) => e.structureId).sort(), [...REQUIRED_EVIDENCE_IDS].sort());
-  assert.ok(evidence.structures.every((e) => e.reviewStatus === 'approved' && e.reviewedBy === 'Donald' && e.reviewedAt === '2026-12-24'));
-  assert.ok(evidence.structures.every((e) => Array.isArray(e.microscopyMedia) && e.microscopyMedia.length === 0));
-  // Placeholder citations stay warnings needing real sources, never errors
-  // once a named human reviewer + date are recorded.
-  assert.equal(warnings.length, 16);
-  assert.ok(warnings.every((w) => w.includes('placeholder citation')));
+  const placeholders = evidence.structures.filter(e => e.sources.some(s => /placeholder/i.test(s.citation)));
+  assert.ok(placeholders.every(e => e.reviewStatus !== 'approved'));
+  assert.ok(placeholders.every(e => warnings.some(w => w.includes(e.structureId + ': placeholder citation'))));
   const tampered = structuredClone(evidence);
-  delete tampered.structures[0].reviewedBy;
-  assert.ok(validateEvidenceRegistry(tampered).errors.some((e) => e.includes('reviewedBy')));
-  tampered.structures[0].stageAvailability = ['bogus'];
-  assert.ok(validateEvidenceRegistry(tampered).errors.some((e) => e.includes('unknown stage')));
+  const entry = tampered.structures[0];
+  entry.reviewStatus = 'approved';
+  entry.reviewedBy = 'Test reviewer';
+  entry.reviewedAt = '2026-12-24';
+  entry.sources = [{ citation: 'placeholder', supports: ['geometry'] }];
+  assert.ok(validateEvidenceRegistry(tampered).errors.some(e => e.includes('approved evidence cannot contain placeholder')));
+  delete entry.reviewedBy;
+  assert.ok(validateEvidenceRegistry(tampered).errors.some(e => e.includes('reviewedBy')));
+  entry.stageAvailability = ['bogus'];
+  assert.ok(validateEvidenceRegistry(tampered).errors.some(e => e.includes('unknown stage')));
 });
 
 test('controller: stage visibility rules and safe sectioning handoff', () => {
