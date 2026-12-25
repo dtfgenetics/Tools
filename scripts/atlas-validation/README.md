@@ -57,3 +57,32 @@ Import from `scripts/atlas-validation/` in Node tooling/CI. These are
 independent components; they do not modify the renderer, registries, or
 deployment mirror. Mirror parity is unaffected (not under
 `site/public-route-patch/`).
+
+## Batch 002 — reference geometry
+`reference-geometry-generators.mjs`: deterministic procedural generators for
+20 structures (root system/hairs/tips, stem, nodes/internodes, branches,
+petioles, stipules, compound leaves, leaflets, serration, venation, stomata,
+vascular tissues, male/female flowers, bracts, stigmas, trichomes, internal
+cross-sections). Unit-normalized illustrative shape, glTF/Three.js-compatible
+`{positions, indices, normals, metadata}`; scale from registry measurements
+where available. No dimension claimed.
+
+## Batch 003 — rendering validators
+`rendering-validators.mjs`: watertight/manifold mesh integrity, geometry and
+texture-memory budgets, disposal leak tracking, clipping-plane math,
+annotation projection/culling, camera bounds, LOD selection/validation,
+deterministic geometry hashing, invalid-asset manifest gating.
+
+## Batch 004 — browser/mobile (Playwright, configurable)
+`e2e/playwright.config.mjs` + `e2e/plant-atlas.spec.mjs`: load/WebGL/errors/
+missing assets, stage switching, mode/sectioning/microscopy, annotation
+keyboard flow, touch/pinch, orientation, context loss. Route/selectors via
+env; defaults verified in repo. NOT a required gate (AGENTS.md) and NOT RUN
+here (Playwright not a dependency). Required harness remains
+`scripts/test-atlas-mobile-perf-browser.mjs` (puppeteer-core).
+
+## Batch 005 — scientific acceptance
+`acceptance-framework.mjs` + `acceptance-checks.mjs`: 11 categories,
+statuses `passed|failed|not_run|not_applicable`, evidence required for every
+result. Code-verifiable criteria run against real registries; browser,
+device, and human-review criteria report `not_run` with exact instructions.
