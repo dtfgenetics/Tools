@@ -162,6 +162,9 @@
           },
           "notes": {
             "type": "string"
+          },
+          "external": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -241,7 +244,19 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "_fixture": {
+      "type": "boolean"
+    },
+    "licensingStatus": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "resolved",
+        "fixture"
+      ]
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "$comment": "Version 1.0.1; fixture isolation; semantic names are not canonical IDs."
 }
