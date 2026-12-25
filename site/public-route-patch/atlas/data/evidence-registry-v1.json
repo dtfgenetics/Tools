@@ -18,7 +18,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard dicot taproot morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Standard dicot taproot morphology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement",
@@ -58,7 +58,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard root epidermis histology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Standard root epidermis histology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions",
@@ -91,7 +91,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Standard herbaceous dicot stem anatomy reference (placeholder \u2014 replace with project citation)",
+          "citation": "Standard herbaceous dicot stem anatomy reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "internal_anatomy",
@@ -124,7 +124,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Botanical phyllotaxis and branching geometry reference (placeholder \u2014 replace with project citation)",
+          "citation": "Botanical phyllotaxis and branching geometry reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement"
@@ -155,7 +155,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Palmate leaf morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Palmate leaf morphology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions",
@@ -188,7 +188,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Leaf margin morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Leaf margin morphology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions"
@@ -220,7 +220,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Craspedodromous venation reference (placeholder \u2014 replace with project citation)",
+          "citation": "Craspedodromous venation reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement"
@@ -252,7 +252,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Petiole attachment anatomy reference (placeholder \u2014 replace with project citation)",
+          "citation": "Petiole attachment anatomy reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement"
@@ -284,7 +284,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Cannabis nodal morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Cannabis nodal morphology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement"
@@ -322,7 +322,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Pistillate inflorescence anatomy reference (placeholder \u2014 replace with project citation)",
+          "citation": "Pistillate inflorescence anatomy reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "internal_anatomy",
@@ -360,7 +360,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Staminate flower and palynology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Staminate flower and palynology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions",
@@ -376,7 +376,7 @@
       "microscopyMedia": []
     },
     {
-      "displayName": "Seeds (Achenes \u2014 External and Internal Anatomy)",
+      "displayName": "Seeds (Achenes — External and Internal Anatomy)",
       "evidenceTier": "supported_representation",
       "measurements": {
         "seedLengthMm": {
@@ -396,7 +396,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Seed coat and embryo morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Seed coat and embryo morphology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions",
@@ -426,7 +426,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Shoot apical meristem (SAM) histology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Shoot apical meristem (SAM) histology reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "placement",
@@ -461,14 +461,13 @@
           "unit": "um"
         }
       },
-      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison.",
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison. Published microscopy supports the three glandular morphologies and floral differentiation, not the exact modeled height or head diameter ranges. Both numerical ranges remain provisional; color progression is illustrative, not a validated maturity indicator.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Cannabis glandular trichome morphology reference (placeholder \u2014 replace with project citation)",
+          "citation": "Livingston et al. (2020). Cannabis glandular trichomes alter morphology and metabolite content during flower maturation. The Plant Journal 101:37–56. doi:10.1111/tpj.14516 (Figures 1, 3, 4).",
           "supports": [
             "geometry",
-            "dimensions",
             "microscopy",
             "development"
           ]
@@ -504,7 +503,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Leaf stomatal anatomy reference (placeholder \u2014 replace with project citation)",
+          "citation": "Leaf stomatal anatomy reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "dimensions",
@@ -537,7 +536,7 @@
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Herbaceous dicot vascular anatomy reference (placeholder \u2014 replace with project citation)",
+          "citation": "Herbaceous dicot vascular anatomy reference (placeholder — replace with project citation)",
           "supports": [
             "geometry",
             "internal_anatomy",
