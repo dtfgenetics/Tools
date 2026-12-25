@@ -32,6 +32,7 @@ export function chooseScaleBar(pxPerUm, { minPx = 60, maxPx = 140 } = {}) {
 }
 // px per µm from camera distance: world height at target / viewport px.
 export function pxPerUm({ distance, fovDeg = MICRO_CAMERA.fov, viewportHeightPx, umPerUnit = 100 }) {
+  if (![distance, fovDeg, viewportHeightPx, umPerUnit].every(Number.isFinite) || distance <= 0 || fovDeg <= 0 || fovDeg >= 180 || viewportHeightPx <= 0 || umPerUnit <= 0) return 0;
   const worldHeight = 2 * distance * Math.tan((fovDeg * Math.PI) / 360);
   const pxPerUnit = viewportHeightPx / worldHeight;
   return pxPerUnit / umPerUnit;
@@ -225,7 +226,7 @@ export function createMicroscopicScene(THREE, {
       const spec = MICRO_SPECIMENS[currentId];
       if (!spec) return null;
       return chooseScaleBar(pxPerUm({
-        distance: camera.position.length(), viewportHeightPx, umPerUnit: spec.umPerUnit,
+        distance: camera.position.z, fovDeg: camera.getEffectiveFOV(), viewportHeightPx, umPerUnit: spec.umPerUnit,
       }));
     },
     render() {
