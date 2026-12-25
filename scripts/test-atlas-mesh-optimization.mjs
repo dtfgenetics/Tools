@@ -17,3 +17,20 @@ test('invalid indices and simplification target rejected',async()=>{
  await assert.rejects(compressGeometry(positions,new Uint32Array([0,1,4])),TypeError);
  await assert.rejects(simplifyGeometry(positions,indices,{targetIndexCount:4}),RangeError);
 });
+
+import {validateBotanicalGeometry} from './geometry/mesh-optimization.mjs';
+test('botanical mesh reports bounds and valid triangle count',()=>{
+ const r=validateBotanicalGeometry(positions,indices);
+ assert.equal(r.ok,true);
+ assert.equal(r.triangleCount,2);
+ assert.deepEqual(r.bounds,{min:[0,0,0],max:[1,1,0]});
+});
+test('degenerate triangles cannot qualify an empty surface',()=>{
+ assert.equal(validateBotanicalGeometry(positions,new Uint32Array([0,0,1]),{maxDegenerateRatio:1}).ok,false);
+ assert.throws(()=>validateBotanicalGeometry(positions,new Uint32Array()));
+});
+test('invalid geometry thresholds and nonfinite coordinates rejected',()=>{
+ assert.throws(()=>validateBotanicalGeometry(positions,indices,{areaEpsilon:NaN}));
+ assert.throws(()=>validateBotanicalGeometry(positions,indices,{maxDegenerateRatio:2}));
+ assert.throws(()=>validateBotanicalGeometry(new Float32Array([NaN,0,0]),new Uint32Array([0,0,0])));
+});
