@@ -1,1 +1,399 @@
-{"attribution":"DTF Genetics / THC — Teaching Healthy Cultivation","note":"Per-plate educational copy tied to evidence registry. Tiers: supported_representation / illustrative_approximation. No measured claims. Evidence reviewStatus is unreviewed in registry; plates approved by Donald 2026-12-25 as visuals, not scientific review.","plates":{"ANA-001":{"copy":"This is a stem cut straight across, through an internode. From outside in: epidermis, cortex, a vascular ring, and central pith. The vascular tissue is made up of xylem, cambium, and phloem.","labels":["Epidermis","Cortex","Vascular ring","Xylem","Cambium","Phloem","Pith"],"limits":"Layer proportions provisional; vascular bundle count is illustrative, not a counted fact.","tier":"supported_representation"},"ANA-002":{"copy":"This lengthwise cut passes through a node, the point where a leaf stalk and side shoot attach, with internodes above and below. A pair of stipules flanks the base of the petiole at each node. Branching pattern changes during pre-flower, from opposite to alternate arrangement.","labels":["Node","Internode","Axillary bud","Lateral branch","Petiole base","Stipules","Pith","Vascular tissue"],"limits":"Branch angles qualitative only. Meristem and branching detail partly illustrative approximation.","tier":"supported_representation"},"ANA-003":{"copy":"This is a root cut straight across. The registry root source describes xylem in arms with phloem arranged radially around it. Root hairs on the surface are extensions of the outer cell layer.","labels":["Root hairs","Xylem","Phloem","Primary root"],"limits":"Internal root anatomy rests on one registry source figure. Cortex/endodermis/stele labels held until sourced in registry.","tier":"supported_representation"},"ANA-004":{"copy":"This block is a magnified slice through a leaflet, showing the blade layered tissue and a vein running through it. On the surface sit stomata, each a pore between two guard cells. Veins in the whole leaflet run from the midrib out to the tips of the marginal teeth.","labels":["Leaf blade","Vein","Stomata and guard cells","Upper epidermis","Lower epidermis"],"limits":"Layer thicknesses schematic, not measured. Stomatal density not claimed; palisade/spongy layer names held until sourced in registry.","tier":"supported_representation"},"ATLAS-REF-001":{"copy":"This plate shows a mature female plant from roots to flowers. Compound palmate leaves sit on leaf stalks along a stem with nodes and internodes, and female flowers cluster toward the top. Below ground, a primary root branches into lateral and fine roots.","labels":["Female flowers","Compound leaf","Leaflets","Petiole (leaf stalk)","Stem","Node and internode","Root crown","Primary root","Lateral roots","Fine roots"],"limits":"One specimen at one stage, not a species average. Root depth, internode length and flower size are provisional.","tier":"supported_representation"},"ATLAS-REF-002":{"copy":"A cannabis fan leaf is compound: several leaflets spread from the top of one leaf stalk, the petiole. Each leaflet has a central vein with secondary veins running out toward the toothed edge. Leaflet number varies by position and genotype.","labels":["Leaflet","Midrib (primary vein)","Secondary veins","Serrated margin","Petiole"],"limits":"Serration tooth shape is illustrative approximation pending pressed-specimen comparison. This plate shows nine leaflets; count varies.","tier":"supported_representation"},"ATLAS-REF-003":{"copy":"The root system starts at the root crown below the stem, with a thicker primary root giving off lateral roots that branch into fine roots. The round inset magnifies a root tip, where fine root hairs extend from the surface. Seed-grown taproots and adventitious root systems are different arrangements, so one plate cannot show both.","labels":["Root crown","Primary root","Lateral roots","Fine roots","Root tip (inset)","Root hairs (inset)"],"limits":"Inset is magnified and not to scale with the main root; scale indicator is an accessible overlay, not baked in. Root-hair dimensions unverified.","tier":"supported_representation"},"ATLAS-REF-004":{"copy":"The large cutaway shows a female flower: two stigmas rise from a carpel enclosed by a perigonal bract, with the ovule inside. The lower panels magnify glandular trichomes, which occur in bulbous, sessile, and capitate-stalked forms. The tall form has a stalk topped by a round gland head.","labels":["Perigonal bract","Two stigmas","Ovary and ovule","Capitate-stalked trichome","Gland head","Stalk","Sessile trichome","Bulbous trichome"],"limits":"Trichome panels are magnified, not to scale with the flower. Head colour is illustrative, not a validated maturity indicator.","tier":"supported_representation"}},"version":"1.0.0"}
+{
+  "attribution": "DTF Genetics / THC \u2014 Teaching Healthy Cultivation",
+  "note": "Per-plate educational copy tied to evidence registry. Tiers: supported_representation / illustrative_approximation. No measured claims. Evidence reviewStatus is unreviewed in registry; plates approved by Donald 2026-12-25 as visuals, not scientific review.",
+  "plates": {
+    "ANA-001": {
+      "copy": "This is a stem cut straight across, through an internode. From outside in: epidermis, cortex, a vascular ring, and central pith. The vascular tissue is made up of xylem, cambium, and phloem.",
+      "labels": [
+        "Epidermis",
+        "Cortex",
+        "Vascular ring",
+        "Xylem",
+        "Cambium",
+        "Phloem",
+        "Pith"
+      ],
+      "limits": "Layer proportions provisional; vascular bundle count is illustrative, not a counted fact.",
+      "tier": "supported_representation"
+    },
+    "ANA-002": {
+      "copy": "This lengthwise cut passes through a node, the point where a leaf stalk and side shoot attach, with internodes above and below. A pair of stipules flanks the base of the petiole at each node. Branching pattern changes during pre-flower, from opposite to alternate arrangement.",
+      "labels": [
+        "Node",
+        "Internode",
+        "Axillary bud",
+        "Lateral branch",
+        "Petiole base",
+        "Stipules",
+        "Pith",
+        "Vascular tissue"
+      ],
+      "limits": "Branch angles qualitative only. Meristem and branching detail partly illustrative approximation.",
+      "tier": "supported_representation"
+    },
+    "ANA-003": {
+      "copy": "This is a root cut straight across. The registry root source describes xylem in arms with phloem arranged radially around it. Root hairs on the surface are extensions of the outer cell layer.",
+      "labels": [
+        "Root hairs",
+        "Xylem",
+        "Phloem",
+        "Primary root"
+      ],
+      "limits": "Internal root anatomy rests on one registry source figure. Cortex/endodermis/stele labels held until sourced in registry.",
+      "tier": "supported_representation"
+    },
+    "ANA-004": {
+      "copy": "This block is a magnified slice through a leaflet, showing the blade layered tissue and a vein running through it. On the surface sit stomata, each a pore between two guard cells. Veins in the whole leaflet run from the midrib out to the tips of the marginal teeth.",
+      "labels": [
+        "Leaf blade",
+        "Vein",
+        "Stomata and guard cells",
+        "Upper epidermis",
+        "Lower epidermis"
+      ],
+      "limits": "Layer thicknesses schematic, not measured. Stomatal density not claimed; palisade/spongy layer names held until sourced in registry.",
+      "tier": "supported_representation"
+    },
+    "ATLAS-REF-001": {
+      "copy": "This plate shows a mature female plant from roots to flowers. Compound palmate leaves sit on leaf stalks along a stem with nodes and internodes, and female flowers cluster toward the top. Below ground, a primary root branches into lateral and fine roots.",
+      "labels": [
+        "Female flowers",
+        "Compound leaf",
+        "Leaflets",
+        "Petiole (leaf stalk)",
+        "Stem",
+        "Node and internode",
+        "Root crown",
+        "Primary root",
+        "Lateral roots",
+        "Fine roots"
+      ],
+      "limits": "One specimen at one stage, not a species average. Root depth, internode length and flower size are provisional.",
+      "tier": "supported_representation"
+    },
+    "ATLAS-REF-002": {
+      "copy": "A cannabis fan leaf is compound: several leaflets spread from the top of one leaf stalk, the petiole. Each leaflet has a central vein with secondary veins running out toward the toothed edge. Leaflet number varies by position and genotype.",
+      "labels": [
+        "Leaflet",
+        "Midrib (primary vein)",
+        "Secondary veins",
+        "Serrated margin",
+        "Petiole"
+      ],
+      "limits": "Serration tooth shape is illustrative approximation pending pressed-specimen comparison. This plate shows nine leaflets; count varies.",
+      "tier": "supported_representation"
+    },
+    "ATLAS-REF-003": {
+      "copy": "The root system starts at the root crown below the stem, with a thicker primary root giving off lateral roots that branch into fine roots. The round inset magnifies a root tip, where fine root hairs extend from the surface. Seed-grown taproots and adventitious root systems are different arrangements, so one plate cannot show both.",
+      "labels": [
+        "Root crown",
+        "Primary root",
+        "Lateral roots",
+        "Fine roots",
+        "Root tip (inset)",
+        "Root hairs (inset)"
+      ],
+      "limits": "Inset is magnified and not to scale with the main root; scale indicator is an accessible overlay, not baked in. Root-hair dimensions unverified.",
+      "tier": "supported_representation"
+    },
+    "ATLAS-REF-004": {
+      "copy": "The large cutaway shows a female flower: two stigmas rise from a carpel enclosed by a perigonal bract, with the ovule inside. The lower panels magnify glandular trichomes, which occur in bulbous, sessile, and capitate-stalked forms. The tall form has a stalk topped by a round gland head.",
+      "labels": [
+        "Perigonal bract",
+        "Two stigmas",
+        "Ovary and ovule",
+        "Capitate-stalked trichome",
+        "Gland head",
+        "Stalk",
+        "Sessile trichome",
+        "Bulbous trichome"
+      ],
+      "limits": "Trichome panels are magnified, not to scale with the flower. Head colour is illustrative, not a validated maturity indicator.",
+      "tier": "supported_representation"
+    },
+    "ANA-005": {
+      "copy": "The large cut shows a female (pistillate) flower lengthwise. Two stigmas rise from the carpel, which sits inside a perigonal bract covered in glandular trichomes, with the ovule inside the ovary. The smaller views show the intact flower and a magnified patch of trichomes on the bract surface.",
+      "labels": [
+        "Two stigmas",
+        "Perigonal bract",
+        "Ovary",
+        "Ovule",
+        "Glandular trichomes",
+        "Intact pistillate flower"
+      ],
+      "limits": "Trichome detail is magnified and not to scale with the flower. The small intact flower appears to show three stigma tips where the main cut shows two; the two-stigma form is the registry-supported one. Sizes are provisional, not measured.",
+      "tier": "supported_representation"
+    },
+    "ANA-006": {
+      "copy": "Male (staminate) flowers hang downward on slender stalks. Five sepals open back and five anthers dangle on thin filaments, shedding pollen. The cut anther at top right shows the pollen sacs inside, and the round inset magnifies the round pollen grains.",
+      "labels": [
+        "Sepals",
+        "Anthers",
+        "Filaments",
+        "Flower stalk",
+        "Pollen sacs (cut anther)",
+        "Pollen grains (inset)"
+      ],
+      "limits": "Pollen inset is magnified and not to scale; pollen grain surface detail and anther size are provisional. No dedicated male-flower or pollen ID exists in the anatomy registry, so this plate links to the general flower and reproductive structures only.",
+      "tier": "supported_representation"
+    },
+    "ANA-007": {
+      "copy": "At each node, a pair of small pointed stipules flanks the base of the leaf stalk. The left view shows the node with stipules beside the axillary buds, and the right view magnifies one stipule, showing its tapered shape and the strands running up from its base.",
+      "labels": [
+        "Node",
+        "Stem",
+        "Leaf stalk base",
+        "Stipule pair",
+        "Axillary bud",
+        "Magnified stipule"
+      ],
+      "limits": "The magnified stipule's cell pattern and internal strands are illustrative detail, not registry-sourced. Stipule length varies; no size is claimed here. No dedicated stipule ID exists in the anatomy registry, so this plate links to nodes, petiole and axillary bud.",
+      "tier": "supported_representation"
+    },
+    "ANA-008": {
+      "copy": "This is the leaf stalk, the petiole, cut straight across. The upper side is grooved, and inside, the vascular bundles sit in a curved arc rather than a full ring. The smaller view shows the stalk running up to where the leaflets spread out, with the conducting strands visible inside.",
+      "labels": [
+        "Petiole (leaf stalk)",
+        "Grooved upper surface",
+        "Vascular bundles",
+        "Ground tissue",
+        "Epidermis",
+        "Compound leaf"
+      ],
+      "limits": "Bundle number and arrangement in the cut are illustrative, not counted from a sectioned specimen. The registry supports petiole length and a dorsal groove; groove depth and internal proportions remain provisional.",
+      "tier": "illustrative_approximation"
+    },
+    "ANA-009": {
+      "copy": "In the angle between the stem and a leaf stalk sits an axillary bud. Cut lengthwise, it shows a small dome of growing tissue, the meristem, wrapped in young leaf primordia. Given the chance, this bud grows out into a side branch, and the conducting tissue below already connects it to the stem.",
+      "labels": [
+        "Axillary bud",
+        "Meristem dome",
+        "Leaf primordia",
+        "Node",
+        "Leaf stalk",
+        "Stem vascular tissue",
+        "Pith"
+      ],
+      "limits": "Meristem dome size and internal zonation are schematic; the registry rates meristems as illustrative approximation. Branch angle and bud proportions are qualitative only.",
+      "tier": "illustrative_approximation"
+    },
+    "ANA-010": {
+      "copy": "This lengthwise cut through the shoot tip shows the apical meristem, the dome of dividing cells that builds the stem and leaves. Young leaf primordia curve up on either side of the dome, older leaves spread below, and small axillary buds sit in the angles of those leaves.",
+      "labels": [
+        "Apical meristem dome",
+        "Leaf primordia",
+        "Young leaves",
+        "Axillary buds",
+        "Stem",
+        "Pith"
+      ],
+      "limits": "Dome width and internal cell zonation are schematic, not measured; the registry rates meristems as illustrative approximation. Primordium spacing is qualitative.",
+      "tier": "illustrative_approximation"
+    },
+    "ANA-011": {
+      "copy": "This magnified block shows the two conducting tissues side by side. On the left, in brown, xylem vessels carry water upward; their walls are strengthened with spiral and pitted thickening. A pale strip of cambium sits in the middle, and on the right, in green, phloem sieve tubes with their companion cells move sugars around the plant.",
+      "labels": [
+        "Xylem vessels",
+        "Spiral wall thickening",
+        "Pitted walls",
+        "Cambium",
+        "Phloem sieve tubes",
+        "Companion cells",
+        "Sieve plate"
+      ],
+      "limits": "Cell-level detail is illustrative: wall-thickening patterns, perforation and sieve plates, and cell proportions are schematic teaching detail beyond the registry vascular entry, which supports xylem, cambium and phloem as tissues only. Nothing here is to scale.",
+      "tier": "illustrative_approximation"
+    },
+    "ANA-012": {
+      "copy": "Cut lengthwise, the ovary holds a single ovule on a curved stalk. The ovule's outer layers wrap the embryo sac at its centre, and two stigmas rise from the top of the carpel to catch pollen. The round inset at lower right shows the same ovary cut straight across.",
+      "labels": [
+        "Two stigmas",
+        "Ovary wall",
+        "Ovule",
+        "Embryo sac",
+        "Ovule stalk",
+        "Cross-section (inset)"
+      ],
+      "limits": "Embryo-sac cells and ovule layer detail are illustrative; the registry supports the carpel, two stigmas and an internal ovule, not the cellular detail drawn here. The cross-section inset is not to scale with the main cut.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-001": {
+      "copy": "The cannabis seed is an achene: a dry fruit with a hard mottled wall. Cut lengthwise, it is mostly two thick cotyledons folded around the young shoot, with the curved embryo axis below them. The right-hand views show a cross-section and the embryo taken out of the seed.",
+      "labels": [
+        "Achene wall",
+        "Cotyledons",
+        "Young shoot (plumule)",
+        "Embryo axis",
+        "Radicle",
+        "Cross-section"
+      ],
+      "limits": "Internal arrangement is illustrative; the registry notes seed internal anatomy remains unvalidated and its size ranges are provisional. No dedicated seed ID exists in the anatomy registry, so this plate links to reproductive structures. Slot ID DEV-001 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-002": {
+      "copy": "Germination in five stages: the intact seed takes up water and splits along its seam, the pale radicle pushes out and grows downward, fine root hairs form behind its tip, and the green cotyledons unfold as the seed wall falls away. The radicle becomes the primary root.",
+      "labels": [
+        "Intact seed",
+        "Seed coat splitting",
+        "Radicle emerging",
+        "Root hairs",
+        "Cotyledons unfolding",
+        "Seed wall"
+      ],
+      "limits": "Stage order is schematic; timing, radicle length and root-hair density are not claimed and vary with conditions. There is no dedicated germination entry in the evidence registry; this plate ties to the seed, root system and root hair entries. Slot ID DEV-002 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-003": {
+      "copy": "Emergence in three stages. The young stem bends into a hook and lifts the split seed shell clear of the soil. The two smooth cotyledons open, the shell falls away, and the first serrated true leaves unfold between them while the primary root branches below. The cut detail at lower left shows a node with small buds in the angles of the cotyledons.",
+      "labels": [
+        "Seed shell",
+        "Hooked young stem",
+        "Cotyledons",
+        "First true leaves",
+        "Primary root",
+        "Lateral roots",
+        "Node detail (cut)"
+      ],
+      "limits": "Stage order is schematic; timing and stem and cotyledon proportions are not claimed and vary with conditions and genotype. The node cut is magnified and not to scale. There is no dedicated seedling or cotyledon entry in the evidence registry, so this plate ties to the seed, root system and leaf entries. Slot ID DEV-003 is proposed pending coordinator confirmation, following DEV-001 seed and DEV-002 germination staged separately.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-004": {
+      "copy": "Vegetative growth builds the frame of the plant. Early leaves are simple, then compound fan leaves with several serrated leaflets spread from the top of each leaf stalk. Nodes and the internodes between them stack up the stem, and small side shoots wait in the angle of each leaf stalk, ready to grow out as branches. The detail at the bottom shows one node with its pair of leaf stalks and side shoots.",
+      "labels": [
+        "Young vegetative plant",
+        "Compound fan leaves",
+        "Leaflets",
+        "Petiole (leaf stalk)",
+        "Node",
+        "Internode",
+        "Axillary side shoots",
+        "Shoot tip"
+      ],
+      "limits": "One growth habit at schematic sizes; plant height, internode length, branch angle and leaflet count vary and none is claimed here. The registry rates branching and meristems as illustrative approximation. Slot ID DEV-004 is proposed pending coordinator confirmation.",
+      "tier": "supported_representation"
+    },
+    "DEV-005": {
+      "copy": "At the change to flowering, the first sign sits at the nodes. A female preflower is a small teardrop bract with two pale stigmas reaching out, shown magnified at lower left; the cut view at lower right shows the single ovule inside. Male plants instead form small round buds that hang in clusters, shown beside the node. Above, young flower clusters are already forming at the shoot tip and side branches.",
+      "labels": [
+        "Shoot tip with young flower clusters",
+        "Fan leaves",
+        "Node",
+        "Female preflower",
+        "Two stigmas",
+        "Perigonal bract",
+        "Male flower buds",
+        "Ovule (cut view)"
+      ],
+      "limits": "The magnified node shows female preflowers and a male bud cluster together for comparison; that pairing is a teaching composite, not a claim that one typical plant bears both at one node. The shoot above is already past the earliest preflower stage. Sizes are schematic and not to scale between panels. Slot ID DEV-005 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-006": {
+      "copy": "A flowering female plant in full. The main flower cluster crowns the stem and smaller clusters form where side branches meet the light, while large fan leaves on long stalks do most of the light gathering. Below ground the primary root branches into lateral and fine roots. The small details show the shoot tip and a node with young side shoots in the leaf angles.",
+      "labels": [
+        "Main flower cluster",
+        "Side flower clusters",
+        "Fan leaves",
+        "Stem",
+        "Nodes",
+        "Side branches",
+        "Primary root",
+        "Lateral and fine roots",
+        "Shoot tip (detail)",
+        "Node (detail)"
+      ],
+      "limits": "One specimen at one stage, not a species average. Flower cluster size, plant height, root depth and leaflet count are provisional and vary with genotype and conditions; the clusters drawn here are still compact and early. Slot ID DEV-006 is proposed pending coordinator confirmation.",
+      "tier": "supported_representation"
+    },
+    "DEV-007": {
+      "copy": "After pollination the single ovule inside the ovary grows into the seed. The young seed is green and soft inside its bract, with the embryo taking shape; as it ripens the wall hardens and mottles brown, and the bract around it dries and opens. The cut ripe seed at lower centre shows the embryo folded inside, mostly two thick cotyledons around the young shoot.",
+      "labels": [
+        "Ovary and ovule (cut)",
+        "Developing green seed",
+        "Embryo",
+        "Perigonal bract",
+        "Mature mottled achene",
+        "Dry bract",
+        "Cotyledons (cut seed)"
+      ],
+      "limits": "Internal detail is illustrative; the registry notes seed internal anatomy remains unvalidated and its size ranges are provisional. The first panel draws more than two brown stigma strands where the registry-supported form is two stigmas. Stage timing is not claimed. Slot ID DEV-007 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "DEV-008": {
+      "copy": "Late in life the plant winds down. The large fan leaves yellow from the edges and tips as the plant draws what it can from them toward the maturing flowers, and the stigmas on the bracts brown and wither. The flower clusters and roots remain, but new growth has stopped. The details show one yellowing fan leaf and a magnified bract with browned stigmas.",
+      "labels": [
+        "Mature flower clusters",
+        "Yellowing fan leaves",
+        "Browning leaf edges",
+        "Stem",
+        "Root system",
+        "Yellowing leaf (detail)",
+        "Bract and browned stigmas (detail)"
+      ],
+      "limits": "Leaf colour alone does not prove senescence; yellowing can also come from nutrient, root or environmental problems, and no colour stage is claimed as a maturity measure here. There is no dedicated senescence entry in the evidence registry, so this plate ties to the leaf, female flower, trichome and root entries. Slot ID DEV-008 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "PHY-001": {
+      "copy": "Photosynthesis happens in the green tissue of the leaf. Sunlight falls on the fan leaf, air moves in and out through tiny pores called stomata in the leaf surface, and inside the leaf cells the green chloroplasts, shown magnified with their stacks of discs, capture the light energy the plant uses to build sugars. The lower panels magnify a stoma and a cell containing mitochondria.",
+      "labels": [
+        "Sunlight",
+        "Fan leaf",
+        "Leaf cutaway",
+        "Stomata",
+        "Vein",
+        "Chloroplast (magnified)",
+        "Stacks of discs in the chloroplast",
+        "Mitochondria (lower panel)",
+        "Stoma (detail)"
+      ],
+      "limits": "Cell-level detail is schematic teaching detail: there is no chloroplast or mitochondria entry in the evidence registry, and the mitochondria panel shows the cell structures of respiration, not photosynthesis itself. The blue arrows are unlabeled in the artwork, so no gas, direction or rate is claimed from them. Nothing here is to scale. Slot ID PHY-001 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "PHY-002": {
+      "copy": "Water leaves the plant mainly through the stomata, the tiny pores in the leaf surface. Each pore sits between two guard cells that swell to open it and relax to close it, shown magnified on the right, open above and closed below. The cut leaf block shows the air spaces inside the leaf and arrows leaving through pores in the lower surface. This water loss, transpiration, helps pull water up from the roots.",
+      "labels": [
+        "Fan leaf",
+        "Leaf tissue (cut block)",
+        "Air spaces in the leaf",
+        "Pores in the lower surface",
+        "Open stoma",
+        "Guard cells",
+        "Closed stoma",
+        "Stoma (cut view)"
+      ],
+      "limits": "The artwork draws the leaving water as droplets and streams; in the plant it leaves as invisible water vapour, so the droplets are a symbol, not a literal picture. Pore size, density and opening are schematic, and no transpiration rate is claimed. Internal leaf layer names are held until sourced in the registry. Slot ID PHY-002 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "PHY-003": {
+      "copy": "Two conducting tissues move materials around the plant. In the magnified stem block, the brown xylem vessels on the left carry water and dissolved minerals upward from the roots, and the green phloem sieve tubes on the right, with their companion cells, move sugars from the leaves to where they are needed. The small plant below sums it up: water rises from the roots, sugars travel down to feed them.",
+      "labels": [
+        "Xylem vessels",
+        "Spiral wall thickening",
+        "Cambium strip",
+        "Phloem sieve tubes",
+        "Companion cells",
+        "Sieve plate",
+        "Roots",
+        "Leaves",
+        "Transport arrows (small plant)"
+      ],
+      "limits": "Cell-level detail is illustrative, as on the xylem and phloem anatomy plate: wall thickening, perforation and sieve plates and cell proportions are schematic beyond the registry vascular entry, which supports xylem, cambium and phloem as tissues only. Arrow size shows no rate or amount. Nothing here is to scale. Slot ID PHY-003 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    },
+    "PHY-004": {
+      "copy": "Roots take up water where they meet the soil. Fine root hairs reach between soil particles and greatly increase the surface in contact with soil water. From the hairs, water moves inward through the root tissue, traced by the blue arrows, until it reaches the xylem at the centre, which carries it upward to the stem and leaves, as the lower detail shows.",
+      "labels": [
+        "Soil particles",
+        "Root hairs",
+        "Outer root tissue",
+        "Inner root tissue",
+        "Central xylem",
+        "Water path (arrows)",
+        "Root hair (detail)",
+        "Xylem vessels (detail)"
+      ],
+      "limits": "Tissue layer proportions and the exact inward path are schematic; internal root anatomy rests on one registry source figure, and cortex, endodermis and stele labels are held until sourced in the registry, so they are not used here. One arrow at lower left points outward along a root hair and is not read as part of the uptake path. No uptake rate is claimed. Slot ID PHY-004 is proposed pending coordinator confirmation.",
+      "tier": "illustrative_approximation"
+    }
+  },
+  "version": "1.0.0"
+}
