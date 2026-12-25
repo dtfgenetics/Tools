@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="THC Living Plant Atlas | DTF Genetics">
   <meta name="twitter:description" content="Interactive cannabis anatomy, physiology, lifecycle, diagnostics, and evidence-linked plant science.">
-  <link rel="stylesheet" href="/atlas/atlas-v5.css?v=b351ad4005e0afbe">
+  <link rel="stylesheet" href="/atlas/atlas-v5.css?v=75020e8c313d9652">
   <script type="importmap">
   {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/","/atlas/atlas-3d.js":"/atlas/atlas-3d.js?v=05c60b9f8edb4557"}}
   </script>
@@ -197,6 +197,8 @@
   })();
   </script>
   <script type="module">import { mountPlateGallery } from '/atlas/atlas-visual-assets-v1.mjs'; const host=document.querySelector('[data-plate-gallery]'); if(host) mountPlateGallery(host,{basePath:'/atlas/assets/',dataPath:'/atlas/data/'}).catch(()=>{host.textContent='Reference plates could not load.';});</script>
+  <section class="atlas-learning-panel" data-learning-panel hidden aria-label="Expanded structure learning panel"></section>
+  <script type="module">import { mountLearningPanel } from '/atlas/atlas-learning-panel-v1.mjs'; import { evidenceIdForHotspot } from '/atlas/atlas-specimen-controller-v1.js'; const host=document.querySelector('[data-learning-panel]'); const loadJSON=async(u,f)=>{try{const r=await fetch(u);return r.ok?await r.json():f;}catch{return f;}}; if(host) mountLearningPanel(host,{loadJSON,evidenceIdFor:evidenceIdForHotspot});</script>
   <script type="module" src="/atlas/atlas-observation-status-v1.js"></script>
   <script type="module" src="/atlas/atlas-3d-bootstrap.js?v=4.4.1"></script>
   <script type="module" src="/atlas/atlas-anatomy-index-v1.js?v=57448ac81f8c1256"></script>
