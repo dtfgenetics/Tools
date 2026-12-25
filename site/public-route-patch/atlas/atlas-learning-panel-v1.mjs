@@ -55,7 +55,7 @@ export function mountLearningPanel(host, { loadJSON, evidenceIdFor } = {}) {
     rep.textContent = m.representationLabel + (m.limitation ? ` ${m.limitation}` : '');
     host.append(close, h, detail, copy, rep);
     if (m.plate) {
-      const card = renderVisualSlotCard(m.plate, document, data.content.plates?.[m.plate.slotId], '/atlas/assets/');
+      const card = renderVisualSlotCard({...m.plate, payloadFile:null}, document, data.content.plates?.[m.plate.slotId], '/atlas/assets/'); // no heavy b64 decode in panel; gallery handles payload
       if (card) host.appendChild(card);
     } else {
       const p = document.createElement('p'); p.textContent = 'No approved plate for this structure yet.'; host.appendChild(p);
