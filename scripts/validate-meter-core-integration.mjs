@@ -128,7 +128,7 @@ const reverseContext={
 };
 const renderReverse=runInNewContext('(function renderPPM(){'+reverseHandler+')',reverseContext);
 renderReverse();
-assert.ok(reverseResult.innerHTML.includes('1.80 mS/cm'),'valid reverse conversion remains available');
+assert.ok(reverseResult.innerHTML.includes('1.800 mS/cm'),'valid reverse conversion remains available');
 reversePpm.value='10001';
 renderReverse();
 assert.ok(reverseResult.innerHTML.includes('0–20 mS/cm'),'reverse conversion above 20 mS/cm must be rejected');

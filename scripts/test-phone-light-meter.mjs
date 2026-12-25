@@ -57,7 +57,7 @@ for(const [l,r,p,h,expected,range,dli] of [
  [20000,10000,200,18,400,true,25.92],[30000,10000,200,12,600,false,25.92],
  [0,10000,200,12,0,false,0],[10000,0,200,12,null],[10000,10000,0,12,null],
  [null,10000,200,12,null],[NaN,10000,200,12,null],[100000,10000,1000,12,null],
- [10000,10000,200,25,200,true,null],[10000,10000,200,0,200,true,null],[-1,10000,200,12,null]
+ [10000,10000,200,25,200,true,null],[10000,10000,200,0,200,true,0],[-1,10000,200,12,null]
 ]){
  const result=estimate(l,r,p,h);
  if(expected===null){assert.equal(result,null);continue}
