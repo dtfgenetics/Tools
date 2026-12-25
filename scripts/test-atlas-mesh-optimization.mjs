@@ -34,3 +34,15 @@ test('invalid geometry thresholds and nonfinite coordinates rejected',()=>{
  assert.throws(()=>validateBotanicalGeometry(positions,indices,{maxDegenerateRatio:2}));
  assert.throws(()=>validateBotanicalGeometry(new Float32Array([NaN,0,0]),new Uint32Array([0,0,0])));
 });
+
+
+test('fractional and nonfinite triangle indices cannot enter geometry analysis',()=>{
+ for(const invalid of [new Float32Array([0,1.5,2]),new Float32Array([0,NaN,2]),new Uint32Array([0,1,99])]){
+  assert.throws(()=>validateBotanicalGeometry(positions,invalid),TypeError);
+ }
+});
+test('botanical mesh rejects collinear and repeated vertices',()=>{
+ const line=new Float32Array([0,0,0,1,0,0,2,0,0]);
+ assert.equal(validateBotanicalGeometry(line,new Uint32Array([0,1,2])).ok,false);
+ assert.equal(validateBotanicalGeometry(positions,new Uint32Array([0,1,1])).ok,false);
+});
