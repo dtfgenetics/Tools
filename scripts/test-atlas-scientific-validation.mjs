@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validateScientificEvidence as evidence,validateScientificEvidenceList as list} from './geometry/scientific-evidence-validator.mjs';
+import {validateScientificEvidence as evidence,validateScientificEvidenceList as list,validateAnatomicalReferenceSet as anatomy} from './geometry/scientific-evidence-validator.mjs';
 import {validateStageRecord as stage,validateDevelopmentalStages as stages} from './geometry/developmental-stage-validator.mjs';
 const measured=()=>({id:'claim-001',claim:'Synthetic observation',evidenceClass:'measured',source:'session-observation-log',dimensions:[{name:'length',value:12.5,unit:'um',basis:'measured'}]});
 const supported=()=>({id:'claim-002',claim:'Synthetic reference',evidenceClass:'supported',source:'reference-asset',basis:'representation'});
@@ -47,3 +47,9 @@ test('invalid stage presence and evidence',()=>{const r=stage(makeStage('seedlin
 test('stage sequence may start at one',()=>assert.equal(stages([makeStage('seedling',1),makeStage('vegetative',2)]).ok,true));
 
 test('fixture relationship targets resolve',()=>{const names=new Set(fixtureData.records.map(f=>f.semanticName));for(const f of fixtureData.records){assert.equal(f._fixture,true);assert.equal(f.licensingStatus,'fixture');for(const r of f.relationships??[])assert.ok(r.external||names.has(r.target));}});
+
+test('anatomical reference validator isolates all fixtures',()=>{assert.equal(anatomy(fixtureData.records,{mode:'fixture'}).ok,true);assert.equal(anatomy(fixtureData.records,{mode:'production'}).ok,false);});
+test('explicit fixture marker cannot bypass production',()=>assert.equal(evidence({...measured(),_fixture:true},{mode:'production'}).ok,false));
+test('invalid modes fail closed',()=>{assert.equal(evidence(measured(),{mode:'prodution'}).ok,false);assert.equal(anatomy(fixtureData.records,{mode:'prodution'}).ok,false);});
+test('placeholder supported evidence cannot bypass production with basis',()=>{for(const source of ['TODO','FIXTURE_LICENSE_PENDING','to be supplied'])assert.equal(evidence({...supported(),source},{mode:'production'}).ok,false);});
+test('anatomical nested evidence and licensing are enforced',()=>{const f=structuredClone(fixtureData.records[0]);delete f.licensing;f.evidence=[{evidenceClass:'measured',basis:'test'}];const r=anatomy([f],{mode:'fixture'});for(const code of ['MISSING_LICENSE','MEASURED_REQUIRES_SOURCE','UNRESOLVED_RELATIONSHIP'])assert.ok(r.errors.some(e=>e.code===code));});
