@@ -291,6 +291,9 @@ for (const token of [
 ]) ok(bootstrap.includes(token), `Atlas bootstrap missing contract: ${token}`);
 
 const renderer = read('atlas-3d-v4.js');
+const recovery = read('atlas-context-recovery-v1.js');
+for (const token of ["canvas.addEventListener('webglcontextlost', handleLost)", "canvas.addEventListener('webglcontextrestored', handleRestored)", 'event.preventDefault()', 'stopLoop()', 'startLoop()', 'requestRender()', 'renderer?.state?.reset?.()']) ok(recovery.includes(token), `Atlas context recovery missing contract: ${token}`);
+ok(renderer.includes("from './atlas-context-recovery-v1.js?v="), 'Atlas renderer must import context recovery');
 const rendererVersion = renderer.match(/PLANT_ATLAS_V4_VERSION = '([^']+)'/)?.[1];
 ok(Boolean(rendererVersion) && bootstrap.includes("import('/atlas/atlas-3d-v4.js?v="+rendererVersion+"')") && index.includes('/atlas/atlas-3d-bootstrap.js?v='+rendererVersion+'"'), 'Whole-plant renderer and bootstrap versions must agree');
 for (const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]) {
@@ -387,7 +390,7 @@ for (const token of [
   'specimenAnchorCoordinatesFinite',
   'Location context · detail in module',
   'procedural-pbr',
-  'webglcontextlost',
+  'attachContextRecovery(',
   'IntersectionObserver',
   'ResizeObserver',
   'plant-atlas:focus'
