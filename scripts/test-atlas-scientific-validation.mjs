@@ -18,7 +18,7 @@ for(const [label,make,patch,code] of [
 ])test(label,()=>assert.ok(evidence({...make(),...patch}).errors.some(e=>e.code===code)));
 test('duplicate evidence IDs',()=>assert.ok(list([measured(),measured()]).errors.some(e=>e.code==='DUPLICATE_ID')));
 test('invalid evidence lists',()=>{assert.equal(list('no').ok,false);assert.equal(list(new Array(2)).ok,false);});
-test('fixture isolation',()=>{const r={...supported(),source:'fixture-only-no-external-citation'};assert.equal(evidence(r,{mode:'fixture'}).ok,true);assert.equal(evidence(r,{mode:'production'}).ok,false);});
+test('fixture isolation',()=>{const r={...supported(),_fixture:true,source:'fixture-only-no-external-citation'};assert.equal(evidence(r,{mode:'fixture'}).ok,true);assert.equal(evidence(r,{mode:'production'}).ok,false);});
 test('invalid measurements',()=>{for(const value of [NaN,Infinity,-1])assert.equal(evidence({...measured(),dimensions:[{...measured().dimensions[0],value}]}).ok,false);});
 const makeStage=(stageName,order,extra={})=>({stageName,order,ageRange:{minDays:order*10,maxDays:order*10+10},structures:[{semanticName:'stem',presence:'present',evidenceClass:'supported'}],...extra});
 test('valid developmental sequence',()=>assert.equal(stages([makeStage('seedling',0,{transitions:['vegetative']}),makeStage('vegetative',1)],{knownStructures:['stem']}).ok,true));
@@ -32,9 +32,9 @@ test('forward transition policy',()=>assert.equal(stages([makeStage('a',0),makeS
 
 import {readFileSync} from 'node:fs';
 const fixtureData=JSON.parse(readFileSync(new URL('./geometry/anatomical-reference-fixtures.json',import.meta.url),'utf8'));
-test('all ten anatomical fixtures carry valid fixture evidence',()=>{
- assert.equal(fixtureData.records.length,10);
- const records=fixtureData.records.flatMap(f=>f.evidence.map((e,i)=>({...e,id:'fixture-'+f.semanticName+'-'+i,claim:f.description,limitations:f.limitations})));
+test('all sixteen anatomical fixtures carry valid fixture evidence',()=>{
+ assert.equal(fixtureData.records.length,16);
+ const records=fixtureData.records.flatMap(f=>f.evidence.map((e,i)=>({...e,_fixture:f._fixture,id:'fixture-'+f.semanticName+'-'+i,claim:f.description,limitations:f.limitations})));
  assert.equal(list(records,{mode:'fixture'}).ok,true);
  assert.equal(list(records,{mode:'production'}).ok,false);
 });
@@ -45,3 +45,5 @@ test('anatomical fixture names and limitations',()=>{
 test('missing evidence ID and claim',()=>{const r=evidence({evidenceClass:'illustrative',limitations:['fixture']});for(const code of ['MISSING_ID','MISSING_CLAIM'])assert.ok(r.errors.some(e=>e.code===code));});
 test('invalid stage presence and evidence',()=>{const r=stage(makeStage('seedling',0,{structures:[{semanticName:'stem',presence:'maybe'}]}));for(const code of ['INVALID_PRESENCE','INVALID_EVIDENCE_CLASS'])assert.ok(r.errors.some(e=>e.code===code));});
 test('stage sequence may start at one',()=>assert.equal(stages([makeStage('seedling',1),makeStage('vegetative',2)]).ok,true));
+
+test('fixture relationship targets resolve',()=>{const names=new Set(fixtureData.records.map(f=>f.semanticName));for(const f of fixtureData.records){assert.equal(f._fixture,true);assert.equal(f.licensingStatus,'fixture');for(const r of f.relationships??[])assert.ok(r.external||names.has(r.target));}});
