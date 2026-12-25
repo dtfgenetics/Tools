@@ -1,0 +1,144 @@
+{
+  "version": "1.0.0",
+  "family": "ATLAS-REF",
+  "description": "Plant Biology & Anatomy visual slots. Loader refuses unapproved/disabled.",
+  "idMappingNote": "structureIds are canonical anatomy-registry IDs (hyphenated); evidenceIds are evidence-registry IDs (underscore). Explicit mapping per slot.",
+  "slots": [
+    {
+      "slotId": "ATLAS-REF-001",
+      "fileName": "ATLAS-REF-WHOLE-PLANT-V01.png",
+      "title": "Whole plant reference plate",
+      "structureIds": [
+        "root-system",
+        "stem-vascular",
+        "leaf-module",
+        "flower-anatomy"
+      ],
+      "evidenceIds": [
+        "root_system",
+        "stem_anatomy",
+        "leaves",
+        "flower_female"
+      ],
+      "alt": "Botanical reference plate of a whole cannabis plant showing root system, stem, compound leaves and female flowers.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "sourceFileName": "REF6CC3005.jpg",
+      "uploadFileName": "1000026483_1_x3vc.jpg",
+      "sha256": "696742da7c1c29604fc833d1e6ace5211572ae95af77d2882300700f4971f160",
+      "bytes": 2362311,
+      "payloadFile": "ATLAS-REF-WHOLE-PLANT-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ATLAS-REF-002",
+      "fileName": "ATLAS-REF-LEAF-ANATOMY-V01.png",
+      "title": "Leaf anatomy reference plate",
+      "structureIds": [
+        "leaf-module",
+        "leaflet",
+        "leaf-venation",
+        "leaf-margin",
+        "petiole"
+      ],
+      "evidenceIds": [
+        "leaves",
+        "leaf_venation",
+        "leaf_serration",
+        "petioles"
+      ],
+      "alt": "Botanical reference plate of cannabis compound leaf anatomy showing leaflets, serrated margins, venation and petiole.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "sourceFileName": "d01fcab4.jpg",
+      "uploadFileName": "1000026484_0_9q8i.jpg",
+      "sha256": "90d68325e0ed15fed3409e8aa28b1006092b0f8eb7ac77fbb746936ea15e090d",
+      "bytes": 1710889,
+      "payloadFile": "ATLAS-REF-LEAF-ANATOMY-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ATLAS-REF-003",
+      "fileName": "ATLAS-REF-ROOT-ARCH-V01.png",
+      "title": "Root architecture reference plate",
+      "structureIds": [
+        "root-system",
+        "root-crown",
+        "lateral-root",
+        "fine-roots",
+        "root-tip"
+      ],
+      "evidenceIds": [
+        "root_system",
+        "root_hairs"
+      ],
+      "alt": "Botanical reference plate of cannabis root architecture showing taproot, lateral roots and fine root hairs.",
+      "scaleOverlay": {
+        "type": "accessible-html-svg",
+        "note": "Scale indicator rendered as HTML/SVG overlay, not baked into image",
+        "label": "Scale bar (overlay)"
+      },
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "sourceFileName": "i7quRAB20eBr22F_.jpg",
+      "uploadFileName": "1000026485_3_k6wu.jpg",
+      "sha256": "00961114db6742581d124d0eea7ce0caef8cba31604892bccd2e343574684174",
+      "bytes": 1755447,
+      "payloadFile": "ATLAS-REF-ROOT-ARCH-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ATLAS-REF-004",
+      "fileName": "ATLAS-REF-FLOWER-TRICHOME-V01.png",
+      "title": "Flower and trichome reference plate",
+      "structureIds": [
+        "flower-anatomy",
+        "bract",
+        "stigma",
+        "trichomes-resin",
+        "capitate-stalked-trichome"
+      ],
+      "evidenceIds": [
+        "flower_female",
+        "trichomes"
+      ],
+      "alt": "Botanical reference plate of cannabis female flower and glandular trichomes showing bracts, stigmas and resin glands.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "sourceFileName": "0xjpgxefb5ed.jpg",
+      "uploadFileName": "1000026486_2_0eoe.jpg",
+      "sha256": "f324aa95afb71c5ab2357800ff2b349b2908a1fd7c7c66d1b791d374906a9288",
+      "bytes": 1591617,
+      "payloadFile": "ATLAS-REF-FLOWER-TRICHOME-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    }
+  ]
+}
