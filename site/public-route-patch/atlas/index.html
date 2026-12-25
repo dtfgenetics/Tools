@@ -160,6 +160,17 @@
       </div>
     </section>
 
+    <section class="section atlas-reference-gallery" id="atlas-approved-reference-slots" hidden>
+      <h2>Additional reviewed botanical references</h2>
+      <div class="reference-visual-grid" id="atlas-approved-reference-grid"></div>
+    </section>
+    <script type="module">
+      import {mountApprovedVisuals} from '/atlas/atlas-visual-assets-v1.mjs';
+      const grid=document.getElementById('atlas-approved-reference-grid');
+      await mountApprovedVisuals(grid);
+      document.getElementById('atlas-approved-reference-slots').hidden=grid.hidden;
+    </script>
+
     <section class="section" id="lifecycle">
       <div class="section-head"><div><p class="eyebrow">Developmental context</p><h2>The same tissue means different things at different stages</h2></div><p>Development changes source-sink relationships, architecture, reproductive priorities, tissue age, water demand, and the meaning of visible symptoms.</p></div>
       <div class="life-grid"><div class="life"><i>1</i><strong>Seed</strong><span>Embryo protected inside the seed coat.</span></div><div class="life"><i>2</i><strong>Germination</strong><span>Imbibition, radicle emergence, shoot establishment.</span></div><div class="life"><i>3</i><strong>Seedling</strong><span>Cotyledons transition toward true-leaf photosynthesis.</span></div><div class="life"><i>4</i><strong>Vegetative growth</strong><span>Rapid leaf, root, stem, node, and branch expansion.</span></div><div class="life"><i>5</i><strong>Flower transition</strong><span>Meristem identity and source-sink priorities change.</span></div><div class="life"><i>6</i><strong>Reproductive development</strong><span>Flowers, pollen, fertilization, seed, and maturation pathways.</span></div></div>
