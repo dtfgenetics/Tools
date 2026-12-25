@@ -492,13 +492,21 @@
           "unit": "um"
         }
       },
-      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison. Published microscopy supports the three glandular morphologies and floral differentiation, not the exact modeled height or head diameter ranges. Both numerical ranges remain provisional; color progression is illustrative, not a validated maturity indicator.",
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison. Published microscopy supports the three glandular morphologies and floral differentiation, not the exact modeled height or head diameter ranges. Both numerical ranges remain provisional; color progression is illustrative, not a validated maturity indicator. The 2023 study reports capitate head diameters of 40–110 µm and stalk lengths of 20–1100 µm; bulbous heads 15–30 µm and pedicels 10–15 µm. Figure 6 reports genotype-specific mean head diameters of 90 and 75 µm and stalk lengths of 300 and 500 µm. Stalk length is not total height; existing model parameters remain provisional and must not be interpreted as observed species limits.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Livingston et al. (2020). Cannabis glandular trichomes alter morphology and metabolite content during flower maturation. The Plant Journal 101:37–56. doi:10.1111/tpj.14516 (Figures 1, 3, 4).",
           "supports": [
             "geometry",
+            "microscopy",
+            "development"
+          ]
+        },
+        {
+          "citation": "Glandular trichome development, morphology, and maturation are influenced by plant age and genotype in high THC-containing cannabis (Cannabis sativa L.) inflorescences (2023). Journal of Cannabis Research. https://doi.org/10.1186/s42238-023-00178-9",
+          "supports": [
+            "dimensions",
             "microscopy",
             "development"
           ]
