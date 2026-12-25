@@ -1,0 +1,35 @@
+name: Plant Atlas Asset Reconciliation and Integrity
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/atlas/**'
+      - 'scripts/reconcile-atlas-assets.mjs'
+      - 'scripts/verify-atlas-asset-integrity.mjs'
+      - 'scripts/test-atlas-visual-assets.mjs'
+      - '.github/workflows/atlas-asset-reconciliation.yml'
+permissions:
+  contents: read
+jobs:
+  reconcile-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reconcile assets
+        run: node scripts/reconcile-atlas-assets.mjs > atlas-reconciliation-report.json
+      - name: Verify asset integrity
+        run: node scripts/verify-atlas-asset-integrity.mjs atlas-reconciliation-report.json
+      - name: Run visual regressions
+        run: node --test scripts/test-atlas-visual-assets.mjs
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-reconciliation-report
+          path: atlas-reconciliation-report.json
+          retention-days: 14
+          if-no-files-found: error
