@@ -48,8 +48,9 @@ export function validateMicroscopyScale(record,options={}){
  const obj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
  if(!obj(record)){fail('INVALID_RECORD','record must be an object');return report(false);}
  if(!obj(options)){fail('INVALID_OPTIONS','options must be an object');return report(false);}
- const relative=options.relativeTolerance??.02,absolute=options.absoluteTolerance??1e-9;
- if(!Number.isFinite(relative)||relative<0||relative>1||!Number.isFinite(absolute)||absolute<0){fail('INVALID_TOLERANCE','invalid scale tolerance');return report(false);}
+ let relative=options.relativeTolerance===undefined?.02:options.relativeTolerance,absolute=options.absoluteTolerance===undefined?1e-9:options.absoluteTolerance;
+ if(!Number.isFinite(relative)||relative<0||relative>1){fail('INVALID_TOLERANCE','invalid scale tolerance');fail('INVALID_RELATIVE_TOLERANCE','relative tolerance must be finite in [0,1]');relative=.02;}
+ if(!Number.isFinite(absolute)||absolute<0){fail('INVALID_TOLERANCE','invalid scale tolerance');fail('INVALID_ABSOLUTE_TOLERANCE','absolute tolerance must be finite and nonnegative');absolute=1e-9;}
  const {magnification,pixelSizeUm:p,imagePixels:img,fieldOfViewUm:fov,scaleBar:bar}=record;
  const applicable=[magnification,p,img,fov,bar].some(v=>v!=null);
  if(magnification!=null&&!pos(magnification))fail('INVALID_MAGNIFICATION','positive magnification required');
@@ -61,7 +62,8 @@ export function validateMicroscopyScale(record,options={}){
  if(fov!=null&&!validFov)fail('INVALID_FIELD_OF_VIEW','positive field dimensions required');
  if(bar!=null&&!validBar)fail('INVALID_SCALE_BAR','positive bar dimensions required');
  const compare=(actual,expected,code)=>{
-  if(!pos(expected)){fail('INVALID_SCALE_ARITHMETIC','scale arithmetic overflow or underflow');return;}
+  if(!pos(expected)){fail('INVALID_SCALE_ARITHMETIC','scale arithmetic overflow or underflow');fail('OVERFLOW_IN_CALCULATION','invalid derived scale');return;}
+  if(!Number.isFinite(Math.abs(actual-expected))||!Number.isFinite(expected*relative)){fail('OVERFLOW_IN_CALCULATION','invalid delta or tolerance');return;}
   if(Math.abs(actual-expected)>Math.max(absolute,expected*relative))fail(code,'inconsistent scale dimensions');
  };
  if(validImage&&validFov&&pos(p))for(const k of ['width','height'])compare(fov[k],img[k]*p,'FIELD_OF_VIEW_MISMATCH');
