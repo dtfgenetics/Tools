@@ -126,14 +126,15 @@
           "unit": "deg"
         }
       },
-      "notes": "Transitions from opposite to alternate phyllotaxis during pre-flower.",
+      "notes": "Transitions from opposite to alternate phyllotaxis during pre-flower. Observed inflorescence branching supports qualitative representation, not modeled branch angles.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Botanical phyllotaxis and branching geometry reference (placeholder — replace with project citation)",
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figures 5–7",
           "supports": [
             "geometry",
-            "placement"
+            "placement",
+            "development"
           ]
         }
       ],
@@ -336,16 +337,16 @@
           "unit": "mm"
         }
       },
-      "notes": "Includes internal ovule cutaway for cross-sectional inspection.",
+      "notes": "Includes internal ovule cutaway for cross-sectional inspection. Microscopy documents the enclosing perigonal bract, carpel and two stigmas. Modeled dimensions and internal cutaway remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Pistillate inflorescence anatomy reference (placeholder — replace with project citation)",
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figure 4",
           "supports": [
             "geometry",
-            "internal_anatomy",
             "placement",
-            "development"
+            "development",
+            "microscopy"
           ]
         }
       ],
@@ -376,15 +377,14 @@
           "unit": "um"
         }
       },
-      "notes": "Pollen grain detail is routed to the microscopic inspection view.",
+      "notes": "Pollen grain detail is routed to the microscopic inspection view. Loose drooping staminate inflorescences are documented; modeled anther and pollen dimensions remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Staminate flower and palynology reference (placeholder — replace with project citation)",
+          "citation": "Canadian Food Inspection Agency. The Biology of Cannabis sativa L., section 4.1. https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/cannabis-sativa",
           "supports": [
             "geometry",
-            "dimensions",
-            "microscopy"
+            "placement"
           ]
         }
       ],
@@ -414,15 +414,14 @@
           "unit": "mm"
         }
       },
-      "notes": "Cross-section displays pericarp, testa, cotyledons, and radicle.",
+      "notes": "Cross-section displays pericarp, testa, cotyledons, and radicle. The flora describes achenes 2.5–5 mm long and 2–3.5 mm wide; existing model ranges are provisional and not equivalent to these observations. Internal anatomy remains unvalidated.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Seed coat and embryo morphology reference (placeholder — replace with project citation)",
+          "citation": "World Flora Online, Cannabis sativa L., taxon wfo-0000584001, Flora of Tropical East Africa treatment. https://www.worldfloraonline.org/taxon/wfo-0000584001",
           "supports": [
             "geometry",
-            "dimensions",
-            "internal_anatomy"
+            "dimensions"
           ]
         }
       ],
@@ -446,15 +445,15 @@
           "unit": "um"
         }
       },
-      "notes": "Tunica-corpus zonation is represented schematically for educational clarity.",
+      "notes": "Tunica-corpus zonation is represented schematically for educational clarity. Shoot apex and floral differentiation are documented; dome width and internal zonation remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Shoot apical meristem (SAM) histology reference (placeholder — replace with project citation)",
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figures 3 and 7",
           "supports": [
             "geometry",
             "placement",
-            "internal_anatomy"
+            "development"
           ]
         }
       ],
