@@ -117,7 +117,16 @@ test('microscopy: scale bar nice steps, specimen scales, disposal counts, perf s
   const bar = chooseScaleBar(0.5);
   assert.ok(bar.px >= 60 && bar.px <= 140, `bar ${bar.px}px in range`);
   assert.equal(chooseScaleBar(0.001).label, '1 mm');
-  assert.ok(pxPerUm({ distance: 6, viewportHeightPx: 600, umPerUnit: 100 }) > 0);
+  assert.equal(pxPerUm({ distance: 5, fovDeg: 90, viewportHeightPx: 1000, umPerUnit: 100 }).toFixed(8), '1.00000000');
+  assert.equal(pxPerUm({ distance: 5, fovDeg: 90, viewportHeightPx: 1000, umPerUnit: 10 }).toFixed(8), '10.00000000');
+  assert.equal(pxPerUm({ distance: 0, viewportHeightPx: 600 }), 0);
+  assert.equal(pxPerUm({ distance: 6, viewportHeightPx: 0 }), 0);
+  assert.equal(pxPerUm({ distance: 6, viewportHeightPx: 600, umPerUnit: -1 }), 0);
+  assert.equal(pxPerUm({ distance: 6, viewportHeightPx: 600, fovDeg: 180 }), 0);
+  const base = pxPerUm({ distance: 6, viewportHeightPx: 600, fovDeg: 40 });
+  const zoomed = pxPerUm({ distance: 6, viewportHeightPx: 600, fovDeg: 20 });
+  assert.ok(zoomed > base);
+  assert.equal(chooseScaleBar(0), null);
   assert.doesNotThrow(() => resolvePerfHook({}).tick('micro'));
   let ticked = '';
   resolvePerfHook({ plantAtlasPerf: { tick: (mode) => { ticked = mode; } } }).tick('macro');
