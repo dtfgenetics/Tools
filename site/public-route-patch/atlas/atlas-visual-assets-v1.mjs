@@ -31,3 +31,22 @@ export function renderVisualSlotCard(slot){
  figure.append(img,caption);
  return figure;
 }
+
+export async function mountApprovedVisuals(container,{fetcher=globalThis.fetch}={}){
+ if(!container)return false;
+ container.replaceChildren();
+ container.hidden=true;
+ try{
+ const response=await fetcher(new URL('./assets/atlas-visual-manifest-v1.json',import.meta.url));
+ if(!response.ok)return false;
+ const slots=getApprovedVisuals(await response.json()).filter(s=>s.structureMappingStatus==='verified');
+ if(!slots.length)return true;
+ for(const slot of slots)container.append(renderVisualSlotCard(slot));
+ container.hidden=false;
+ return true;
+ }catch{
+ container.replaceChildren();
+ container.hidden=true;
+ return false;
+ }
+}
