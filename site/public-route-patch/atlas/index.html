@@ -43,6 +43,18 @@
         <div class="specimen-map-head"><span>Specimen map</span><strong>Focus anatomy</strong></div>
         <div class="anatomy-key" aria-label="Focus plant structure"><button type="button" data-plant-focus="root-system">Roots</button><button type="button" data-plant-focus="stem-vascular">Stem</button><button type="button" data-plant-focus="nodes-branching">Nodes</button><button type="button" data-plant-focus="leaf-module">Leaves</button><button type="button" data-plant-focus="flower-anatomy">Flowers</button><button type="button" data-plant-focus="trichomes-resin">Trichomes</button><button type="button" data-plant-focus="reproductive-biology">Reproductive sites</button></div>
         <div class="plant-inspector" data-plant-inspector aria-live="polite"><small data-inspector-kicker>Interactive anatomy</small><h3 data-inspector-title>Select a structure</h3><p data-inspector-copy>Inspect the 3D plant directly or use the focus controls above. Choose a structure to identify it, then use the deeper-view link when available.</p><a data-inspector-link href="#systems">Explore all plant systems →</a><div class="part-nav"><button type="button" data-plant-prev>← Prev part</button><button type="button" data-plant-next>Next part →</button></div><p data-observation-status role="status">No authorized anatomical observation release is connected to this inspector.</p><p data-scale-instruction>Choose a structure to see its function and available deeper views.</p><a data-atlas-deeper href="/atlas/anatomy-explorer/?organ=leaf-module&amp;level=tissue#leaf-tissue" hidden>Explore leaf tissues →</a></div>
+        <section id="atlas-learning-panel" hidden aria-labelledby="atlas-learning-heading" style="padding:1rem;border:1px solid currentColor;border-radius:12px;margin:1rem 0">
+          <button type="button" aria-label="Close expanded learning panel">Close</button>
+          <h3 id="atlas-learning-heading">Anatomical learning reference</h3>
+          <img loading="lazy" decoding="async" alt="" style="display:block;max-width:100%;max-height:420px;object-fit:contain;margin:auto">
+          <h4>Quick reference fact</h4><p data-learning-fact></p>
+          <h4>Biological context</h4><p data-learning-copy></p>
+          <p>Related educational illustration; not a calibrated measurement.</p>
+        </section>
+        <script type="module">
+          import {mountLearningPanel} from '/atlas/atlas-learning-panel-v1.mjs';
+          mountLearningPanel(document.getElementById('atlas-learning-panel'));
+        </script>
         <section class="atlas-guided-tour" data-atlas-tour aria-labelledby="atlas-tour-title">
           <div class="atlas-tour-head"><div><small>Guided anatomy</small><h3 id="atlas-tour-title">Whole-plant tour</h3></div><span data-tour-progress>6 stops</span></div>
           <p data-tour-copy>Follow a short route from roots to glandular trichomes. Each stop focuses the same 3D anatomy used by the inspector and ends with a quick learning check.</p>
