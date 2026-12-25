@@ -42,3 +42,16 @@ test('resizing preserves physical scale when bar and image resize together',()=>
  assert.equal(validateMicroscopyCalibration({...calibration,pixelWidth:500,pixelHeight:400,barPixels:100}).ok,true);
  assert.ok(Math.abs(convertLength(1,'mm','um')-1000)<1e-9);
 });
+
+import {validateMicroscopyScale,validateMicroscopyScaleBatch} from './geometry/microscopy-geometry.mjs';
+const scaleRecord=()=>({id:'ms-001',magnification:400,pixelSizeUm:.5,imagePixels:{width:1024,height:768},fieldOfViewUm:{width:512,height:384},scaleBar:{pixels:200,labelUm:100}});
+test('Batch 001 consistent scale record',()=>{const r=validateMicroscopyScale(scaleRecord());assert.equal(r.ok,true);assert.equal(r.physicalCalibrationVerified,false);});
+test('Batch 001 empty record not applicable',()=>assert.equal(validateMicroscopyScale({}).applicable,false));
+for(const [patch,code] of [[{pixelSizeUm:0},'INVALID_PIXEL_SIZE'],[{magnification:-50},'INVALID_MAGNIFICATION'],[{imagePixels:{width:1024.5,height:768}},'INVALID_IMAGE_PIXELS'],[{fieldOfViewUm:{width:600,height:384}},'FIELD_OF_VIEW_MISMATCH'],[{scaleBar:{pixels:200,labelUm:250}},'SCALE_BAR_MISMATCH'],[{scaleBar:{pixels:0,labelUm:-1}},'INVALID_SCALE_BAR'],[{pixelSizeUm:Number.MAX_VALUE},'INVALID_SCALE_ARITHMETIC']]){
+ test('Batch 001 '+code,()=>assert.ok(validateMicroscopyScale({...scaleRecord(),...patch}).errors.some(e=>e.code===code)));
+}
+test('Batch 001 scale tolerance',()=>assert.equal(validateMicroscopyScale({...scaleRecord(),scaleBar:{pixels:200,labelUm:100.5}}).ok,true));
+test('Batch 001 invalid tolerance rejected',()=>assert.equal(validateMicroscopyScale(scaleRecord(),{relativeTolerance:NaN}).ok,false));
+test('Batch 001 batch aggregation',()=>{const r=validateMicroscopyScaleBatch([scaleRecord(),{pixelSizeUm:-1}]);assert.equal(r.ok,false);assert.equal(r.reports.length,2);assert.ok(r.errors.some(e=>e.index===1&&e.code==='INVALID_PIXEL_SIZE'));});
+test('Batch 001 malformed batch rejected',()=>{assert.equal(validateMicroscopyScaleBatch('nope').ok,false);assert.equal(validateMicroscopyScaleBatch(new Array(2)).ok,false);});
+test('Batch 001 centimeters supported',()=>assert.ok(Math.abs(convertLength(1,'cm','um')-10000)<1e-9));
