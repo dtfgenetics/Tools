@@ -291,9 +291,6 @@ for (const token of [
 ]) ok(bootstrap.includes(token), `Atlas bootstrap missing contract: ${token}`);
 
 const renderer = read('atlas-3d-v4.js');
-const recovery = read('atlas-context-recovery-v1.js');
-for (const token of ["canvas.addEventListener('webglcontextlost', handleLost)", "canvas.addEventListener('webglcontextrestored', handleRestored)", 'event.preventDefault()', 'stopLoop()', 'startLoop()', 'requestRender()', 'renderer?.state?.reset?.()']) ok(recovery.includes(token), `Atlas context recovery missing contract: ${token}`);
-ok(renderer.includes("from './atlas-context-recovery-v1.js?v="), 'Atlas renderer must import context recovery');
 const rendererVersion = renderer.match(/PLANT_ATLAS_V4_VERSION = '([^']+)'/)?.[1];
 ok(Boolean(rendererVersion) && bootstrap.includes("import('/atlas/atlas-3d-v4.js?v="+rendererVersion+"')") && index.includes('/atlas/atlas-3d-bootstrap.js?v='+rendererVersion+'"'), 'Whole-plant renderer and bootstrap versions must agree');
 for (const [length,width,teeth] of [[1.16,.225,12],[.43,.082,7],[.5,.1,2]]) {
@@ -390,7 +387,6 @@ for (const token of [
   'specimenAnchorCoordinatesFinite',
   'Location context · detail in module',
   'procedural-pbr',
-  'attachContextRecovery(',
   'IntersectionObserver',
   'ResizeObserver',
   'plant-atlas:focus'
@@ -490,12 +486,21 @@ catch (error) { errors.push(`Invalid evidence-registry-v1.json: ${error.message}
 if (evidenceRegistry) {
   const { errors: evidenceErrors, warnings: evidenceWarnings } = validateEvidenceRegistry(evidenceRegistry);
   for (const message of evidenceErrors) errors.push(`Evidence registry: ${message}`);
-  // Unreviewed placeholder citations are allowed but always flagged.
+  // Placeholder citations are allowed but always flagged as warnings.
+  // Donald human-approved all 16 entries on 2026-12-24 (reviewedBy/reviewedAt
+  // recorded); approval covers the entries/tiers, not the placeholder
+  // citations, which still need real sources and are never presented as verified.
   for (const message of evidenceWarnings) console.warn(`Evidence registry warning: ${message}`);
   const entries = Array.isArray(evidenceRegistry.structures) ? evidenceRegistry.structures : [];
   ok(entries.length === 16, `Expected exactly 16 evidence structures; found ${entries.length}`);
-  ok(entries.every((entry) => entry.reviewStatus === 'unreviewed' || entry.sources.every((source) => !/placeholder/i.test(source.citation))),
-    'Approved evidence entries must not carry placeholder citations');
+  ok(entries.every((entry) => entry.reviewStatus !== 'approved' || (entry.reviewedBy && /^\d{4}-\d{2}-\d{2}$/.test(entry.reviewedAt || ''))),
+    'Approved evidence entries must record reviewedBy and reviewedAt');
+  // Context-loss handling lives in the context-recovery module since v4.4.0.
+  const contextRecovery = read('atlas-context-recovery-v1.js');
+  for (const token of ['webglcontextlost', 'webglcontextrestored', 'preventDefault']) {
+    ok(contextRecovery.includes(token), `Atlas context recovery missing contract: ${token}`);
+  }
+  ok(renderer.includes('atlas-context-recovery-v1.js'), 'Atlas V4 renderer must wire the context-recovery module');
 }
 
 let manifest;

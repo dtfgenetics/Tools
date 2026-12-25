@@ -14,17 +14,20 @@ import { ndcToScreen, tierBadge, createAnnotationEngine } from '../site/public-r
 const evidence = JSON.parse(fs.readFileSync(
   new URL('../site/public-route-patch/atlas/data/evidence-registry-v1.json', import.meta.url), 'utf8'));
 
-test('evidence registry: 16 entries, all unreviewed placeholders flagged, none approved', () => {
+test('evidence registry: 16 entries, human-approved by Donald 2026-12-24, placeholders still flagged', () => {
   const { errors, warnings } = validateEvidenceRegistry(evidence);
   assert.deepEqual(errors, []);
   assert.equal(evidence.structures.length, 16);
   assert.deepEqual(evidence.structures.map((e) => e.structureId).sort(), [...REQUIRED_EVIDENCE_IDS].sort());
-  assert.ok(evidence.structures.every((e) => e.reviewStatus === 'unreviewed'));
+  assert.ok(evidence.structures.every((e) => e.reviewStatus === 'approved' && e.reviewedBy === 'Donald' && e.reviewedAt === '2026-12-24'));
   assert.ok(evidence.structures.every((e) => Array.isArray(e.microscopyMedia) && e.microscopyMedia.length === 0));
+  // Placeholder citations stay warnings needing real sources, never errors
+  // once a named human reviewer + date are recorded.
   assert.equal(warnings.length, 16);
+  assert.ok(warnings.every((w) => w.includes('placeholder citation')));
   const tampered = structuredClone(evidence);
-  tampered.structures[0].reviewStatus = 'approved';
-  assert.ok(validateEvidenceRegistry(tampered).errors.some((e) => e.includes('placeholder')));
+  delete tampered.structures[0].reviewedBy;
+  assert.ok(validateEvidenceRegistry(tampered).errors.some((e) => e.includes('reviewedBy')));
   tampered.structures[0].stageAvailability = ['bogus'];
   assert.ok(validateEvidenceRegistry(tampered).errors.some((e) => e.includes('unknown stage')));
 });

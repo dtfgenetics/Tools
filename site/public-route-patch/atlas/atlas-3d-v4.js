@@ -2159,6 +2159,8 @@ export async function bootPhotorealAtlas() {
   let contextLost = false;
   const contextRecovery = attachContextRecovery({
     canvas, renderer, scene, host, requestRender,
+    renderFrame: () => (host.dataset.plantViewMode === 'micro'
+      ? microscopy.render() : renderer.render(scene, camera)),
     stopLoop: () => {},
     startLoop: () => {},
     onLost: () => {

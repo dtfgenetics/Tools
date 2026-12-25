@@ -172,7 +172,7 @@ export function buildSpecimenControls(host, {
       hud.textContent = entry
         ? `${entry.displayName} · ${TIER_LABELS[entry.evidenceTier] || entry.evidenceTier} · ${entry.reviewStatus}`
           + (entry.sources?.length ? ` · Source: ${entry.sources[0].citation}` : '')
-        : 'Evidence: select a part to see how well supported it is. All entries are unreviewed.';
+        : 'Evidence: select a part to see how well supported it is. Entries are human-reviewed; citations still need real sources.';
       scaleBar.hidden = !state.microscope;
     },
     setScaleBar(bar) {
