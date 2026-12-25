@@ -1,0 +1,129 @@
+{
+  "schemaVersion": "1.0.0",
+  "libraryFamily": "Plant Biology & Anatomy",
+  "canonicalDirectory": "site/public-route-patch/atlas/assets/",
+  "slots": [
+    {
+      "slotId": "ATLAS-REF-001",
+      "placementId": "plant-biology-01",
+      "fileName": "ATLAS-REF-WHOLE-PLANT-V01.png",
+      "title": "Whole-plant botanical reference",
+      "role": "hero",
+      "structureIds": [
+        "root-system",
+        "stem-vascular",
+        "nodes-branching",
+        "leaf-module",
+        "flower-anatomy",
+        "apical-meristem"
+      ],
+      "structureMappingStatus": "pending_verification",
+      "evidenceTier": "illustrative_approximation",
+      "approvalStatus": "pending_review",
+      "enabled": false,
+      "alt": "Whole plant showing roots, stem, nodes, leaves and reproductive structures.",
+      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
+      "source": null,
+      "license": null,
+      "approval": {
+        "subjectAccuracy": false,
+        "cropReview": false,
+        "mobile": false,
+        "tablet": false,
+        "desktop": false
+      }
+    },
+    {
+      "slotId": "ATLAS-REF-002",
+      "placementId": "plant-biology-02",
+      "fileName": "ATLAS-REF-LEAF-ANATOMY-V01.png",
+      "title": "Leaf anatomy close reference",
+      "role": "close_up",
+      "structureIds": [
+        "leaf-blade",
+        "leaflet",
+        "leaf-margin",
+        "leaf-venation",
+        "petiole",
+        "stomatal-surface"
+      ],
+      "structureMappingStatus": "pending_verification",
+      "evidenceTier": "illustrative_approximation",
+      "approvalStatus": "pending_review",
+      "enabled": false,
+      "alt": "Compound leaf showing serrated margins, veins and petiole.",
+      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
+      "source": null,
+      "license": null,
+      "approval": {
+        "subjectAccuracy": false,
+        "cropReview": false,
+        "mobile": false,
+        "tablet": false,
+        "desktop": false
+      }
+    },
+    {
+      "slotId": "ATLAS-REF-003",
+      "placementId": "plant-biology-03",
+      "fileName": "ATLAS-REF-ROOT-ARCH-V01.png",
+      "title": "Root system architecture",
+      "role": "diagram",
+      "structureIds": [
+        "root-system",
+        "root-crown",
+        "lateral-root",
+        "fine-roots",
+        "root-tip"
+      ],
+      "structureMappingStatus": "pending_verification",
+      "evidenceTier": "illustrative_approximation",
+      "approvalStatus": "pending_review",
+      "enabled": false,
+      "alt": "Root architecture showing primary and lateral roots and fine root structures.",
+      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
+      "source": null,
+      "license": null,
+      "approval": {
+        "subjectAccuracy": false,
+        "cropReview": false,
+        "mobile": false,
+        "tablet": false,
+        "desktop": false
+      }
+    },
+    {
+      "slotId": "ATLAS-REF-004",
+      "placementId": "plant-biology-04",
+      "fileName": "ATLAS-REF-FLOWER-TRICHOME-V01.png",
+      "title": "Flower and trichome anatomy",
+      "role": "close_up",
+      "structureIds": [
+        "preflower-site",
+        "pistillate-flower",
+        "bract",
+        "stigma",
+        "ovary-ovule",
+        "trichomes-resin",
+        "capitate-stalked-trichome",
+        "trichome-gland-head",
+        "trichome-stalk"
+      ],
+      "structureMappingStatus": "pending_verification",
+      "evidenceTier": "illustrative_approximation",
+      "approvalStatus": "pending_review",
+      "enabled": false,
+      "alt": "Flower anatomy and glandular trichome comparison.",
+      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
+      "source": null,
+      "license": null,
+      "approval": {
+        "subjectAccuracy": false,
+        "cropReview": false,
+        "mobile": false,
+        "tablet": false,
+        "desktop": false
+      }
+    }
+  ]
+}
