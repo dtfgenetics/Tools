@@ -2,7 +2,7 @@ export const VERSION='1.0.2';
 const classes=['measured','supported','illustrative'];
 const nonempty=v=>typeof v==='string'&&v.trim().length>0;
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
-const placeholder=v=>/^fixture(?:[-_:]|$)|placeholder|to[_ -]be[_ -]supplied|^(?:todo|tbd|tba|unknown|none|null|n/a)(?:$|[-_: ])/i.test(v.trim());
+const placeholder=v=>/^fixture(?:[-_:]|$)|placeholder|to[_ -]be[_ -]supplied|^(?:todo|tbd|tba|unknown|none|null|n\/a)(?:$|[-_: ])/i.test(v.trim());
 export function validateScientificEvidence(record,options={}){
  const errors=[],warnings=[];
  const fail=(code,message)=>errors.push({code,message});
