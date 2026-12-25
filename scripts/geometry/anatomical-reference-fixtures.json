@@ -1,0 +1,464 @@
+{
+  "fixtureSet": "anatomical-reference-fixtures",
+  "schema": "anatomical-reference.schema.json",
+  "version": "1.0.0",
+  "note": "Synthetic fixtures; no measured dimensions or external citations.",
+  "records": [
+    {
+      "semanticName": "root_system",
+      "category": "root",
+      "description": "Synthetic reference for root system.",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "root crown attachment point"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateRootSystem",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contains",
+          "target": "root_hair"
+        },
+        {
+          "type": "contains",
+          "target": "root_tip"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "root_hair",
+      "category": "root",
+      "description": "Synthetic reference for root hair.",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "hair base attachment point"
+      },
+      "geometry": {
+        "type": "gltf",
+        "uri": "assets/reference/root-hair.glb",
+        "mediaType": "model/gltf-binary"
+      },
+      "relationships": [
+        {
+          "type": "attached_to",
+          "target": "root_system"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "supported",
+          "basis": "structured representation for educational visualization",
+          "source": "fixture-only-no-external-citation",
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "stem",
+      "category": "stem",
+      "description": "Synthetic reference for stem.",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "stem base at crown"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateStem",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contains",
+          "target": "node"
+        },
+        {
+          "type": "contains",
+          "target": "internode"
+        },
+        {
+          "type": "contains",
+          "target": "vascular_tissue"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "supported",
+          "basis": "structured representation for educational visualization",
+          "source": "fixture-only-no-external-citation",
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "leaflet",
+      "category": "leaf",
+      "description": "Synthetic reference for leaflet.",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "leaflet base attachment point"
+      },
+      "geometry": {
+        "type": "gltf",
+        "uri": "assets/reference/leaflet.glb",
+        "mediaType": "model/gltf-binary"
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "compound_leaf"
+        },
+        {
+          "type": "adjacent_to",
+          "target": "leaf_venation"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "stoma",
+      "category": "epidermal",
+      "description": "Synthetic reference for stoma.",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "guard cell pair center"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateStoma",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "attached_to",
+          "target": "leaflet"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "supported",
+          "basis": "structured representation for educational visualization",
+          "source": "fixture-only-no-external-citation",
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "trichome",
+      "category": "epidermal",
+      "description": "Synthetic reference for trichome.",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "trichome base attachment point"
+      },
+      "geometry": {
+        "type": "gltf",
+        "uri": "assets/reference/trichome.glb",
+        "mediaType": "model/gltf-binary"
+      },
+      "relationships": [
+        {
+          "type": "attached_to",
+          "target": "bract"
+        },
+        {
+          "type": "attached_to",
+          "target": "leaflet"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "female_flower",
+      "category": "reproductive",
+      "description": "Synthetic reference for female flower.",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "flower attachment point on stem"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateFemaleFlower",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contains",
+          "target": "bract"
+        },
+        {
+          "type": "contains",
+          "target": "stigma"
+        },
+        {
+          "type": "attached_to",
+          "target": "stem"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "bract",
+      "category": "reproductive",
+      "description": "Synthetic reference for bract.",
+      "units": {
+        "length": "mm"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "bract base attachment point"
+      },
+      "geometry": {
+        "type": "gltf",
+        "uri": "assets/reference/bract.glb",
+        "mediaType": "model/gltf-binary"
+      },
+      "relationships": [
+        {
+          "type": "attached_to",
+          "target": "female_flower"
+        },
+        {
+          "type": "contains",
+          "target": "trichome"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "supported",
+          "basis": "structured representation for educational visualization",
+          "source": "fixture-only-no-external-citation",
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "vascular_tissue",
+      "category": "vascular",
+      "description": "Synthetic reference for vascular tissue.",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "cross-section plane center"
+      },
+      "geometry": {
+        "type": "procedural",
+        "generator": "generateVascularTissue",
+        "parameters": {}
+      },
+      "relationships": [
+        {
+          "type": "contained_by",
+          "target": "tissue_cross_section"
+        },
+        {
+          "type": "contained_by",
+          "target": "stem"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "supported",
+          "basis": "structured representation for educational visualization",
+          "source": "fixture-only-no-external-citation",
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    },
+    {
+      "semanticName": "tissue_cross_section",
+      "category": "tissue_cross_section",
+      "description": "Synthetic reference for tissue cross section.",
+      "units": {
+        "length": "um"
+      },
+      "coordinateSystem": {
+        "handedness": "right",
+        "upAxis": "+Y",
+        "origin": "section plane center"
+      },
+      "geometry": {
+        "type": "gltf",
+        "uri": "assets/reference/tissue-cross-section.glb",
+        "mediaType": "model/gltf-binary"
+      },
+      "relationships": [
+        {
+          "type": "contains",
+          "target": "vascular_tissue"
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceClass": "illustrative",
+          "basis": "procedural approximation for educational visualization",
+          "source": null,
+          "note": "Fixture only; no external citation."
+        }
+      ],
+      "licensing": {
+        "license": "TO_BE_SUPPLIED",
+        "attribution": "DTF Genetics Project",
+        "redistribution": "unknown"
+      },
+      "limitations": [
+        "Fixture record for schema validation only.",
+        "No measured dimensions are declared.",
+        "Semantic name is provisional pending the canonical registry."
+      ]
+    }
+  ]
+}
