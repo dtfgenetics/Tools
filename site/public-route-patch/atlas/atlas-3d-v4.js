@@ -13,12 +13,14 @@ import { createMaterialLibrary } from './atlas-material-library-v1.js?v=1';
 import { createMicroscopicScene, resolvePerfHook } from './atlas-microscopy-v1.js?v=1';
 import { attachContextRecovery } from './atlas-context-recovery-v1.js?v=1';
 import { buildSpecimenControls } from './atlas-specimen-ui-v1.js?v=1';
+import { loadValidatedGlb } from './atlas-glb-loader-v1.js?v=1';
+import { createPerfMonitor, perfRequested } from './atlas-perf-monitor-v1.js?v=1';
 
 const HOTSPOT_URL = '/atlas/data/hotspots-v4.json';
 const MODEL_MANIFEST_URL = '/atlas/models/model-manifest-v4.json';
 const DEFAULT_MODEL_URL = '/atlas/models/cannabis-specimen-v1.glb';
 
-export const PLANT_ATLAS_V4_VERSION = '4.4.0';
+export const PLANT_ATLAS_V4_VERSION = '4.4.1';
 
 const DEFAULT_HOTSPOTS = [
   { id: 'root-system', label: 'Root system', detail: 'Primary, lateral & fine absorbing roots', route: '/atlas/root-system/', copy: 'Primary and lateral roots branch into fine absorbing roots that anchor the plant, acquire water and ions, respire, and interact with the rhizosphere.', anchors: [[0.5, 0.12, 0.5]], radius: 0.13, focus: 0.44 },
@@ -594,7 +596,7 @@ function buildProceduralSpecimen({ renderer, isTouch }) {
   const model = new THREE.Group();
   model.name = 'CannabisSpecimenProceduralPBR';
   model.userData.plantAtlasGenerated = true;
-  model.userData.specimenProvenance = 'self-made procedural specimen v4.4.0, seeded deterministic, no external asset';
+  model.userData.specimenProvenance = 'self-made procedural specimen v4.4.1, seeded deterministic, no external asset';
   model.userData.windTime = windTime;
   model.userData.glintMaterial = glintMaterial;
 
@@ -1209,19 +1211,27 @@ function prepareExternalMaterials(model, renderer) {
 
 async function resolveSpecimen({ renderer, isTouch, manifest, status }) {
   const preferred = manifest?.preferredModel || {};
-  const enabled = preferred.enabled === true && typeof preferred.url === 'string' && preferred.url.length > 0;
-  if (enabled) {
-    status(`Loading ${preferred.label || 'photoreal specimen'}…`, 'loading');
-    try {
-      const loader = new GLTFLoader();
-      const gltf = await loader.loadAsync(preferred.url);
-      if (!gltf?.scene) throw new Error('GLB did not contain a scene.');
-      prepareExternalMaterials(gltf.scene, renderer);
-      return { model: gltf.scene, mode: 'external-glb', source: preferred.url, label: preferred.label || 'Photoreal GLB specimen' };
-    } catch (error) {
-      console.warn('[Plant Atlas V4] Preferred GLB failed; using built-in PBR specimen.', error);
-      status('External specimen unavailable · using built-in PBR model', 'fallback');
+  // External GLB loads only through the validated gates (license, credit,
+  // same-origin URL, SHA-256, size/triangle budgets, named human reviewer).
+  // Currently every gate is disabled, so the self-made procedural specimen
+  // is always used and no GLB is fetched.
+  try {
+    const loader = new GLTFLoader();
+    const result = await loadValidatedGlb({
+      manifest,
+      parse: (buffer) => loader.parseAsync(buffer, '/atlas/models/'),
+    });
+    if (result.status === 'loaded') {
+      prepareExternalMaterials(result.gltf.scene, renderer);
+      return { model: result.gltf.scene, mode: 'external-glb', source: preferred.url, label: preferred.label || 'Photoreal GLB specimen' };
     }
+    if (result.status === 'rejected') {
+      console.warn('[Plant Atlas V4] GLB rejected by validation gates; using built-in PBR specimen.', result.reasons);
+      status('External specimen failed validation · using built-in PBR model', 'fallback');
+    }
+  } catch (error) {
+    console.warn('[Plant Atlas V4] Preferred GLB failed; using built-in PBR specimen.', error);
+    status('External specimen unavailable · using built-in PBR model', 'fallback');
   }
   const label = manifest?.fallback?.label || 'Built-in high-detail PBR botanical specimen';
   return { model: buildProceduralSpecimen({ renderer, isTouch }), mode: 'procedural-pbr', source: 'built-in://plant-atlas-v4', label };
@@ -2000,6 +2010,11 @@ export async function bootPhotorealAtlas() {
   let needsRender = true;
   const requestRender = () => { needsRender = true; };
   controls.addEventListener('change', requestRender);
+  // ?perf=1 turns on the calibrated-budget perf monitor + overlay and
+  // exposes window.plantAtlasPerf.report() for human device telemetry.
+  if (perfRequested(location.search)) {
+    window.plantAtlasPerf = createPerfMonitor({ renderer, tier: qualityTier, host });
+  }
   const perf = resolvePerfHook(window);
   const materialLibrary = createMaterialLibrary(THREE, { tier: qualityTier, reducedMotion });
   const sectioning = createSectioning(THREE, { renderer, scene, isMobile: qualityTier === 'mobile', requestRender });

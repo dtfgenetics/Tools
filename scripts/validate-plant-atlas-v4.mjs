@@ -49,6 +49,8 @@ for (const relative of [
   'atlas-microscopy-v1.js',
   'atlas-context-recovery-v1.js',
   'atlas-specimen-ui-v1.js',
+  'atlas-glb-loader-v1.js',
+  'atlas-perf-monitor-v1.js',
   'data/evidence-map-v1.json',
   'models/model-manifest-v4.json',
   'models/README.md'
@@ -501,6 +503,16 @@ if (evidenceRegistry) {
     ok(contextRecovery.includes(token), `Atlas context recovery missing contract: ${token}`);
   }
   ok(renderer.includes('atlas-context-recovery-v1.js'), 'Atlas V4 renderer must wire the context-recovery module');
+  ok(renderer.includes('loadValidatedGlb'), 'Atlas V4 renderer must load any GLB through the validated gates');
+  ok(renderer.includes('perfRequested'), 'Atlas V4 renderer must gate the perf monitor behind ?perf=1');
+  const glbLoader = read('atlas-glb-loader-v1.js');
+  for (const token of ['validateGlbManifest', 'inspectGlbHeader', 'sha256', 'reviewedBy']) {
+    ok(glbLoader.includes(token), `Atlas GLB loader missing gate contract: ${token}`);
+  }
+  const perfMonitor = read('atlas-perf-monitor-v1.js');
+  for (const token of ['CALIBRATED_BUDGETS', 'SPEC_DEFAULT_BUDGETS', 'BUDGET_GAP_NOTE']) {
+    ok(perfMonitor.includes(token), `Atlas perf monitor missing budget contract: ${token}`);
+  }
 }
 
 let manifest;
