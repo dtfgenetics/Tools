@@ -31,3 +31,24 @@ export async function simplifyGeometry(positions,indices,{targetIndexCount,targe
  if(!result.length||result.length%3||result.length>indices.length||result.some(i=>i>=positions.length/3)||!Number.isFinite(error)||error<0||error>targetError+1e-6)throw new Error('invalid simplified geometry');
  return {indices:result,error,targetReached:result.length<=targetIndexCount};
 }
+
+export function validateBotanicalGeometry(positions,indices,{areaEpsilon=1e-10,maxDegenerateRatio=.02}={}){
+ validate(positions,indices);
+ if(!Number.isFinite(areaEpsilon)||areaEpsilon<0||!Number.isFinite(maxDegenerateRatio)||maxDegenerateRatio<0||maxDegenerateRatio>1)throw new RangeError('invalid geometry thresholds');
+ let degenerate=0;
+ const bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
+ for(let i=0;i<positions.length;i++){
+  const axis=i%3;
+  bounds.min[axis]=Math.min(bounds.min[axis],positions[i]);
+  bounds.max[axis]=Math.max(bounds.max[axis],positions[i]);
+ }
+ for(let i=0;i<indices.length;i+=3){
+  const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
+  const u=[0,1,2].map(j=>positions[b+j]-positions[a+j]);
+  const v=[0,1,2].map(j=>positions[c+j]-positions[a+j]);
+  const area=.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);
+  if(area<=areaEpsilon)degenerate++;
+ }
+ const triangleCount=indices.length/3,degenerateRatio=degenerate/triangleCount;
+ return {ok:degenerateRatio<=maxDegenerateRatio&&degenerate<triangleCount,triangleCount,degenerate,degenerateRatio,bounds};
+}
