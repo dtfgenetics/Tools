@@ -75,16 +75,13 @@ export function validateEvidenceRegistry(doc) {
     }
     if (!Array.isArray(entry.microscopyMedia)) errors.push(`${id}: microscopyMedia must be an array`);
     if (!Array.isArray(entry.sources) || !entry.sources.length) errors.push(`${id}: at least one source is required`);
-    // Human approval must name its reviewer and date. Donald human-approved
-    // all 16 entries on 2026-12-24; placeholder citations remain clearly
-    // flagged as needing real sources (warning, not error) so approval of
-    // the entries never silently presents a placeholder as a verified source.
     if (entry.reviewStatus === 'approved' && (!entry.reviewedBy || !/^\d{4}-\d{2}-\d{2}$/.test(entry.reviewedAt || ''))) {
       errors.push(`${id}: approved entries need reviewedBy and reviewedAt (YYYY-MM-DD)`);
     }
     for (const source of entry.sources || []) {
       if (!source?.citation) errors.push(`${id}: every source needs a citation`);
       if (/placeholder/i.test(source?.citation || '')) {
+        if (entry.reviewStatus === 'approved') errors.push(`${id}: approved evidence cannot contain placeholder citations`);
         warnings.push(`${id}: placeholder citation — real source still needed (entry ${entry.reviewStatus}${entry.reviewedBy ? ` by ${entry.reviewedBy} ${entry.reviewedAt}` : ''})`);
       }
     }
