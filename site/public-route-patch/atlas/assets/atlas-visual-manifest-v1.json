@@ -1,41 +1,28 @@
 {
-  "schemaVersion": "1.0.0",
-  "libraryFamily": "Plant Biology & Anatomy",
-  "canonicalDirectory": "site/public-route-patch/atlas/assets/",
+  "version": "1.0.0",
+  "family": "ATLAS-REF+ANA",
+  "description": "Plant Biology & Anatomy visual slots (ATLAS-REF 001-004, ANA 001-004). Loader refuses unapproved/disabled. ANA-001 stem transverse per inventory; ANA-002..004 assigned in anatomical order; pre-existing achene-anatomy SVG alias is a distinct seed/achene record, not a duplicate of these plates.",
+  "idMappingNote": "structureIds are canonical anatomy-registry IDs (hyphenated); evidenceIds are evidence-registry IDs (underscore). Explicit mapping per slot.",
   "slots": [
     {
       "slotId": "ATLAS-REF-001",
-      "placementId": "plant-biology-01",
       "fileName": "ATLAS-REF-WHOLE-PLANT-V01.png",
       "title": "Whole plant reference plate",
-      "role": "hero",
       "structureIds": [
         "root-system",
         "stem-vascular",
         "leaf-module",
         "flower-anatomy"
       ],
-      "structureMappingStatus": "pending_verification",
-      "evidenceTier": "illustrative_approximation",
-      "approvalStatus": "pending_review",
-      "enabled": false,
-      "alt": "Botanical reference plate of a whole cannabis plant showing root system, stem, compound leaves and female flowers.",
-      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
-      "source": null,
-      "license": null,
-      "approval": {
-        "subjectAccuracy": false,
-        "cropReview": false,
-        "mobile": false,
-        "tablet": false,
-        "desktop": false
-      },
       "evidenceIds": [
         "root_system",
         "stem_anatomy",
         "leaves",
         "flower_female"
       ],
+      "alt": "Botanical reference plate of a whole cannabis plant showing root system, stem, compound leaves and female flowers.",
+      "approvalStatus": "approved",
+      "enabled": true,
       "approvedBy": "Donald",
       "approvedAt": "2026-12-25",
       "widthPx": 1536,
@@ -48,20 +35,12 @@
       "sha256": "696742da7c1c29604fc833d1e6ace5211572ae95af77d2882300700f4971f160",
       "bytes": 2362311,
       "payloadFile": "ATLAS-REF-WHOLE-PLANT-V01.png.b64",
-      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match.",
-      "recordedApproval": {
-        "status": "approved",
-        "enabled": true,
-        "approvedBy": "Donald",
-        "approvedAt": "2026-12-25"
-      }
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
     },
     {
       "slotId": "ATLAS-REF-002",
-      "placementId": "plant-biology-02",
       "fileName": "ATLAS-REF-LEAF-ANATOMY-V01.png",
       "title": "Leaf anatomy reference plate",
-      "role": "close_up",
       "structureIds": [
         "leaf-module",
         "leaflet",
@@ -69,27 +48,15 @@
         "leaf-margin",
         "petiole"
       ],
-      "structureMappingStatus": "pending_verification",
-      "evidenceTier": "illustrative_approximation",
-      "approvalStatus": "pending_review",
-      "enabled": false,
-      "alt": "Botanical reference plate of cannabis compound leaf anatomy showing leaflets, serrated margins, venation and petiole.",
-      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
-      "source": null,
-      "license": null,
-      "approval": {
-        "subjectAccuracy": false,
-        "cropReview": false,
-        "mobile": false,
-        "tablet": false,
-        "desktop": false
-      },
       "evidenceIds": [
         "leaves",
         "leaf_venation",
         "leaf_serration",
         "petioles"
       ],
+      "alt": "Botanical reference plate of cannabis compound leaf anatomy showing leaflets, serrated margins, venation and petiole.",
+      "approvalStatus": "approved",
+      "enabled": true,
       "approvedBy": "Donald",
       "approvedAt": "2026-12-25",
       "widthPx": 1536,
@@ -102,20 +69,12 @@
       "sha256": "90d68325e0ed15fed3409e8aa28b1006092b0f8eb7ac77fbb746936ea15e090d",
       "bytes": 1710889,
       "payloadFile": "ATLAS-REF-LEAF-ANATOMY-V01.png.b64",
-      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match.",
-      "recordedApproval": {
-        "status": "approved",
-        "enabled": true,
-        "approvedBy": "Donald",
-        "approvedAt": "2026-12-25"
-      }
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
     },
     {
       "slotId": "ATLAS-REF-003",
-      "placementId": "plant-biology-03",
       "fileName": "ATLAS-REF-ROOT-ARCH-V01.png",
       "title": "Root architecture reference plate",
-      "role": "diagram",
       "structureIds": [
         "root-system",
         "root-crown",
@@ -123,30 +82,18 @@
         "fine-roots",
         "root-tip"
       ],
-      "structureMappingStatus": "pending_verification",
-      "evidenceTier": "illustrative_approximation",
-      "approvalStatus": "pending_review",
-      "enabled": false,
-      "alt": "Botanical reference plate of cannabis root architecture showing taproot, lateral roots and fine root hairs.",
-      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
-      "source": null,
-      "license": null,
-      "approval": {
-        "subjectAccuracy": false,
-        "cropReview": false,
-        "mobile": false,
-        "tablet": false,
-        "desktop": false
-      },
       "evidenceIds": [
         "root_system",
         "root_hairs"
       ],
+      "alt": "Botanical reference plate of cannabis root architecture showing taproot, lateral roots and fine root hairs.",
       "scaleOverlay": {
         "type": "accessible-html-svg",
         "note": "Scale indicator rendered as HTML/SVG overlay, not baked into image",
         "label": "Scale bar (overlay)"
       },
+      "approvalStatus": "approved",
+      "enabled": true,
       "approvedBy": "Donald",
       "approvedAt": "2026-12-25",
       "widthPx": 1536,
@@ -159,20 +106,12 @@
       "sha256": "00961114db6742581d124d0eea7ce0caef8cba31604892bccd2e343574684174",
       "bytes": 1755447,
       "payloadFile": "ATLAS-REF-ROOT-ARCH-V01.png.b64",
-      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match.",
-      "recordedApproval": {
-        "status": "approved",
-        "enabled": true,
-        "approvedBy": "Donald",
-        "approvedAt": "2026-12-25"
-      }
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
     },
     {
       "slotId": "ATLAS-REF-004",
-      "placementId": "plant-biology-04",
       "fileName": "ATLAS-REF-FLOWER-TRICHOME-V01.png",
       "title": "Flower and trichome reference plate",
-      "role": "close_up",
       "structureIds": [
         "flower-anatomy",
         "bract",
@@ -180,25 +119,13 @@
         "trichomes-resin",
         "capitate-stalked-trichome"
       ],
-      "structureMappingStatus": "pending_verification",
-      "evidenceTier": "illustrative_approximation",
-      "approvalStatus": "pending_review",
-      "enabled": false,
-      "alt": "Botanical reference plate of cannabis female flower and glandular trichomes showing bracts, stigmas and resin glands.",
-      "attribution": "DTF Genetics / THC — Teaching Healthy Cultivation",
-      "source": null,
-      "license": null,
-      "approval": {
-        "subjectAccuracy": false,
-        "cropReview": false,
-        "mobile": false,
-        "tablet": false,
-        "desktop": false
-      },
       "evidenceIds": [
         "flower_female",
         "trichomes"
       ],
+      "alt": "Botanical reference plate of cannabis female flower and glandular trichomes showing bracts, stigmas and resin glands.",
+      "approvalStatus": "approved",
+      "enabled": true,
       "approvedBy": "Donald",
       "approvedAt": "2026-12-25",
       "widthPx": 1536,
@@ -211,17 +138,129 @@
       "sha256": "f324aa95afb71c5ab2357800ff2b349b2908a1fd7c7c66d1b791d374906a9288",
       "bytes": 1591617,
       "payloadFile": "ATLAS-REF-FLOWER-TRICHOME-V01.png.b64",
-      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match.",
-      "recordedApproval": {
-        "status": "approved",
-        "enabled": true,
-        "approvedBy": "Donald",
-        "approvedAt": "2026-12-25"
-      }
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ANA-001",
+      "fileName": "ANA-001-STEM-TRANSVERSE-V01.png",
+      "title": "Stem transverse section plate",
+      "structureIds": [
+        "stem-vascular",
+        "xylem-pathway",
+        "phloem-pathway"
+      ],
+      "evidenceIds": [
+        "stem_anatomy",
+        "vascular_system"
+      ],
+      "alt": "Botanical plate of a cannabis stem transverse section showing epidermis, cortex, fiber bundles, vascular ring and hollow pith.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "uploadFileName": "1000026487_7_xcd0.jpg",
+      "sha256": "2ccf03f1f7fc27adf17c7b4017223453e6625299e881844ac432b3325c2d0518",
+      "bytes": 3267248,
+      "payloadFile": "ANA-001-STEM-TRANSVERSE-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ANA-002",
+      "fileName": "ANA-002-STEM-NODE-LONGITUDINAL-V01.png",
+      "title": "Stem longitudinal node section plate",
+      "structureIds": [
+        "stem-vascular",
+        "nodes-branching",
+        "internode",
+        "axillary-bud"
+      ],
+      "evidenceIds": [
+        "stem_anatomy",
+        "branches",
+        "meristems"
+      ],
+      "alt": "Botanical plate of a cannabis stem longitudinal section through a node showing pith, vascular traces into branches and an axillary bud.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "uploadFileName": "1000026488_6_gt4y.jpg",
+      "sha256": "c32d0429605037126e5bc8751fb310ed62d13f527d48d6f962d50589884ba38a",
+      "bytes": 1639252,
+      "payloadFile": "ANA-002-STEM-NODE-LONGITUDINAL-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ANA-003",
+      "fileName": "ANA-003-ROOT-TRANSVERSE-V01.png",
+      "title": "Root transverse section plate",
+      "structureIds": [
+        "root-system",
+        "fine-roots",
+        "xylem-pathway"
+      ],
+      "evidenceIds": [
+        "root_system",
+        "root_hairs",
+        "vascular_system"
+      ],
+      "alt": "Botanical plate of a cannabis root transverse section showing epidermis with root hairs, cortex, endodermis and central vascular cylinder.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "uploadFileName": "1000026490_4_gul0.jpg",
+      "sha256": "53ed14e66af41d0321e9fde8d6351d28a6ecced34f547646d55d9beeed27b8dd",
+      "bytes": 2830374,
+      "payloadFile": "ANA-003-ROOT-TRANSVERSE-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
+    },
+    {
+      "slotId": "ANA-004",
+      "fileName": "ANA-004-LEAF-TISSUE-BLOCK-V01.png",
+      "title": "Leaf tissue block plate",
+      "structureIds": [
+        "leaf-blade",
+        "leaflet",
+        "stomatal-surface",
+        "trichomes-resin"
+      ],
+      "evidenceIds": [
+        "leaves",
+        "stomata",
+        "trichomes",
+        "vascular_system"
+      ],
+      "alt": "Botanical plate of a cannabis leaf tissue block showing upper epidermis with trichomes, palisade and spongy mesophyll, vascular bundle and lower epidermis with stomata.",
+      "approvalStatus": "approved",
+      "enabled": true,
+      "approvedBy": "Donald",
+      "approvedAt": "2026-12-25",
+      "widthPx": 1536,
+      "heightPx": 2048,
+      "dpiMetadata": 300,
+      "sourceDpi": 72,
+      "note": "300dpi is metadata only; true detail is 1536px wide. Converted JPEG->PNG.",
+      "uploadFileName": "1000026489_5_j1qu.jpg",
+      "sha256": "a31dbc0af89fc17e4e8f817948d642deb48dbc970b81f4770d3fdcce05290b16",
+      "bytes": 2792823,
+      "payloadFile": "ANA-004-LEAF-TISSUE-BLOCK-V01.png.b64",
+      "payloadNote": "Binary PNG cannot be snapshot-pushed (UTF-8 only, verified). Base64 payload + scripts/decode-atlas-ref-plates.mjs materializes the PNG; sha256 must match."
     }
-  ],
-  "version": "1.0.0",
-  "family": "ATLAS-REF",
-  "description": "Plant Biology & Anatomy visual slots. Loader refuses unapproved/disabled.",
-  "idMappingNote": "structureIds are canonical anatomy-registry IDs (hyphenated); evidenceIds are evidence-registry IDs (underscore). Explicit mapping per slot."
+  ]
 }

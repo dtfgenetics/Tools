@@ -172,16 +172,11 @@
       </div>
     </section>
 
-    <section class="section atlas-reference-gallery" id="atlas-approved-reference-slots" hidden>
-      <h2>Additional reviewed botanical references</h2>
-      <div class="reference-visual-grid" id="atlas-approved-reference-grid"></div>
+    <section class="section atlas-plate-gallery" id="reference-plates">
+      <div class="section-head"><div><p class="eyebrow">Botanical reference plates</p><h2>Approved plates: whole plant, leaf, root, flower, and tissue cutaways</h2></div><p>Classical scientific plates approved by Donald. Labels are accessible HTML, never baked into the image. Evidence tier and limits are shown on every plate; supported representation is not a measurement.</p></div>
+      <div class="atlas-media-grid" data-plate-gallery aria-live="polite"></div>
+      <noscript><p>Plate gallery needs JavaScript; plate files are listed in assets/atlas-visual-manifest-v1.json.</p></noscript>
     </section>
-    <script type="module">
-      import {mountApprovedVisuals} from '/atlas/atlas-visual-assets-v1.mjs';
-      const grid=document.getElementById('atlas-approved-reference-grid');
-      await mountApprovedVisuals(grid);
-      document.getElementById('atlas-approved-reference-slots').hidden=grid.hidden;
-    </script>
 
     <section class="section" id="lifecycle">
       <div class="section-head"><div><p class="eyebrow">Developmental context</p><h2>The same tissue means different things at different stages</h2></div><p>Development changes source-sink relationships, architecture, reproductive priorities, tissue age, water demand, and the meaning of visible symptoms.</p></div>
@@ -213,6 +208,7 @@
     });
   })();
   </script>
+  <script type="module">import { mountPlateGallery } from '/atlas/atlas-visual-assets-v1.mjs'; const host=document.querySelector('[data-plate-gallery]'); if(host) mountPlateGallery(host,{basePath:'/atlas/assets/',dataPath:'/atlas/data/'}).catch(()=>{host.textContent='Reference plates could not load.';});</script>
   <script type="module" src="/atlas/atlas-observation-status-v1.js"></script>
   <script type="module" src="/atlas/atlas-3d-bootstrap.js?v=4.4.1"></script>
   <script type="module" src="/atlas/atlas-anatomy-index-v1.js?v=57448ac81f8c1256"></script>

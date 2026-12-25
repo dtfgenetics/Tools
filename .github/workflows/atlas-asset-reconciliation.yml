@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: '22'
       - name: Reconcile assets
-        run: node scripts/reconcile-atlas-assets.mjs > atlas-reconciliation-report.json
+        run: node scripts/reconcile-atlas-assets.mjs --json atlas-reconciliation-report.json
       - name: Verify asset integrity
         run: node scripts/verify-atlas-asset-integrity.mjs atlas-reconciliation-report.json
       - name: Run visual regressions

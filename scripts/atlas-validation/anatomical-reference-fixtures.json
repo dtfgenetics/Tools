@@ -1,0 +1,958 @@
+{
+  "version": "1.0.1",
+  "description": "Reference fixtures. Measurements copied only from evidence-registry-v1.json where a canonical evidence entry exists; otherwise null (not measured, not invented). Sources copied from registry; empty where no registry entry.",
+  "records": [
+    {
+      "semanticName": "root-system",
+      "canonicalAnatomyId": "root-system",
+      "canonicalEvidenceId": "root_system",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "primaryRootDiameterMm": {
+          "max": 18,
+          "min": 2,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "germination",
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
+          "supports": [
+            "geometry",
+            "placement",
+            "internal_anatomy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Branching density and depth scale procedurally by developmental stage. Figures 1\u20132 distinguish seed-origin taproots from adventitious root systems. Modeled primary diameter is not validated.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": [
+          "root-hairs",
+          "root-tips"
+        ]
+      }
+    },
+    {
+      "semanticName": "root-hairs",
+      "canonicalAnatomyId": null,
+      "canonicalEvidenceId": "root_hairs",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "hairDiameterUm": {
+          "max": 17,
+          "min": 5,
+          "typical": 10,
+          "unit": "um"
+        },
+        "hairLengthUm": {
+          "max": 1500,
+          "min": 80,
+          "typical": 400,
+          "unit": "um"
+        }
+      },
+      "stageAvailability": [
+        "germination",
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
+          "supports": [
+            "placement"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Rendered via dedicated microscopic inspection view rather than whole-plant mesh. Figure 2 provides root tissue context only; direct root hair morphology and numerical dimensions remain unverified.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "root-system",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "root-tips",
+      "canonicalAnatomyId": "root-tip",
+      "canonicalEvidenceId": "root_system",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "primaryRootDiameterMm": {
+          "max": 18,
+          "min": 2,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "germination",
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
+          "supports": [
+            "geometry",
+            "placement",
+            "internal_anatomy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Branching density and depth scale procedurally by developmental stage. Figures 1\u20132 distinguish seed-origin taproots from adventitious root systems. Modeled primary diameter is not validated.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "root-system",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "stem-anatomy",
+      "canonicalAnatomyId": "stem-vascular",
+      "canonicalEvidenceId": "stem_anatomy",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "matureInternodeLengthCm": {
+          "max": 15,
+          "min": 2,
+          "typical": 6,
+          "unit": "cm"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Microscopy of Cannabis sativa stem, Figure 2 (2022). Research Journal of Pharmacognosy and Phytochemistry. https://rjpponline.org/HTML_Papers/Research%20Journal%20of%20Pharmacognosy%20and%20Phytochemistry__PID__2022-14-1-4.html",
+          "supports": [
+            "internal_anatomy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Supports cross-sectional cutaway for epidermis, cortex, vascular ring, and pith. Figure 2 documents cortex, vascular tissue and pith; internode lengths and cutaway proportions remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": [
+          "branches",
+          "petioles",
+          "stipules"
+        ]
+      }
+    },
+    {
+      "semanticName": "nodes-and-internodes",
+      "canonicalAnatomyId": "nodes-branching",
+      "canonicalEvidenceId": "branches",
+      "representationType": "illustrative-approximation",
+      "evidenceTier": "illustrative_approximation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "branchingAngleDeg": {
+          "max": 75,
+          "min": 30,
+          "typical": 45,
+          "unit": "deg"
+        }
+      },
+      "stageAvailability": [
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figures 5\u20137",
+          "supports": [
+            "geometry",
+            "placement",
+            "development"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Transitions from opposite to alternate phyllotaxis during pre-flower. Observed inflorescence branching supports qualitative representation, not modeled branch angles.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "branches",
+      "canonicalAnatomyId": "nodes-branching",
+      "canonicalEvidenceId": "branches",
+      "representationType": "illustrative-approximation",
+      "evidenceTier": "illustrative_approximation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "branchingAngleDeg": {
+          "max": 75,
+          "min": 30,
+          "typical": 45,
+          "unit": "deg"
+        }
+      },
+      "stageAvailability": [
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figures 5\u20137",
+          "supports": [
+            "geometry",
+            "placement",
+            "development"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Transitions from opposite to alternate phyllotaxis during pre-flower. Observed inflorescence branching supports qualitative representation, not modeled branch angles.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "stem-anatomy",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "petioles",
+      "canonicalAnatomyId": "petiole",
+      "canonicalEvidenceId": "petioles",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "petioleLengthCm": {
+          "max": 12,
+          "min": 2,
+          "typical": 5,
+          "unit": "cm"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "UNODC. Recommended methods for the identification and analysis of cannabis and cannabis products, p. 31. https://syntheticdrugs.unodc.org/uploads/syntheticdrugs/res/library/forensics_html/Recommended_methods_for_the_identification_and_analysis_of_cannabis_and_cannabis_products_ST-NAR-40.pdf#page=39",
+          "supports": [
+            "geometry",
+            "dimensions"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Adaxial groove geometry needs verification on close-up views. The manual describes a dorsal groove and 2\u20137 cm petioles; the model maximum of 12 cm remains unvalidated.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "stem-anatomy",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "stipules",
+      "canonicalAnatomyId": null,
+      "canonicalEvidenceId": "stipules",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "stipuleLengthMm": {
+          "max": 12,
+          "min": 3,
+          "typical": 6,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
+          "supports": [
+            "geometry",
+            "dimensions"
+          ]
+        },
+        {
+          "citation": "Flora of New Zealand, volume IV (1988), Cannabis sativa. https://floraseries.landcareresearch.co.nz/taxa/eb52c18b-fdc6-4a28-ba3e-ce76fe4e443f",
+          "supports": [
+            "placement"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Positioned in pairs flanking the petiole base at each node. Linear acute stipules up to 14 mm are documented; modeled minimum and typical lengths remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "stem-anatomy",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "compound-leaves",
+      "canonicalAnatomyId": "leaf-module",
+      "canonicalEvidenceId": "leaves",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "leafletCount": {
+          "max": 11,
+          "min": 1,
+          "typical": 7,
+          "unit": "count"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
+          "supports": [
+            "geometry",
+            "dimensions"
+          ]
+        },
+        {
+          "citation": "Flora of New Zealand, volume IV (1988), Cannabis sativa. https://floraseries.landcareresearch.co.nz/taxa/eb52c18b-fdc6-4a28-ba3e-ce76fe4e443f",
+          "supports": [
+            "development"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Leaflet count and blade width vary across genotype and nodal position. Flora Zambesiaca describes 3\u20137, occasionally 11 leaflets; the modeled single leaflet is not validated by this source.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": [
+          "leaflets"
+        ]
+      }
+    },
+    {
+      "semanticName": "leaflets",
+      "canonicalAnatomyId": "leaflet",
+      "canonicalEvidenceId": "leaves",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "leafletCount": {
+          "max": 11,
+          "min": 1,
+          "typical": 7,
+          "unit": "count"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
+          "supports": [
+            "geometry",
+            "dimensions"
+          ]
+        },
+        {
+          "citation": "Flora of New Zealand, volume IV (1988), Cannabis sativa. https://floraseries.landcareresearch.co.nz/taxa/eb52c18b-fdc6-4a28-ba3e-ce76fe4e443f",
+          "supports": [
+            "development"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Leaflet count and blade width vary across genotype and nodal position. Flora Zambesiaca describes 3\u20137, occasionally 11 leaflets; the modeled single leaflet is not validated by this source.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "compound-leaves",
+        "childSemanticNames": [
+          "leaf-serration",
+          "leaf-venation",
+          "stomata"
+        ]
+      }
+    },
+    {
+      "semanticName": "leaf-serration",
+      "canonicalAnatomyId": "leaf-margin",
+      "canonicalEvidenceId": "leaf_serration",
+      "representationType": "illustrative-approximation",
+      "evidenceTier": "illustrative_approximation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "toothHeightMm": {
+          "max": 6,
+          "min": 1,
+          "typical": 3,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
+          "supports": [
+            "geometry"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Procedural tooth profile requires comparison against pressed specimen scans. Coarse single or double serration is documented; tooth height remains provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "leaflets",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "leaf-venation",
+      "canonicalAnatomyId": "leaf-venation",
+      "canonicalEvidenceId": "leaf_venation",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "midribWidthMm": {
+          "max": 2.2,
+          "min": 0.4,
+          "typical": 1.1,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "UNODC. Recommended methods for the identification and analysis of cannabis and cannabis products, p. 31. https://syntheticdrugs.unodc.org/uploads/syntheticdrugs/res/library/forensics_html/Recommended_methods_for_the_identification_and_analysis_of_cannabis_and_cannabis_products_ST-NAR-40.pdf#page=39",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Secondary veins terminate cleanly at marginal teeth. Pinnate veins reaching marginal tooth tips are documented; midrib width remains provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "leaflets",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "stomata",
+      "canonicalAnatomyId": "stomatal-surface",
+      "canonicalEvidenceId": "stomata",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "stomaLengthUm": {
+          "min": 18,
+          "max": 32,
+          "typical": 25,
+          "unit": "um"
+        },
+        "poreWidthUm": {
+          "min": 2,
+          "max": 10,
+          "typical": 5,
+          "unit": "um"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Assessment of pharmacognostic specification of Cannabis sativa leaves in Thailand (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC9355051/",
+          "supports": [
+            "geometry",
+            "microscopy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Drafted 2026-12-24 in the same schema as the supplied stubs. Rendered in the microscope view at 10 um per unit; density and distribution are not claimed. Figure 2 documents anomocytic stomata; modeled guard cell length and pore width remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "leaflets",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "vascular-tissues",
+      "canonicalAnatomyId": "xylem-pathway",
+      "canonicalEvidenceId": "vascular_system",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "vascularBundleCount": {
+          "min": 8,
+          "max": 24,
+          "typical": 14,
+          "unit": "count"
+        }
+      },
+      "stageAvailability": [
+        "seedling",
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Back to the roots: Cannabis sativa L. root metabolism, microbiomes, and biotechnological potential (2026). Applied Microbiology and Biotechnology. https://doi.org/10.1007/s00253-026-13955-2",
+          "supports": [
+            "internal_anatomy",
+            "placement"
+          ]
+        },
+        {
+          "citation": "Assessment of pharmacognostic specification of Cannabis sativa leaves in Thailand (2022). https://pmc.ncbi.nlm.nih.gov/articles/PMC9355051/; Figure 3",
+          "supports": [
+            "internal_anatomy",
+            "microscopy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Drafted 2026-12-24 in the same schema as the supplied stubs. Bundle count in the stem cutaway is illustrative pending sectioned-specimen counts. Figure 2 describes root diarch xylem and radial phloem; the modeled stem bundle count is not validated by root anatomy.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "male-flowers",
+      "canonicalAnatomyId": null,
+      "canonicalEvidenceId": "flower_male",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "antherLengthMm": {
+          "max": 5,
+          "min": 2,
+          "typical": 3.5,
+          "unit": "mm"
+        },
+        "pollenDiameterUm": {
+          "max": 35,
+          "min": 20,
+          "typical": 27,
+          "unit": "um"
+        }
+      },
+      "stageAvailability": [
+        "pre_flower",
+        "flowering"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Canadian Food Inspection Agency. The Biology of Cannabis sativa L., section 4.1. https://inspection.canada.ca/en/plant-varieties/plants-novel-traits/applicants/directive-94-08/biology-documents/cannabis-sativa",
+          "supports": [
+            "geometry",
+            "placement"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Pollen grain detail is routed to the microscopic inspection view. Loose drooping staminate inflorescences are documented; modeled anther and pollen dimensions remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "female-flowers",
+      "canonicalAnatomyId": "pistillate-flower",
+      "canonicalEvidenceId": "flower_female",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "bractLengthMm": {
+          "max": 7,
+          "min": 2,
+          "typical": 4.5,
+          "unit": "mm"
+        },
+        "stigmaLengthMm": {
+          "max": 14,
+          "min": 4,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figure 4",
+          "supports": [
+            "geometry",
+            "placement",
+            "development",
+            "microscopy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Includes internal ovule cutaway for cross-sectional inspection. Microscopy documents the enclosing perigonal bract, carpel and two stigmas. Modeled dimensions and internal cutaway remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": [
+          "bracts",
+          "stigmas"
+        ]
+      }
+    },
+    {
+      "semanticName": "bracts",
+      "canonicalAnatomyId": "bract",
+      "canonicalEvidenceId": "flower_female",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "bractLengthMm": {
+          "max": 7,
+          "min": 2,
+          "typical": 4.5,
+          "unit": "mm"
+        },
+        "stigmaLengthMm": {
+          "max": 14,
+          "min": 4,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figure 4",
+          "supports": [
+            "geometry",
+            "placement",
+            "development",
+            "microscopy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Includes internal ovule cutaway for cross-sectional inspection. Microscopy documents the enclosing perigonal bract, carpel and two stigmas. Modeled dimensions and internal cutaway remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "female-flowers",
+        "childSemanticNames": [
+          "trichomes"
+        ]
+      }
+    },
+    {
+      "semanticName": "stigmas",
+      "canonicalAnatomyId": "stigma",
+      "canonicalEvidenceId": "flower_female",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "bractLengthMm": {
+          "max": 7,
+          "min": 2,
+          "typical": 4.5,
+          "unit": "mm"
+        },
+        "stigmaLengthMm": {
+          "max": 14,
+          "min": 4,
+          "typical": 8,
+          "unit": "mm"
+        }
+      },
+      "stageAvailability": [
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Spitzer-Rimon et al. (2019). Architecture and Florogenesis in Female Cannabis sativa Plants. Frontiers in Plant Science 10:350. https://doi.org/10.3389/fpls.2019.00350; Figure 4",
+          "supports": [
+            "geometry",
+            "placement",
+            "development",
+            "microscopy"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Includes internal ovule cutaway for cross-sectional inspection. Microscopy documents the enclosing perigonal bract, carpel and two stigmas. Modeled dimensions and internal cutaway remain provisional.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "female-flowers",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "trichomes",
+      "canonicalAnatomyId": "trichomes-resin",
+      "canonicalEvidenceId": "trichomes",
+      "representationType": "supported-representation",
+      "evidenceTier": "supported_representation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "capitateStalkedHeightUm": {
+          "min": 150,
+          "max": 500,
+          "typical": 300,
+          "unit": "um"
+        },
+        "glandHeadDiameterUm": {
+          "min": 50,
+          "max": 120,
+          "typical": 80,
+          "unit": "um"
+        }
+      },
+      "stageAvailability": [
+        "vegetative",
+        "pre_flower",
+        "flowering",
+        "senescence"
+      ],
+      "evidenceSources": [
+        {
+          "citation": "Livingston et al. (2020). Cannabis glandular trichomes alter morphology and metabolite content during flower maturation. The Plant Journal 101:37\u201356. doi:10.1111/tpj.14516 (Figures 1, 3, 4).",
+          "supports": [
+            "geometry",
+            "microscopy",
+            "development"
+          ]
+        },
+        {
+          "citation": "Glandular trichome development, morphology, and maturation are influenced by plant age and genotype in high THC-containing cannabis (Cannabis sativa L.) inflorescences (2023). Journal of Cannabis Research. https://doi.org/10.1186/s42238-023-00178-9",
+          "supports": [
+            "dimensions",
+            "microscopy",
+            "development"
+          ]
+        }
+      ],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison. Published microscopy supports the three glandular morphologies and floral differentiation, not the exact modeled height or head diameter ranges. Both numerical ranges remain provisional; color progression is illustrative, not a validated maturity indicator. The 2023 study reports capitate head diameters of 40\u2013110 \u00b5m and stalk lengths of 20\u20131100 \u00b5m; bulbous heads 15\u201330 \u00b5m and pedicels 10\u201315 \u00b5m. Figure 6 reports genotype-specific mean head diameters of 90 and 75 \u00b5m and stalk lengths of 300 and 500 \u00b5m. Stalk length is not total height; existing model parameters remain provisional and must not be interpreted as observed species limits.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": "bracts",
+        "childSemanticNames": []
+      }
+    },
+    {
+      "semanticName": "internal-tissue-cross-sections",
+      "canonicalAnatomyId": null,
+      "canonicalEvidenceId": null,
+      "representationType": "illustrative-approximation",
+      "evidenceTier": "illustrative_approximation",
+      "coordinateSystem": {
+        "units": "registry measurement units per field; geometry units declared per generator",
+        "axes": "x right, y up, z toward viewer (Three.js)",
+        "origin": "structure-local origin declared per generator"
+      },
+      "measurements": {
+        "referenceDimension": null
+      },
+      "stageAvailability": [],
+      "evidenceSources": [],
+      "license": "Procedural geometry authored in dtfgenetics/Tools; no external asset. Registry citations retain their own rights.",
+      "limitations": "No canonical evidence entry; illustrative reference only, dimensions not measured.",
+      "_fixture": true,
+      "licensingStatus": "pending",
+      "relationships": {
+        "parentSemanticName": null,
+        "childSemanticNames": []
+      }
+    }
+  ]
+}

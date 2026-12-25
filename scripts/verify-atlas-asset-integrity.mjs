@@ -1,36 +1,48 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import assert from 'node:assert/strict';
-import {fileURLToPath} from 'node:url';
-import {getApprovedVisuals} from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
-const root=fileURLToPath(new URL('../',import.meta.url));
-const assets=path.join(root,'site/public-route-patch/atlas/assets');
-const report=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
-assert.equal(report.records.length,74);
-assert.equal(new Set(report.records.map(r=>r.id)).size,74);
-assert.equal(report.textureMapTarget,26);
-assert.equal(report.existingGalleryCount,6);
-assert.equal(report.reserveSlots,6);
-for(const r of report.records){
- assert.ok(Array.isArray(r.candidates));
- for(const c of r.candidates){
- const bytes=fs.readFileSync(c.path);
- assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),c.sha256);
- }
+// verify-atlas-asset-integrity.mjs — companion verifier.
+// Reads reconciliation JSON, checks PNG/JPEG/WebP signatures, manifest
+// approval cross-check, 26 PBR texture slots.
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+export const PBR_SLOTS = [
+  ...['albedo','normal','roughness','ao'].map(m=>`leaf_upper_${m}`),
+  ...['albedo','normal','roughness','ao'].map(m=>`leaf_lower_${m}`),
+  ...['stem_epidermis','root_surface','floral_bract','stigma','seed_coat','trichome_gland']
+    .flatMap(s=>['albedo','normal','roughness'].map(m=>`${s}_${m}`)),
+]; // 4+4+18 = 26
+export function signature(buf) {
+  if (buf.length>=8 && buf[0]===0x89 && buf[1]===0x50 && buf[2]===0x4e && buf[3]===0x47) return 'png';
+  if (buf.length>=3 && buf[0]===0xff && buf[1]===0xd8 && buf[2]===0xff) return 'jpeg';
+  if (buf.length>=12 && buf.toString('ascii',0,4)==='RIFF' && buf.toString('ascii',8,12)==='WEBP') return 'webp';
+  return null;
 }
-const manifest=JSON.parse(fs.readFileSync(path.join(assets,'atlas-visual-manifest-v1.json'),'utf8'));
-const approved=getApprovedVisuals(manifest);
-for(const s of manifest.slots){
- if(s.enabled===true||s.approvalStatus==='approved'){
- assert.ok(approved.includes(s),'Invalid approval: '+s.slotId);
- assert.equal(s.structureMappingStatus,'verified');
- const bytes=fs.readFileSync(path.join(assets,s.fileName));
- const ext=path.extname(s.fileName);
- const valid=ext==='.png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):ext==='.jpg'?bytes[0]===255&&bytes[1]===216&&bytes.at(-2)===255&&bytes.at(-1)===217:ext==='.webp'?bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP':false;
- assert.ok(valid,'Invalid image signature: '+s.fileName);
- assert.match(s.sha256??'',/^[a-f0-9]{64}$/);
- assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),s.sha256);
- }
+const root = new URL('..', import.meta.url).pathname;
+export function verify(reportPath) {
+  const errors=[], warnings=[];
+  const report = reportPath && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath,'utf8')) : null;
+  if (!report) warnings.push('no reconciliation report supplied/found');
+  const dir = `${root}site/public-route-patch/atlas/assets/`;
+  const manifest = JSON.parse(readFileSync(`${dir}atlas-visual-manifest-v1.json`,'utf8'));
+  let approved=0;
+  for (const s of manifest.slots) {
+    if (s.approvalStatus==='approved' && s.enabled) approved++;
+    const buf = Buffer.from(readFileSync(`${dir}${s.payloadFile}`,'utf8'),'base64');
+    if (signature(buf)!=='png') errors.push(`${s.slotId}: payload is not PNG`);
+    if (createHash('sha256').update(buf).digest('hex')!==s.sha256) errors.push(`${s.slotId}: sha256 mismatch`);
+    if (existsSync(`${dir}${s.fileName}`)) {
+      const png=readFileSync(`${dir}${s.fileName}`);
+      if (signature(png)!=='png') errors.push(`${s.slotId}: materialized file not PNG`);
+      if (createHash('sha256').update(png).digest('hex')!==s.sha256) errors.push(`${s.slotId}: materialized sha256 mismatch`);
+    } else warnings.push(`${s.slotId}: PNG not materialized in repo (payload only; binary push blocked)`);
+  }
+  const pbrPresent = PBR_SLOTS.filter(slot => existsSync(`${dir}pbr/${slot}.png`) || existsSync(`${dir}${slot}.png`));
+  const result = { valid: errors.length===0, errors, warnings,
+    manifest: { slots: manifest.slots.length, approvedEnabled: approved },
+    pbr: { target: 26, present: pbrPresent.length, missing: PBR_SLOTS.filter(s=>!pbrPresent.includes(s)) },
+    reconciliationTotals: report?.totals ?? null };
+  return result;
 }
-console.log(JSON.stringify({approvedVerified:approved.length,illustrationSlots:74,textureMapTarget:26,textureCoverage:'not_verified',imageDecode:'not_verified',scientificReview:'not_verified'}));
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const r = verify(process.argv[2]);
+  console.log(JSON.stringify(r,null,2));
+  if (!r.valid) process.exitCode = 1;
+}

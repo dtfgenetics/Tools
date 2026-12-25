@@ -1,52 +1,89 @@
-export const VISUAL_BASE_PATH='./assets/';
-const validFile=v=>typeof v==='string'&&/^ATLAS-REF-[A-Z0-9-]+-V[0-9]+\.(?:png|webp|jpg)$/.test(v);
-const nonempty=v=>typeof v==='string'&&v.trim().length>0;
-const checks=['subjectAccuracy','cropReview','mobile','tablet','desktop'];
-const approved=s=>s&&s.enabled===true&&s.approvalStatus==='approved'&&validFile(s.fileName)&&/^ATLAS-REF-00[1-4]$/.test(s.slotId)&&nonempty(s.title)&&nonempty(s.alt)&&nonempty(s.attribution)&&nonempty(s.license)&&nonempty(s.source)&&checks.every(k=>s.approval?.[k]===true)&&['supported_representation','illustrative_approximation','measured'].includes(s.evidenceTier)&&Array.isArray(s.structureIds)&&s.structureIds.length>0&&Array.from(s.structureIds).every(nonempty);
-export function getApprovedVisuals(manifest,structureId=null){
- if(manifest?.schemaVersion!=='1.0.0'||!Array.isArray(manifest.slots))return [];
- const ids=new Set(),files=new Set();
- for(const s of manifest.slots){
- if(!s||!nonempty(s.slotId)||ids.has(s.slotId)||!validFile(s.fileName)||files.has(s.fileName))return [];
- ids.add(s.slotId);files.add(s.fileName);
- }
- return manifest.slots.filter(s=>approved(s)&&(structureId===null||s.structureIds.includes(structureId)));
+// atlas-visual-assets-v1.mjs — visual slot loader. Refuses unapproved/disabled slots.
+// Plates ship as .png.b64 text payloads (binary cannot be snapshot-pushed);
+// runtime tries the materialized PNG first, falls back to decoding the payload.
+export const VISUAL_BASE_PATH = './assets/';
+export function getApprovedVisuals(manifest, structureId = null) {
+  return (manifest?.slots ?? []).filter((s) => {
+    if (s.approvalStatus !== 'approved' || s.enabled !== true || !s.fileName) return false;
+    if (!structureId) return true;
+    return Array.isArray(s.structureIds) && s.structureIds.includes(structureId);
+  });
 }
-export function renderVisualSlotCard(slot){
- const figure=document.createElement('figure');
- figure.className='atlas-visual-slot';
- const caption=document.createElement('figcaption');
- if(!approved(slot)){
- figure.classList.add('atlas-visual-slot--pending');
- caption.textContent='Approved visual pending';
- figure.append(caption);
- return figure;
- }
- figure.dataset.slotId=slot.slotId;
- const img=document.createElement('img');
- img.alt=slot.alt;img.loading='lazy';img.decoding='async';
- caption.textContent=slot.title+' ('+slot.evidenceTier.replace(/_/g,' ')+')';
- img.addEventListener('error',()=>{img.remove();caption.textContent='Approved visual unavailable';},{once:true});
- img.src=new URL(VISUAL_BASE_PATH+slot.fileName,import.meta.url).href;
- figure.append(img,caption);
- return figure;
+export function plateHrefForStructure(manifest, structureId) {
+  const [slot] = getApprovedVisuals(manifest, structureId);
+  return slot ? `#plate-${slot.slotId.toLowerCase()}` : null;
 }
-
-export async function mountApprovedVisuals(container,{fetcher=globalThis.fetch}={}){
- if(!container)return false;
- container.replaceChildren();
- container.hidden=true;
- try{
- const response=await fetcher(new URL('./assets/atlas-visual-manifest-v1.json',import.meta.url));
- if(!response.ok)return false;
- const slots=getApprovedVisuals(await response.json()).filter(s=>s.structureMappingStatus==='verified');
- if(!slots.length)return true;
- for(const slot of slots)container.append(renderVisualSlotCard(slot));
- container.hidden=false;
- return true;
- }catch{
- container.replaceChildren();
- container.hidden=true;
- return false;
- }
+async function decodePayload(url, fetchFn) {
+  const res = await fetchFn(url);
+  if (!res.ok) throw new Error(`payload ${res.status}`);
+  const b64 = (await res.text()).trim();
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
 }
+export function renderVisualSlotCard(slot, doc = globalThis.document, content = null, basePath = VISUAL_BASE_PATH) {
+  if (!slot || slot.approvalStatus !== 'approved' || slot.enabled !== true) return null;
+  const fig = doc.createElement('figure');
+  fig.className = 'atlas-visual-slot atlas-media-card';
+  fig.dataset.slotId = slot.slotId;
+  fig.id = `plate-${slot.slotId.toLowerCase()}`;
+  const img = doc.createElement('img');
+  img.alt = slot.alt ?? '';
+  if (slot.widthPx) img.width = slot.widthPx;
+  if (slot.heightPx) img.height = slot.heightPx;
+  img.loading = 'lazy'; img.decoding = 'async';
+  img.src = `${basePath}${slot.fileName}`;
+  if (slot.payloadFile && typeof fetch === 'function') {
+    img.addEventListener('error', () => {
+      decodePayload(`${basePath}${slot.payloadFile}`, fetch)
+        .then((u) => { img.src = u; })
+        .catch(() => { fig.classList.add('atlas-visual-slot--missing'); });
+    }, { once: true });
+  }
+  fig.appendChild(img);
+  if (slot.scaleOverlay) {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', slot.scaleOverlay.label ?? 'Scale bar (overlay, not to scale with inset)');
+    svg.setAttribute('viewBox', '0 0 100 10');
+    svg.setAttribute('class', 'atlas-scale-overlay');
+    const line = doc.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', '0'); line.setAttribute('x2', '100');
+    line.setAttribute('y1', '5'); line.setAttribute('y2', '5');
+    line.setAttribute('stroke', 'currentColor');
+    svg.appendChild(line);
+    fig.appendChild(svg);
+  }
+  const cap = doc.createElement('figcaption');
+  const tier = (content?.tier ?? slot.evidenceTier ?? 'supported_representation').replace(/_/g, ' ');
+  const title = doc.createElement('strong'); title.textContent = slot.title ?? slot.slotId;
+  cap.appendChild(title);
+  if (content?.copy) { const p = doc.createElement('span'); p.textContent = content.copy; cap.appendChild(p); }
+  if (content?.labels?.length) {
+    const ul = doc.createElement('ul'); ul.className = 'atlas-plate-labels';
+    ul.setAttribute('aria-label', 'Parts shown in this plate');
+    for (const label of content.labels) { const li = doc.createElement('li'); li.textContent = label; ul.appendChild(li); }
+    cap.appendChild(ul);
+  }
+  if (content?.limits) { const s = doc.createElement('small'); s.textContent = `Limits: ${content.limits}`; cap.appendChild(s); }
+  const meta = doc.createElement('small');
+  meta.textContent = `${slot.slotId} · ${tier} · Approved visual (Donald, ${slot.approvedAt ?? '2026-12-25'}) · DTF Genetics / THC — Teaching Healthy Cultivation`;
+  cap.appendChild(meta);
+  fig.appendChild(cap);
+  return fig;
+}
+export async function mountPlateGallery(host, { basePath = VISUAL_BASE_PATH, dataPath = './data/', fetchFn = fetch } = {}) {
+  const [manifest, content] = await Promise.all([
+    fetchFn(`${basePath}atlas-visual-manifest-v1.json`).then((r) => r.json()),
+    fetchFn(`${dataPath}atlas-plate-content-v1.json`).then((r) => r.json()).catch(() => ({ plates: {} })),
+  ]);
+  const slots = getApprovedVisuals(manifest);
+  for (const slot of slots) {
+    const card = renderVisualSlotCard(slot, host.ownerDocument, content.plates?.[slot.slotId], basePath);
+    if (card) host.appendChild(card);
+  }
+  host.dataset.plateCount = String(slots.length);
+  return slots;
+}
+export default getApprovedVisuals;

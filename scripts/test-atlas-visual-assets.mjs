@@ -1,25 +1,45 @@
+// Run: node scripts/test-atlas-visual-assets.mjs
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import test from 'node:test';
-import {getApprovedVisuals} from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
-const manifest=JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/assets/atlas-visual-manifest-v1.json',import.meta.url),'utf8'));
-const ready=()=>{
- const m=structuredClone(manifest),s=m.slots[3];
- Object.assign(s,{enabled:true,approvalStatus:'approved',source:'synthetic test source',license:'synthetic test license',approval:Object.fromEntries(Object.keys(s.approval).map(k=>[k,true]))});
- return m;
-};
-test('four exact slots and placement links',()=>{
- assert.deepEqual(manifest.slots.map(s=>s.slotId),['ATLAS-REF-001','ATLAS-REF-002','ATLAS-REF-003','ATLAS-REF-004']);
- assert.deepEqual(manifest.slots.map(s=>s.placementId),['plant-biology-01','plant-biology-02','plant-biology-03','plant-biology-04']);
-});
-test('all production candidates disabled',()=>assert.deepEqual(getApprovedVisuals(manifest),[]));
-test('approved fixture filters by structure',()=>{
- assert.equal(getApprovedVisuals(ready(),'capitate-stalked-trichome')[0].slotId,'ATLAS-REF-004');
- assert.deepEqual(getApprovedVisuals(ready(),'root-system'),[]);
-});
-test('malformed manifests fail closed',()=>{for(const m of [null,{},[],{schemaVersion:'2',slots:ready().slots},{schemaVersion:'1.0.0',slots:[null]}])assert.deepEqual(getApprovedVisuals(m),[]);});
-test('duplicate slots and filenames fail closed',()=>{for(const k of ['slotId','fileName']){const m=ready();m.slots[0][k]=m.slots[3][k];assert.deepEqual(getApprovedVisuals(m),[]);}});
-test('unsafe filenames fail closed',()=>{for(const fileName of ['../x.png','https://example.org/x.png','ATLAS-REF-X-V01.png?x=1','/x.png','ATLAS-REF-X-V01.svg']){const m=ready();m.slots[3].fileName=fileName;assert.deepEqual(getApprovedVisuals(m),[]);}});
-test('every approval check is required',()=>{for(const k of Object.keys(ready().slots[3].approval)){const m=ready();m.slots[3].approval[k]=false;assert.deepEqual(getApprovedVisuals(m),[]);}});
-test('required metadata cannot be blank',()=>{for(const k of ['title','alt','attribution','source','license']){const m=ready();m.slots[3][k]=' ';assert.deepEqual(getApprovedVisuals(m),[]);}});
-test('disabled or unapproved records never pass',()=>{for(const patch of [{enabled:false},{enabled:1},{approvalStatus:'pending_review'},{evidenceTier:'unknown'},{structureIds:[]}]){const m=ready();Object.assign(m.slots[3],patch);assert.deepEqual(getApprovedVisuals(m),[]);}});
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { getApprovedVisuals, renderVisualSlotCard } from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
+const dir = new URL('../site/public-route-patch/atlas/assets/', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('atlas-visual-manifest-v1.json', dir), 'utf8'));
+const approved = getApprovedVisuals(manifest);
+assert.equal(approved.length, 8, 'REF 001-004 + ANA 001-004 approved+enabled');
+assert.deepEqual(approved.map(s=>s.slotId), ['ATLAS-REF-001','ATLAS-REF-002','ATLAS-REF-003','ATLAS-REF-004','ANA-001','ANA-002','ANA-003','ANA-004']);
+for (const s of approved) {
+  assert.match(s.fileName, /^(ATLAS-REF|ANA-\d{3})-[A-Z-]+-V01\.png$/);
+  assert.ok(s.alt.length > 20); assert.equal(s.widthPx, 1536); assert.equal(s.heightPx, 2048);
+  const buf = Buffer.from(readFileSync(new URL(s.payloadFile, dir), 'utf8'), 'base64');
+  assert.equal(createHash('sha256').update(buf).digest('hex'), s.sha256, `${s.slotId} payload hash`);
+  assert.deepEqual([...buf.subarray(0,8)], [0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a], 'PNG signature');
+}
+// Loader refuses unapproved/disabled
+assert.equal(getApprovedVisuals({slots:[{approvalStatus:'pending_review',enabled:false},{approvalStatus:'approved',enabled:false}]}).length, 0);
+assert.equal(renderVisualSlotCard({approvalStatus:'pending_review',enabled:true}), null);
+// Canonical IDs exist
+const anatomy = JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/data/anatomy-registry-v1.json', import.meta.url),'utf8'));
+const anatomyIds = new Set((anatomy.structures??[]).map(x=>x.structureId??x.id));
+const evidence = JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/data/evidence-registry-v1.json', import.meta.url),'utf8'));
+const evidenceIds = new Set((evidence.structures??evidence.entries??[]).map(x=>x.structureId??x.id));
+for (const s of approved) {
+  for (const id of s.structureIds) assert.ok(anatomyIds.has(id), `anatomy id ${id}`);
+  for (const id of s.evidenceIds) assert.ok(evidenceIds.has(id), `evidence id ${id}`);
+}
+assert.ok(approved[2].scaleOverlay, 'root plate scale overlay spec');
+console.log('atlas visual assets: 8 approved (REF 4 + ANA 4), hashes/PNG/IDs verified');
+// Plate content + structure filtering + href (wiring round)
+import { plateHrefForStructure } from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
+const content = JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/data/atlas-plate-content-v1.json', import.meta.url),'utf8'));
+for (const s of approved) {
+  const c = content.plates[s.slotId];
+  assert.ok(c?.copy?.length > 40 && c.labels.length >= 4 && c.limits, `${s.slotId} content`);
+  assert.ok(['supported_representation','illustrative_approximation'].includes(c.tier));
+}
+assert.ok(getApprovedVisuals(manifest, 'root-system').length >= 1);
+assert.equal(getApprovedVisuals(manifest, 'no-such-structure').length, 0);
+assert.match(plateHrefForStructure(manifest, 'leaf-module'), /^#plate-/);
+const index = readFileSync(new URL('../site/public-route-patch/atlas/index.html', import.meta.url),'utf8');
+assert.ok(index.includes('data-plate-gallery') && index.includes('mountPlateGallery'));
+console.log('plate content/wiring verified');

@@ -1,38 +1,63 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import {fileURLToPath} from 'node:url';
-const root=fileURLToPath(new URL('../',import.meta.url));
-const families={'ATLAS-REF':4,ANA:12,MIC:16,DEV:12,PHY:14,DIA:16};
-const slots=Object.entries(families).flatMap(([prefix,count])=>Array.from({length:count},(_,i)=>prefix+'-'+String(i+1).padStart(3,'0')));
-const dirs=process.argv.slice(2).length?process.argv.slice(2):['site/public-route-patch/atlas','assets'];
-const files=new Map(),missingDirectories=[];
-const ext=new Set(['.png','.jpg','.jpeg','.webp','.svg','.avif','.tif','.tiff']);
-function walk(dir){
- if(!fs.existsSync(dir)){missingDirectories.push(dir);return;}
- for(const e of fs.readdirSync(dir,{withFileTypes:true})){
- const p=path.join(dir,e.name);
- if(e.isDirectory())walk(p);
- else if(e.isFile()&&ext.has(path.extname(p).toLowerCase())){
- const real=fs.realpathSync(p);
- if(!files.has(real))files.set(real,{path:real,sha256:crypto.createHash('sha256').update(fs.readFileSync(real)).digest('hex')});
- }
- }
+// reconcile-atlas-assets.mjs — scan asset dirs vs 112-asset target families.
+// Families: ATLAS-REF 4, ANA 12, MIC 16, DEV 12, PHY 14, DIA 16, PBR 26, other 12 = 112.
+// Generation order: ANA cutaways first; DEV+PHY plates in REF style;
+// MIC+DIA real photography/micrographs only (no AI); PBR procedural/baked.
+// Usage: node scripts/reconcile-atlas-assets.mjs [--json out.json] [extraDir...]
+import { readdirSync, statSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { join, basename } from 'node:path';
+export const FAMILIES = { 'ATLAS-REF':4, ANA:12, MIC:16, DEV:12, PHY:14, DIA:16, PBR:26, OTHER:12 };
+export const ALIASES = { 'THC-ENC':'DIA', 'THC-C005':'DIA', 'THC-TOPIC':'OTHER' };
+const root = new URL('..', import.meta.url).pathname;
+const scanDirs = ['site/public-route-patch/atlas/assets','site/public-route-patch/atlas/data'];
+function walk(dir, out=[]) {
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir)) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) walk(p, out); else out.push(p);
+  }
+  return out;
 }
-for(const d of dirs)walk(path.resolve(root,d));
-const aliases={
- 'ATLAS-REF-001':['ATLAS-REF-WHOLE-PLANT-V01.png','THC-ENC-001_VIS-01_Whole_Plant_Atlas_v3.1.0.jpg'],
- 'ATLAS-REF-002':['ATLAS-REF-LEAF-ANATOMY-V01.png','THC-C007_Infographic_Leaf_Anatomy_Gas_Exchange.png'],
- 'ATLAS-REF-003':['ATLAS-REF-ROOT-ARCH-V01.png','THC-C005_Infographic_Root_Anatomy_and_Forensics.png'],
- 'ATLAS-REF-004':['ATLAS-REF-FLOWER-TRICHOME-V01.png','THC-ENC-001_VIS-05_Reproductive_Structures_v3.0.0.jpg','THC-ENC-001_VIS-07_Trichomes_on_Cannabis_Surfaces_v3.0.0.jpg']
-};
-const records=slots.map(id=>{
- const candidates=[...files.values()].filter(f=>{
- const name=path.basename(f.path).toUpperCase();
- return new RegExp('^'+id+'(?:[_.-]|$)').test(name)||(aliases[id]??[]).some(a=>a.toUpperCase()===name);
- });
- return {id,status:candidates.length?'candidate_pending_review':'unmatched_in_scanned_roots',candidates};
-});
-const hashes=new Map();
-for(const f of files.values()){const group=hashes.get(f.sha256)??[];group.push(f.path);hashes.set(f.sha256,group);}
-console.log(JSON.stringify({scannedFiles:files.size,scannedRoots:dirs,missingDirectories,scope:'local files only; no approval or scientific equivalence inferred',definedIllustrationSlots:slots.length,existingGalleryCount:6,textureMapTarget:26,reserveSlots:6,records,duplicateContent:[...hashes.entries()].filter(([,p])=>p.length>1).map(([sha256,paths])=>({sha256,paths}))},null,2));
+export function classify(name) {
+  const n = basename(name).toUpperCase();
+  for (const [alias, fam] of Object.entries(ALIASES)) if (n.startsWith(alias)) return fam;
+  for (const fam of Object.keys(FAMILIES)) if (n.includes(fam)) return fam;
+  if (/\.(JPG|JPEG|PNG|WEBP|SVG)$/.test(n)) return 'OTHER';
+  return null;
+}
+export function reconcile(extraFiles = []) {
+  const files = [...scanDirs.flatMap(d => walk(join(root, d))), ...extraFiles];
+  const manifestPath = join(root, 'site/public-route-patch/atlas/assets/atlas-visual-manifest-v1.json');
+  const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath,'utf8')) : {slots:[]};
+  const report = { generatedAt: new Date().toISOString(), target: 112, families: {}, duplicates: [] };
+  const seen = new Map();
+  for (const [fam, target] of Object.entries(FAMILIES)) {
+    const found = files.filter(f => classify(f) === fam && /\.(jpe?g|png|webp|svg|b64)$/i.test(f));
+    // REF covered = approved+enabled manifest slots with payload present
+    const covered = fam === 'ATLAS-REF'
+      ? manifest.slots.filter(s => s.approvalStatus==='approved' && s.enabled).length
+      : new Set(found.map(f => basename(f).replace(/\.b64$/i,''))).size;
+    report.families[fam] = { target, covered: Math.min(covered, target),
+      pending: Math.max(0, target - covered), missing: Math.max(0, target - covered),
+      files: found.map(f => f.replace(root,'')) };
+    for (const f of found) {
+      const key = basename(f).toLowerCase();
+      if (seen.has(key)) report.duplicates.push({ file: key, paths: [seen.get(key), f.replace(root,'')] });
+      else seen.set(key, f.replace(root,''));
+    }
+  }
+  report.totals = { covered: Object.values(report.families).reduce((a,f)=>a+f.covered,0),
+    pending: Object.values(report.families).reduce((a,f)=>a+f.pending,0) };
+  report.generationOrder = ['ANA cutaways (await Donald batch pick)','DEV+PHY plates in REF style',
+    'MIC+DIA real photography/micrographs only — no AI','PBR 26 procedural/baked into material library (batch08)'];
+  return report;
+}
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const args = process.argv.slice(2);
+  const ji = args.indexOf('--json');
+  const extra = args.filter((a,i) => a !== '--json' && i !== ji+1).flatMap(d => walk(d));
+  const report = reconcile(extra);
+  for (const [fam,f] of Object.entries(report.families))
+    console.log(`${fam}: covered ${f.covered}/${f.target} pending ${f.pending}`);
+  console.log(`TOTAL covered ${report.totals.covered}/112 pending ${report.totals.pending} duplicates ${report.duplicates.length}`);
+  if (ji >= 0) { writeFileSync(args[ji+1], JSON.stringify(report,null,2)); console.log('wrote', args[ji+1]); }
+}
