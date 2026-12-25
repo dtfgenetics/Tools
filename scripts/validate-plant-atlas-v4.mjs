@@ -5,6 +5,7 @@ import path from 'node:path';
 import { buildLeafletSurface, leafletSurfaceZ, sampleLeafletSurface } from '../site/public-route-patch/atlas/atlas-leaf-geometry.mjs';
 
 import { buildBractSurface } from '../site/public-route-patch/atlas/atlas-flower-geometry.mjs';
+import { validateEvidenceRegistry } from '../site/public-route-patch/atlas/atlas-specimen-controller-v1.js';
 
 const root = process.cwd();
 const atlasRoot = path.join(root, 'site/public-route-patch/atlas');
@@ -40,6 +41,14 @@ for (const relative of [
   'data/systems.json',
   'data/hotspots-v4.json',
   'data/anatomy-registry-v1.json',
+  'data/evidence-registry-v1.json',
+  'atlas-specimen-controller-v1.js',
+  'atlas-sectioning-v1.js',
+  'atlas-annotation-v1.js',
+  'atlas-material-library-v1.js',
+  'atlas-microscopy-v1.js',
+  'atlas-context-recovery-v1.js',
+  'atlas-specimen-ui-v1.js',
   'data/evidence-map-v1.json',
   'models/model-manifest-v4.json',
   'models/README.md'
@@ -378,7 +387,6 @@ for (const token of [
   'specimenAnchorCoordinatesFinite',
   'Location context · detail in module',
   'procedural-pbr',
-  'webglcontextlost',
   'IntersectionObserver',
   'ResizeObserver',
   'plant-atlas:focus'
@@ -470,6 +478,29 @@ if (registry) {
   ok(registry.schemaVersion === 1, 'anatomy registry must use schemaVersion 1');
   const entries = Array.isArray(registry.structures) ? registry.structures : [];
   ok(entries.length === 32, `Expected exactly 32 anatomy structures; found ${entries.length}`);
+}
+
+let evidenceRegistry;
+try { evidenceRegistry = JSON.parse(read('data/evidence-registry-v1.json')); }
+catch (error) { errors.push(`Invalid evidence-registry-v1.json: ${error.message}`); }
+if (evidenceRegistry) {
+  const { errors: evidenceErrors, warnings: evidenceWarnings } = validateEvidenceRegistry(evidenceRegistry);
+  for (const message of evidenceErrors) errors.push(`Evidence registry: ${message}`);
+  // Placeholder citations are allowed but always flagged as warnings.
+  // Donald human-approved all 16 entries on 2026-12-24 (reviewedBy/reviewedAt
+  // recorded); approval covers the entries/tiers, not the placeholder
+  // citations, which still need real sources and are never presented as verified.
+  for (const message of evidenceWarnings) console.warn(`Evidence registry warning: ${message}`);
+  const entries = Array.isArray(evidenceRegistry.structures) ? evidenceRegistry.structures : [];
+  ok(entries.length === 16, `Expected exactly 16 evidence structures; found ${entries.length}`);
+  ok(entries.every((entry) => entry.reviewStatus !== 'approved' || (entry.reviewedBy && /^\d{4}-\d{2}-\d{2}$/.test(entry.reviewedAt || ''))),
+    'Approved evidence entries must record reviewedBy and reviewedAt');
+  // Context-loss handling lives in the context-recovery module since v4.4.0.
+  const contextRecovery = read('atlas-context-recovery-v1.js');
+  for (const token of ['webglcontextlost', 'webglcontextrestored', 'preventDefault']) {
+    ok(contextRecovery.includes(token), `Atlas context recovery missing contract: ${token}`);
+  }
+  ok(renderer.includes('atlas-context-recovery-v1.js'), 'Atlas V4 renderer must wire the context-recovery module');
 }
 
 let manifest;

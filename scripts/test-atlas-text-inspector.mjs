@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 import {createAtlasTapTracker} from '../site/public-route-patch/atlas/anatomy-explorer/atlas-tap-tracker.mjs';
+import { attachContextRecovery } from '../site/public-route-patch/atlas/atlas-context-recovery-v1.js';
 
 const atlas = new URL('../site/public-route-patch/atlas/', import.meta.url);
 const source = readFileSync(new URL('atlas-3d-bootstrap.js', atlas), 'utf8');
@@ -228,6 +229,7 @@ test('Atlas graphics loss pauses rendering and restores controls only after a su
     taps, cameraGoal: {}, targetGoal: {}, disposed: false,
     renderer: { render() { renders++; if (fail) throw Error('simulated graphics failure'); } },
     scene: {}, camera: {}, specimen: { label: 'Specimen' },
+    attachContextRecovery, requestRender() {}, microscopy: { render() {} },
     console: { warn() {} }, setStatus: (...args) => status.push(args)
   };
   vm.runInNewContext(rendererSource.slice(start, end), ctx);
