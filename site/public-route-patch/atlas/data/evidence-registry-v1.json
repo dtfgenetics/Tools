@@ -160,14 +160,19 @@
           "unit": "count"
         }
       },
-      "notes": "Leaflet count and blade width vary across genotype and nodal position.",
+      "notes": "Leaflet count and blade width vary across genotype and nodal position. Flora Zambesiaca describes 3–7, occasionally 11 leaflets; the modeled single leaflet is not validated by this source.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Palmate leaf morphology reference (placeholder — replace with project citation)",
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
           "supports": [
             "geometry",
-            "dimensions",
+            "dimensions"
+          ]
+        },
+        {
+          "citation": "Flora of New Zealand, volume IV (1988), Cannabis sativa. https://floraseries.landcareresearch.co.nz/taxa/eb52c18b-fdc6-4a28-ba3e-ce76fe4e443f",
+          "supports": [
             "development"
           ]
         }
@@ -195,14 +200,13 @@
           "unit": "mm"
         }
       },
-      "notes": "Procedural tooth profile requires comparison against pressed specimen scans.",
+      "notes": "Procedural tooth profile requires comparison against pressed specimen scans. Coarse single or double serration is documented; tooth height remains provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Leaf margin morphology reference (placeholder — replace with project citation)",
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
           "supports": [
-            "geometry",
-            "dimensions"
+            "geometry"
           ]
         }
       ],
@@ -229,11 +233,11 @@
           "unit": "mm"
         }
       },
-      "notes": "Secondary veins terminate cleanly at marginal teeth.",
+      "notes": "Secondary veins terminate cleanly at marginal teeth. Pinnate veins reaching marginal tooth tips are documented; midrib width remains provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Craspedodromous venation reference (placeholder — replace with project citation)",
+          "citation": "UNODC. Recommended methods for the identification and analysis of cannabis and cannabis products, p. 31. https://syntheticdrugs.unodc.org/uploads/syntheticdrugs/res/library/forensics_html/Recommended_methods_for_the_identification_and_analysis_of_cannabis_and_cannabis_products_ST-NAR-40.pdf#page=39",
           "supports": [
             "geometry",
             "placement"
@@ -263,14 +267,14 @@
           "unit": "cm"
         }
       },
-      "notes": "Adaxial groove geometry needs verification on close-up views.",
+      "notes": "Adaxial groove geometry needs verification on close-up views. The manual describes a dorsal groove and 2–7 cm petioles; the model maximum of 12 cm remains unvalidated.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Petiole attachment anatomy reference (placeholder — replace with project citation)",
+          "citation": "UNODC. Recommended methods for the identification and analysis of cannabis and cannabis products, p. 31. https://syntheticdrugs.unodc.org/uploads/syntheticdrugs/res/library/forensics_html/Recommended_methods_for_the_identification_and_analysis_of_cannabis_and_cannabis_products_ST-NAR-40.pdf#page=39",
           "supports": [
             "geometry",
-            "placement"
+            "dimensions"
           ]
         }
       ],
@@ -297,13 +301,19 @@
           "unit": "mm"
         }
       },
-      "notes": "Positioned in pairs flanking the petiole base at each node.",
+      "notes": "Positioned in pairs flanking the petiole base at each node. Linear acute stipules up to 14 mm are documented; modeled minimum and typical lengths remain provisional.",
       "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Cannabis nodal morphology reference (placeholder — replace with project citation)",
+          "citation": "Wilmot-Dear, C.M. (1991). Cannabaceae. Flora Zambesiaca 9:6, Cannabis sativa treatment, via Kew Plants of the World Online. https://powo.science.kew.org/taxon/urn:lsid:ipni.org:names:306087-2/general-information",
           "supports": [
             "geometry",
+            "dimensions"
+          ]
+        },
+        {
+          "citation": "Flora of New Zealand, volume IV (1988), Cannabis sativa. https://floraseries.landcareresearch.co.nz/taxa/eb52c18b-fdc6-4a28-ba3e-ce76fe4e443f",
+          "supports": [
             "placement"
           ]
         }
