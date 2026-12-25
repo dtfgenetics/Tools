@@ -1,4 +1,4 @@
-// scientific-evidence-validator.mjs v1.0.0 — zero dependencies.
+// scientific-evidence-validator.mjs v1.0.1 — zero dependencies.
 // Validates evidence-registry records (evidence-registry-v1.json shape) and
 // enforces the tier vocabulary. Canonical registry tiers:
 //   measured | supported_representation | illustrative_approximation
@@ -16,7 +16,7 @@
 // when reviewStatus is approved, warnings otherwise. Never invents data.
 // Limitations: checks record integrity, not whether a citation actually
 // supports the claim — that is human scientific review.
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export const EVIDENCE_TIERS = ['measured', 'supported_representation', 'illustrative_approximation'];
 export const REPRESENTATION_TYPE_TO_TIER = {
   'measured-observation': 'measured',
@@ -26,14 +26,16 @@ export const REPRESENTATION_TYPE_TO_TIER = {
 export const TIER_TO_REPRESENTATION_TYPE = Object.fromEntries(
   Object.entries(REPRESENTATION_TYPE_TO_TIER).map(([k, v]) => [v, k]));
 export const REVIEW_STATUSES = ['unreviewed', 'in_review', 'approved'];
-const PLACEHOLDER = /placeholder|replace with|tbd|todo/i;
+const PLACEHOLDER = /placeholder|replace with|tbd|todo|lorem|example\.com|xxx|pending citation|citation[- ]required/i;
+export const isPlaceholderCitation = (c) => typeof c !== 'string' || !c.trim() || PLACEHOLDER.test(c);
 
 export function normalizeTier(entry) {
   if (EVIDENCE_TIERS.includes(entry?.evidenceTier)) return entry.evidenceTier;
   return REPRESENTATION_TYPE_TO_TIER[entry?.representationType] ?? null;
 }
 
-export function validateEvidenceEntry(entry) {
+export function validateEvidenceEntry(entry, options = {}) {
+  const mode = options.mode ?? 'any'; // production | fixture | any
   const errors = [], warnings = [];
   const id = entry?.structureId ?? '(missing structureId)';
   if (!entry?.structureId) errors.push('every entry needs structureId');
@@ -54,9 +56,9 @@ export function validateEvidenceEntry(entry) {
   if (!Array.isArray(sources) || sources.length === 0) errors.push(`${id}: at least one source required`);
   else for (const [i, s] of sources.entries()) {
     if (!s?.citation || typeof s.citation !== 'string') errors.push(`${id}: source ${i} missing citation`);
-    else if (PLACEHOLDER.test(s.citation)) {
+    else if (isPlaceholderCitation(s.citation)) {
       const msg = `${id}: source ${i} citation is a placeholder`;
-      if (entry.reviewStatus === 'approved') errors.push(msg); else warnings.push(msg);
+      if (entry.reviewStatus === 'approved' || mode === 'production') errors.push(msg); else warnings.push(msg);
     }
     if (!Array.isArray(s?.supports) || s.supports.length === 0) warnings.push(`${id}: source ${i} declares no supported claims`);
   }
@@ -71,6 +73,12 @@ export function validateEvidenceEntry(entry) {
     const real = Object.values(measurements).filter((m) => m != null);
     if (real.length === 0) errors.push(`${id}: measured tier requires at least one non-null measurement`);
   }
+  if (mode === 'production' && entry?._fixture === true) errors.push(`${id}: fixture record not allowed in production mode`);
+  if (mode === 'fixture' && entry?._fixture !== true) warnings.push(`${id}: record not marked _fixture in fixture mode`);
+  if (entry?.licensingStatus != null && !['cleared','pending','restricted','not-applicable'].includes(entry.licensingStatus)) {
+    errors.push(`${id}: licensingStatus must be cleared|pending|restricted|not-applicable`);
+  }
+  if (mode === 'production' && entry?.licensingStatus === 'restricted') errors.push(`${id}: restricted licensing not allowed in production mode`);
   if (entry?.microscopyMedia != null && !Array.isArray(entry.microscopyMedia)) {
     errors.push(`${id}: microscopyMedia must be an array`);
   }
@@ -85,7 +93,7 @@ export function validateScientificEvidence(doc, options = {}) {
   for (const entry of entries) {
     if (ids.has(entry?.structureId)) errors.push(`duplicate structureId: ${entry.structureId}`);
     ids.add(entry?.structureId);
-    const r = validateEvidenceEntry(entry);
+    const r = validateEvidenceEntry(entry, options);
     errors.push(...r.errors); warnings.push(...r.warnings);
     if (r.tier) tierCounts[r.tier]++;
   }
@@ -93,5 +101,26 @@ export function validateScientificEvidence(doc, options = {}) {
     if (!ids.has(required)) errors.push(`missing required evidence entry: ${required}`);
   }
   return { valid: errors.length === 0, errors, warnings, tierCounts };
+}
+export function validateAnatomicalReferenceSet(records, options = {}) {
+  const errors = [], warnings = [];
+  if (!Array.isArray(records)) return { valid: false, errors: ['records array required'], warnings };
+  const names = new Set(records.map((r) => r?.semanticName).filter(Boolean));
+  for (const r of records) {
+    const id = r?.semanticName ?? '(missing semanticName)';
+    if (options.mode === 'production' && r?._fixture === true) errors.push(`${id}: fixture record not allowed in production mode`);
+    if (r?.licensingStatus != null && !['cleared','pending','restricted','not-applicable'].includes(r.licensingStatus)) errors.push(`${id}: invalid licensingStatus`);
+    const rel = r?.relationships ?? {};
+    for (const target of [rel.parentSemanticName, ...(rel.childSemanticNames ?? [])].filter(Boolean)) {
+      if (!names.has(target)) errors.push(`${id}: relationship target "${target}" does not resolve (add stub record)`);
+    }
+    for (const src of r?.evidenceSources ?? []) {
+      if (isPlaceholderCitation(src?.citation)) {
+        const msg = `${id}: placeholder citation`;
+        if (options.mode === 'production') errors.push(msg); else warnings.push(msg);
+      }
+    }
+  }
+  return { valid: errors.length === 0, errors, warnings };
 }
 export default validateScientificEvidence;
