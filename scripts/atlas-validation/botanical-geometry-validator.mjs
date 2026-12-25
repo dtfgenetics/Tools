@@ -1,4 +1,4 @@
-// botanical-geometry-validator.mjs v1.0.0 — zero dependencies, ES module.
+// botanical-geometry-validator.mjs v1.0.1 — zero dependencies, ES module.
 // Input contract: { positions: ArrayLike<number> (xyz triples), indices?: ArrayLike<number>,
 //   normals?: ArrayLike<number>, metadata?: { structureId?, units?, declaredBounds?:
 //   {min:[x,y,z],max:[x,y,z]}, expectedComponents?: number, maxDimension?: number } }
@@ -7,13 +7,17 @@
 // Limitations: connectivity is topological (shared indices), not anatomical proof;
 // degenerate threshold is absolute in input units — pass options.degenerateAreaEpsilon
 // scaled to your unit system (e.g. micrometers vs meters).
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
 
 export function validateBotanicalGeometry(geometry, options = {}) {
+  try { return validateGeometryInner(geometry, options ?? {}); }
+  catch (e) { return { valid: false, errors: [`malformed geometry input: ${e?.message ?? e}`], warnings: [], stats: {} }; }
+}
+function validateGeometryInner(geometry, options) {
   const errors = [], warnings = [];
   const eps = options.degenerateAreaEpsilon ?? 1e-12;
   const normalTol = options.normalLengthTolerance ?? 0.01;
@@ -28,13 +32,14 @@ export function validateBotanicalGeometry(geometry, options = {}) {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < vertexCount; i++) {
     const v = [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
-    if (!v.every(Number.isFinite)) { errors.push(`vertex ${i} has non-finite coordinate: ${v.join(',')}`); continue; }
+    if (!v.every(Number.isFinite)) { errors.push(`vertex ${i} has non-finite coordinate: ${v.join(',')}`); verts.push(null); continue; }
     verts.push(v);
     for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], v[a]); max[a] = Math.max(max[a], v[a]); }
   }
   // Indices / triangles
   let triangles = [];
-  if (g.indices != null) {
+  if (g.indices != null && typeof g.indices.length !== 'number') errors.push('indices must be array-like');
+  else if (g.indices != null) {
     if (g.indices.length % 3 !== 0) errors.push(`indices length ${g.indices.length} is not divisible by 3`);
     for (let i = 0; i < g.indices.length; i++) {
       const idx = g.indices[i];
@@ -50,8 +55,13 @@ export function validateBotanicalGeometry(geometry, options = {}) {
   const parent = Array.from({ length: vertexCount }, (_, i) => i);
   const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   const union = (a, b) => { parent[find(a)] = find(b); };
+  const vr = g.metadata?.vertexRange;
+  const vrValid = vr == null || (Array.isArray(vr) && vr.length === 2 && vr.every(Number.isInteger) && vr[0] >= 0 && vr[1] > vr[0] && vr[1] <= vertexCount);
+  if (!vrValid) errors.push(`metadata.vertexRange must be [start, end) integers within [0, ${vertexCount}]`);
   for (const [a, b, c] of triangles) {
-    if (![a, b, c].every((i) => Number.isInteger(i) && verts[i])) continue;
+    // Skip non-integer / out-of-range indices before union-find (v1.0.1).
+    if (![a, b, c].every((i) => Number.isInteger(i) && i >= 0 && i < vertexCount && verts[i])) continue;
+    if (vrValid && vr != null && ![a, b, c].every((i) => i >= vr[0] && i < vr[1])) continue;
     used.add(a); used.add(b); used.add(c);
     union(a, b); union(b, c);
     if (a === b || b === c || a === c) { degenerate++; continue; }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://dtfseeds.com/atlas/schemas/anatomical-reference.schema.json",
   "title": "Plant Atlas anatomical reference record",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "object",
   "description": "Independent reference record. representationType is Batch-001 naming; evidenceTier is canonical registry naming. Mapping: measured-observation=measured, supported-representation=supported_representation, illustrative-approximation=illustrative_approximation. Null measurement means not measured; never invent values.",
   "required": [
@@ -134,6 +134,35 @@
     "limitations": {
       "type": "string",
       "minLength": 1
+    },
+    "_fixture": {
+      "type": "boolean",
+      "description": "true = test/fixture record, never production"
+    },
+    "licensingStatus": {
+      "enum": [
+        "cleared",
+        "pending",
+        "restricted",
+        "not-applicable"
+      ]
+    },
+    "relationships": {
+      "type": "object",
+      "properties": {
+        "parentSemanticName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "childSemanticNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   },
   "additionalProperties": false
