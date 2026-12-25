@@ -98,7 +98,7 @@ test('free-text search replaces the exact selection and empty results give actio
   page.search.value = 'not-a-structure';
   page.search.dispatchEvent(new Event('input'));
   assert.equal(page.count.textContent, '0 of 32 structures');
-  assert.match(page.grid.innerHTML, /Try another term/);
+  assert.match(page.grid.innerHTML, /plain word like roots/);
   assert.equal(page.count.attributes.get('role'), 'status');
   assert.equal(page.grid.attributes.has('aria-live'), false);
   page.search.value = 'trichome';
