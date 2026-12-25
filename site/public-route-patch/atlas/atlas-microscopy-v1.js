@@ -7,8 +7,8 @@
 
 export const MICRO_CAMERA = { fov: 40, near: 0.05, far: 50 };
 export const MICRO_SPECIMENS = {
-  trichome_bulbous: { label: 'Bulbous trichome', umPerUnit: 100, sizeUm: [20, 40], evidenceId: 'trichomes' },
-  trichome_sessile: { label: 'Sessile trichome', umPerUnit: 100, sizeUm: [60, 120], evidenceId: 'trichomes' },
+  trichome_bulbous: { label: 'Bulbous trichome', umPerUnit: 100, sizeUm: [25, 45], evidenceId: 'trichomes' },
+  trichome_sessile: { label: 'Sessile trichome', umPerUnit: 100, sizeUm: [30, 70], evidenceId: 'trichomes' },
   trichome_capitate: { label: 'Capitate-stalked trichome', umPerUnit: 100, sizeUm: [150, 500], evidenceId: 'trichomes' },
   stomata: { label: 'Stomata', umPerUnit: 10, sizeUm: [18, 32], evidenceId: 'stomata' },
   pollen: { label: 'Pollen', umPerUnit: 100, sizeUm: [20, 35], evidenceId: 'flower_male' },
@@ -109,19 +109,21 @@ export function createMicroscopicScene(THREE, {
   const builders = {
     trichome_bulbous() {
       const group = new THREE.Group();
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 18), glandMaterial());
-      head.position.y = -1.35;
-      group.add(head);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.1125, 24, 18), glandMaterial());
+      head.position.y = -1.3625;
+      const pedicel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.125, 14), new THREE.MeshStandardMaterial({ color: 0xe8eed2, roughness: 0.55 }));
+      pedicel.position.y = -1.5375;
+      group.add(head, pedicel);
       return group;
     },
     trichome_sessile() {
       const group = new THREE.Group();
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 28, 20), glandMaterial());
-      head.scale.y = 0.78;
-      head.position.y = -1.15;
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.22, 20),
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 28, 20), glandMaterial());
+      head.scale.y = 0.35;
+      head.position.y = -1.4325;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.08, 20),
         new THREE.MeshStandardMaterial({ color: 0xdfe8c8, roughness: 0.6 }));
-      base.position.y = -1.5;
+      base.position.y = -1.56;
       group.add(head, base);
       return group;
     },
@@ -130,11 +132,11 @@ export function createMicroscopicScene(THREE, {
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 2.2, 14),
         new THREE.MeshStandardMaterial({ color: 0xe8eed2, roughness: 0.55 }));
       stalk.position.y = -0.5;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 32, 24), glandMaterial());
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.45, 32, 24), glandMaterial());
       head.position.y = 1.05;
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.16, 20),
         new THREE.MeshStandardMaterial({ color: 0xcfe0ae, roughness: 0.5 }));
-      disc.position.y = 0.48;
+      disc.position.y = 0.52;
       group.add(stalk, disc, head);
       return group;
     },
