@@ -1,4 +1,4 @@
-export const VERSION='1.0.1';
+export const VERSION='1.0.2';
 const name=/^[a-z][a-z0-9_-]*$/;
 const semantic=/^[a-z][a-z0-9_]*$/;
 const classes=['measured','supported','illustrative'];
@@ -15,14 +15,14 @@ export function validateStageRecord(stage,options={}){
  if(!obj(a)||!Number.isFinite(a.minDays)||!Number.isFinite(a.maxDays)||a.minDays<0)fail('INVALID_AGE_RANGE','nonnegative finite ages required');
  else if(a.minDays>=a.maxDays)fail('AGE_RANGE_NOT_ASCENDING','ascending ages required');
  }
- const known=options.knownStructures==null?null:new Set(options.knownStructures),seen=new Set();
+ const known=options.knownStructures==null?null:new Set(options.knownStructures),seen=new Map();
  if(!Array.isArray(stage.structures))fail('MISSING_STRUCTURES','array required');
  else {
  if(!stage.structures.length)warnings.push({code:'NO_STRUCTURES',message:'no structures'});
  for(const s of stage.structures){
  if(!obj(s)){fail('INVALID_STRUCTURE','object required');continue;}
  if(typeof s.semanticName!=='string'||!semantic.test(s.semanticName))fail('MISSING_STRUCTURE_NAME','valid semantic name required');
- else {if(known&&!known.has(s.semanticName))fail('UNKNOWN_STRUCTURE',s.semanticName);if(seen.has(s.semanticName))fail('DUPLICATE_STRUCTURE',s.semanticName);seen.add(s.semanticName);}
+ else {if(known&&!known.has(s.semanticName))fail('UNKNOWN_STRUCTURE',s.semanticName);if(seen.has(s.semanticName)){fail('DUPLICATE_STRUCTURE',s.semanticName);if(seen.get(s.semanticName)!==s.presence)fail('CONTRADICTORY_PRESENCE',s.semanticName);}else seen.set(s.semanticName,s.presence);}
  if(!['present','absent','emerging'].includes(s.presence))fail('INVALID_PRESENCE','invalid presence');
  if(!classes.includes(s.evidenceClass)||!(options.allowedEvidenceClasses??classes).includes(s.evidenceClass))fail('INVALID_EVIDENCE_CLASS','invalid evidence class');
  }}
@@ -52,7 +52,7 @@ export function validateDevelopmentalStages(stages,options={}){
  for(const s of stages)if(Array.isArray(s?.transitions))for(const t of s.transitions){
  if(typeof t!=='string')continue;
  if(!names.has(t))fail('UNKNOWN_TRANSITION_TARGET',t,s.stageName);
- else if(options.forwardOnly===true&&names.get(t).order<=s.order)fail('NON_FORWARD_TRANSITION',t,s.stageName);
+ else if(names.get(t).order<=s.order){fail(t===s.stageName?'SELF_TRANSITION':'BACKWARD_TRANSITION',t,s.stageName);if(options.forwardOnly===true)fail('NON_FORWARD_TRANSITION',t,s.stageName);}
  }
  return report();
 }
