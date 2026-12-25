@@ -15,7 +15,7 @@
         }
       },
       "notes": "Branching density and depth scale procedurally by developmental stage.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Standard dicot taproot morphology reference (placeholder — replace with project citation)",
@@ -57,7 +57,7 @@
         }
       },
       "notes": "Rendered via dedicated microscopic inspection view rather than whole-plant mesh.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Standard root epidermis histology reference (placeholder — replace with project citation)",
@@ -92,7 +92,7 @@
         }
       },
       "notes": "Supports cross-sectional cutaway for epidermis, cortex, vascular ring, and pith.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Standard herbaceous dicot stem anatomy reference (placeholder — replace with project citation)",
@@ -127,7 +127,7 @@
         }
       },
       "notes": "Transitions from opposite to alternate phyllotaxis during pre-flower.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Botanical phyllotaxis and branching geometry reference (placeholder — replace with project citation)",
@@ -160,7 +160,7 @@
         }
       },
       "notes": "Leaflet count and blade width vary across genotype and nodal position.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Palmate leaf morphology reference (placeholder — replace with project citation)",
@@ -195,7 +195,7 @@
         }
       },
       "notes": "Procedural tooth profile requires comparison against pressed specimen scans.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Leaf margin morphology reference (placeholder — replace with project citation)",
@@ -229,7 +229,7 @@
         }
       },
       "notes": "Secondary veins terminate cleanly at marginal teeth.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Craspedodromous venation reference (placeholder — replace with project citation)",
@@ -263,7 +263,7 @@
         }
       },
       "notes": "Adaxial groove geometry needs verification on close-up views.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Petiole attachment anatomy reference (placeholder — replace with project citation)",
@@ -297,7 +297,7 @@
         }
       },
       "notes": "Positioned in pairs flanking the petiole base at each node.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Cannabis nodal morphology reference (placeholder — replace with project citation)",
@@ -337,7 +337,7 @@
         }
       },
       "notes": "Includes internal ovule cutaway for cross-sectional inspection.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Pistillate inflorescence anatomy reference (placeholder — replace with project citation)",
@@ -377,7 +377,7 @@
         }
       },
       "notes": "Pollen grain detail is routed to the microscopic inspection view.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Staminate flower and palynology reference (placeholder — replace with project citation)",
@@ -415,7 +415,7 @@
         }
       },
       "notes": "Cross-section displays pericarp, testa, cotyledons, and radicle.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Seed coat and embryo morphology reference (placeholder — replace with project citation)",
@@ -447,7 +447,7 @@
         }
       },
       "notes": "Tunica-corpus zonation is represented schematically for educational clarity.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Shoot apical meristem (SAM) histology reference (placeholder — replace with project citation)",
@@ -487,14 +487,13 @@
           "unit": "um"
         }
       },
-      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison.",
-      "reviewStatus": "approved",
+      "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Head maturation is shown clear to cloudy to amber in the microscope view; proportions need specimen comparison. Published microscopy supports the three glandular morphologies and floral differentiation, not the exact modeled height or head diameter ranges. Both numerical ranges remain provisional; color progression is illustrative, not a validated maturity indicator.",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
-          "citation": "Cannabis glandular trichome morphology reference (placeholder — replace with project citation)",
+          "citation": "Livingston et al. (2020). Cannabis glandular trichomes alter morphology and metabolite content during flower maturation. The Plant Journal 101:37–56. doi:10.1111/tpj.14516 (Figures 1, 3, 4).",
           "supports": [
             "geometry",
-            "dimensions",
             "microscopy",
             "development"
           ]
@@ -529,7 +528,7 @@
         }
       },
       "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Rendered in the microscope view at 10 um per unit; density and distribution are not claimed.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Leaf stomatal anatomy reference (placeholder — replace with project citation)",
@@ -564,7 +563,7 @@
         }
       },
       "notes": "Drafted 2026-12-24 in the same schema as the supplied stubs. Bundle count in the stem cutaway is illustrative pending sectioned-specimen counts.",
-      "reviewStatus": "approved",
+      "reviewStatus": "unreviewed",
       "sources": [
         {
           "citation": "Herbaceous dicot vascular anatomy reference (placeholder — replace with project citation)",
