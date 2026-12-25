@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dtfseeds.com/atlas/schemas/anatomical-reference.schema.json",
+  "title": "Plant Atlas anatomical reference record",
+  "version": "1.0.0",
+  "type": "object",
+  "description": "Independent reference record. representationType is Batch-001 naming; evidenceTier is canonical registry naming. Mapping: measured-observation=measured, supported-representation=supported_representation, illustrative-approximation=illustrative_approximation. Null measurement means not measured; never invent values.",
+  "required": [
+    "semanticName",
+    "representationType",
+    "evidenceTier",
+    "measurements",
+    "limitations"
+  ],
+  "properties": {
+    "semanticName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonicalAnatomyId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ID from anatomy-registry-v1.json (32 structures) or null if none exists"
+    },
+    "canonicalEvidenceId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ID from evidence-registry-v1.json (16 entries) or null"
+    },
+    "representationType": {
+      "enum": [
+        "measured-observation",
+        "supported-representation",
+        "illustrative-approximation"
+      ]
+    },
+    "evidenceTier": {
+      "enum": [
+        "measured",
+        "supported_representation",
+        "illustrative_approximation"
+      ]
+    },
+    "coordinateSystem": {
+      "type": "object",
+      "properties": {
+        "units": {
+          "type": "string"
+        },
+        "axes": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "units"
+      ]
+    },
+    "measurements": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "typical": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "min",
+          "max",
+          "typical",
+          "unit"
+        ]
+      }
+    },
+    "stageAvailability": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "seed",
+          "germination",
+          "seedling",
+          "vegetative",
+          "pre_flower",
+          "flowering",
+          "senescence"
+        ]
+      }
+    },
+    "evidenceSources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "citation": {
+            "type": "string"
+          },
+          "supports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "citation"
+        ]
+      }
+    },
+    "license": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limitations": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}
