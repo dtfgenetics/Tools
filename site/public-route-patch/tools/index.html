@@ -182,6 +182,7 @@
     #expanded-tools .tool-search :focus-visible,.reference-card:focus-visible{outline:3px solid #26784a;outline-offset:3px}
     .reference-card{min-height:0;padding-block:12px}.reference-card .ref-icon{margin-bottom:8px}
     @media(max-width:700px){#expanded-tools .measure-panel{grid-template-columns:1fr!important}.reference-card{min-height:0}}
+    .primary-nav a,.quicknav a,.footer-links a{display:inline-flex;align-items:center;min-height:44px}.workflow-route a{min-height:44px}
 </style>
 </head>
 <body>
@@ -200,7 +201,7 @@
           <p class="eyebrow">DTF Cultivation Tools</p>
           <h1>Cultivation tools</h1>
           <p class="lede">Explore grow records, plant diagnostics, measurement utilities and scientific references.</p>
-          <div class="actions"><a class="button primary" href="/growlens/">Open GrowLens</a><a class="button" href="/thc-grow-doc/">Open Grow Doc</a><a class="button" href="#expanded-tools">Browse all tools</a></div>
+          <div class="actions"><a class="button primary" href="/growlens/">GrowLens — your grow journal</a><a class="button" href="/thc-grow-doc/">Grow Doc — something looks wrong</a><a class="button" href="#expanded-tools">Browse all tools</a></div>
 
         </div>
 
@@ -360,23 +361,23 @@
     '/terpene-atlas/':'terpene atlas monoterpene sesquiterpene aroma chemistry chemical structure evidence',
     '/science-labs/':'science labs interactive plant biology experimental learning physiology anatomy microscopy',
     '/water-quality-lab/':'water report source water tap well municipal ro alkalinity hardness calcium magnesium sodium chloride ions lab chemistry',
-    '/fertigation-lab/':'fertilizer nutrients feed recipe salts stock solution nutrient mix source water elemental ppm ec formulation',
+    '/fertigation-lab/':'food feeding fertilizer nutrients feed recipe salts stock solution nutrient mix source water elemental ppm ec formulation',
     '/dryback-lab/':'irrigation dryback runoff drainage vwc substrate moisture crop steering shot field capacity root ec sensor',
     '/substrate-calculator/':'media substrate soil coco peat perlite container pot volume bags blend mix',
     '/dilution-calculator/':'dilution dilute concentrate stock c1v1 solution mixing ratio',
     '/unit-converter/':'convert conversion celsius fahrenheit liters gallons centimeters inches ec microsiemens airflow cfm',
     '/environment-control/':'environment room climate temperature humidity vpd co2 leaf temperature light root zone stress sensor',
-    '/dew-point/':'dew point condensation surface moisture mold humidity leaf temperature',
+    '/dew-point/':'dew point condensation surface moisture mold mould humidity leaf temperature',
     '/co2-ventilation/':'ventilation airflow fan exhaust intake cfm ach air changes co2 room volume',
     '/photoperiod-planner/':'photoperiod light schedule timer sunrise sunset dawn dusk flowering hours daylength solar',
     '/root-zone-temperature/':'root zone roots temperature probe irrigation solution ec sensor substrate',
     '/ppfd-chart/':'ppfd par epar dli light map heatmap quantum sensor canopy photon fixture lighting',
-    '/ipm-scout/':'ipm pest pests bugs insects mites thrips fungus disease scout scouting trap counts plant health',
+    '/ipm-scout/':'sick plant mold mould ipm pest pests bugs insects mites thrips fungus disease scout scouting trap counts plant health',
     '/dry-cure-lab/':'dry cure drying curing harvest postharvest water activity humidity dew point storage weight loss',
-    '/grow-planner/':'grow plan calendar lifecycle schedule seedling veg vegetative flower flowering harvest dates crop',
-    '/plant-growth-tracker/':'growth plant height nodes canopy branches morphology phenotype measurements trend',
+    '/grow-planner/':'clone clones germinate germination seed seeds harvesting grow plan calendar lifecycle schedule seedling veg vegetative flower flowering harvest dates crop',
+    '/plant-growth-tracker/':'clone clones growth plant height nodes canopy branches morphology phenotype measurements trend',
     '/breeder-pedigree/':'breeding breeder genetics lineage pedigree genealogy parents cross generations selection phenotype',
-    '/thc-grow-doc/':'diagnosis diagnose symptoms yellow leaves spots deficiency toxicity pest disease photo plant health problem'
+    '/thc-grow-doc/':'sick plant mold mould diagnosis diagnose symptoms yellow leaves spots deficiency toxicity pest disease photo plant health problem'
   };
   const cards=groups.flatMap(group=>[...group.querySelectorAll('.measure-panel article')].map((card,order)=>{
     const link=card.querySelector('a[href]'),href=link?.getAttribute('href')||'',title=(card.querySelector('strong')?.textContent||'').trim();

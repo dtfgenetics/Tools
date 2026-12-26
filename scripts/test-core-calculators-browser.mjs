@@ -23,7 +23,7 @@ const cases = [
   {route:'plant-growth-tracker', values:{h1:'',h2:20,gdays:5,nodes1:2,nodes2:7}, results:{growthOut:/Enter a valid growth interval/}},
   {route:'ph-meter', values:{bufferObserved:7.15}, results:{bufferCheckOut:/\+0\.15 pH/}},
   {route:'tds-meter', values:{ec:2,ppm:1250}, results:{tdsout:/\b1000\b/,ecout:/2\.50 mS\/cm/}},
-  {route:'ppfd-chart', values:{ppfd:500,hours:10}, results:{readingOut:/^500 .* PPFD\s+18\.0 mol.*DLI \(estimated for steady light\)$/s,firstReadingGuide:/PAR meter.*Phone options.*not give a calibrated reading/}},
+  {route:'ppfd-chart', values:{ppfd:500,hours:10}, results:{readingOut:/^500 .* PPFD\s+18\.0 mol.*DLI \(estimated for steady light\)\s+What this means: PPFD is how strong the light is right now/s,firstReadingGuide:/PAR meter.*Phone options.*not give a calibrated reading/}},
   {route:'ppfd-chart', values:{ppfd:0,hours:12}, results:{readingOut:/^0 .* PPFD\s+0\.0 mol.*estimated for steady light/s}},
   {route:'dilution-calculator', values:{c1:100,c2:25,v2:10}, results:{dilOut:/2\.500 .*stock/,diluentOut:/7\.500 .*diluent/}},
   {route:'dew-point', values:{air:20,rh:100,surface:18}, results:{dewOut:/20\.0 °C dew point.*Condensation physically possible now/s}},

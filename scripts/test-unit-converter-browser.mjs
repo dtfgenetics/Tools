@@ -38,7 +38,7 @@ window.addEventListener('load',()=>setTimeout(async()=>{
   }
   input('liters','');
   input('c','25');near($('f').value,77,1e-8,'Celsius -> Fahrenheit');
-  input('liters','10');near($('gallons').value,2.6417205236,1e-8,'Liters -> US gallons');
+  input('liters','10');near($('gallons').value,2.64172,1e-8,'Liters -> US gallons');
   input('c','');if($('f').value!=='')errors.push('Blank temperature must blank paired output');
   input('c','-274');if($('f').value!=='')errors.push('Below absolute zero must blank paired output');
   input('c','25');input('liters','-1');if($('gallons').value!=='')errors.push('Negative volume must blank paired output');

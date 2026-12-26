@@ -22,7 +22,8 @@ for(const value of ['', ' ', null, undefined, true, false, [], {}, NaN, Infinity
  assert.equal(parseLightValue(value,0,3000),null);
  assert.equal(calculateSurveyLight({ppfd:value,hours:12}).dli,null);
 }
-for(const hours of ['',null,true,[],0,25])assert.equal(calculateSurveyLight({ppfd:500,hours}).dli,null);
+for(const hours of ['',null,true,[],25])assert.equal(calculateSurveyLight({ppfd:500,hours}).dli,null);
+near(calculateSurveyLight({ppfd:500,hours:0}).dli,0);
 near(calculateSurveyLight({ppfd:0,hours:12}).dli,0);
 near(calculateSurveyLight({ppfd:'500',hours:'12'}).dli,21.6);
 const selected=calculateSurveyLight({ppfd:700,hours:24,lightPattern:'variable',schedule:[{ppfd:300,hours:1},{ppfd:700,hours:10},{ppfd:300,hours:1}]});
