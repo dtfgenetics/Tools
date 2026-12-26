@@ -1,6 +1,6 @@
 // atlas-visual-assets-v1.mjs — visual slot loader. Refuses unapproved/disabled slots.
-// Plates ship as .png.b64 text payloads (binary cannot be snapshot-pushed);
-// runtime tries the materialized PNG first, falls back to decoding the payload.
+// Plates ship as .webp.b64 text payloads (binary cannot be snapshot-pushed);
+// runtime tries the materialized WebP first, falls back to decoding the payload.
 export const VISUAL_BASE_PATH = './assets/';
 export function getApprovedVisuals(manifest, structureId = null) {
   return (manifest?.slots ?? []).filter((s) => {
@@ -20,7 +20,8 @@ async function decodePayload(url, fetchFn) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+  const type = url.endsWith('.webp.b64') ? 'image/webp' : url.endsWith('.png.b64') ? 'image/png' : 'application/octet-stream';
+  return URL.createObjectURL(new Blob([bytes], { type }));
 }
 export function renderVisualSlotCard(slot, doc = globalThis.document, content = null, basePath = VISUAL_BASE_PATH) {
   if (!slot || slot.approvalStatus !== 'approved' || slot.enabled !== true) return null;
