@@ -23,7 +23,7 @@ jobs:
           php -v
           php -l pedigree-studio/wordpress/dtf-pedigree-storage/dtf-pedigree-storage.php
           php pedigree-studio/wordpress/storage-test.php
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Browser dependencies
