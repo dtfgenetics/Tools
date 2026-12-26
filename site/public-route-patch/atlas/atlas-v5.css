@@ -693,4 +693,4 @@ html[data-plant-atlas-automated-browser="true"] .specimen-plaque{display:none}
 .atlas-learning-panel{position:relative;border:1px solid var(--line,#ccc);border-radius:16px;padding:16px;margin:16px 0;background:var(--panel,#fff);color:inherit;max-height:80vh;overflow:auto}
 .atlas-learning-panel img{max-width:100%;height:auto;border-radius:12px}
 .atlas-panel-close{min-height:44px;min-width:44px;float:right}
-@media (max-width:820px){.atlas-learning-panel{position:fixed;left:0;right:0;bottom:0;z-index:60;margin:0;border-radius:20px 20px 0 0;max-height:62vh;box-shadow:0 -8px 32px rgba(0,0,0,.35)}}
+@media (max-width:820px){.atlas-learning-panel{position:sticky;bottom:0;z-index:20;margin:0;border-radius:20px 20px 0 0;max-height:55vh;box-shadow:0 -8px 32px rgba(0,0,0,.35)}}
