@@ -6,6 +6,12 @@
 // Patterns are illustrative surface suggestion (veins, ridges, lenticels,
 // bract scales, seed mottling), not measured microanatomy. THREE is passed
 // in so this module stays importable and testable in Node.
+//
+// Base colours are baked from Donald-approved Plant Atlas plates (see
+// PHOTO_PALETTE + scripts/bake-atlas-photo-palette.py). The plates are
+// photorealistic generated imagery (manifest isPhotograph=false), not
+// photographs: sampling their palette makes the specimen match the
+// plates, it does not make the specimen photoreal — it stays stylized.
 
 export const PBR_SURFACES = Object.freeze([
   'leaf_upper', 'leaf_lower', 'stem', 'root', 'bract', 'stigma', 'trichome', 'seed',
@@ -62,6 +68,28 @@ export function leafVeinField(u, v) {
   return clamp01(Math.max(midrib, lateral * 0.85));
 }
 
+
+// Photo-palette bake (2026-12-26): median RGB at 15/50/85th luminance
+// percentiles of hue-filtered pixels from the approved slots listed.
+// Reproduce with scripts/bake-atlas-photo-palette.py.
+export const PHOTO_PALETTE = Object.freeze({
+  leaf_upper: { slots: ['ATLAS-REF-002', 'DEV-004'], deep: [0.231, 0.322, 0.165], mid: [0.357, 0.447, 0.271], bright: [0.522, 0.588, 0.388] },
+  leaf_lower: { slots: ['ATLAS-REF-002', 'DEV-004'], deep: [0.231, 0.322, 0.165], mid: [0.357, 0.447, 0.271], bright: [0.522, 0.588, 0.388] },
+  stem: { slots: ['ANA-002', 'ANA-014'], deep: [0.282, 0.337, 0.141], mid: [0.373, 0.424, 0.227], bright: [0.537, 0.6, 0.349] },
+  root: { slots: ['ATLAS-REF-003', 'ANA-013'], deep: [0.42, 0.329, 0.235], mid: [0.533, 0.486, 0.42], bright: [0.8, 0.686, 0.529] },
+  bract: { slots: ['ATLAS-REF-004', 'ANA-005'], deep: [0.149, 0.22, 0.051], mid: [0.318, 0.38, 0.176], bright: [0.486, 0.537, 0.357] },
+  stigma: { slots: ['ANA-005', 'ANA-015'], deep: [0.506, 0.475, 0.404], mid: [0.733, 0.733, 0.706], bright: [0.835, 0.835, 0.816] },
+  trichome: { slots: ['MIC-002', 'ATLAS-REF-004'], deep: [0.537, 0.569, 0.424], mid: [0.596, 0.62, 0.51], bright: [0.745, 0.749, 0.678] },
+  seed: { slots: ['DEV-001', 'DEV-007'], deep: [0.318, 0.267, 0.196], mid: [0.451, 0.388, 0.325], bright: [0.784, 0.722, 0.569] },
+});
+// Plate colours are lit-scene colours; darken + saturate for albedo use
+// under ACES tone mapping and the specimen's key/fill/rim lighting.
+function photoStop(surface, stop, scale = 1, saturation = 1.3) {
+  const c = PHOTO_PALETTE[surface][stop];
+  const grey = (c[0] + c[1] + c[2]) / 3;
+  return c.map((x) => clamp01((grey + (x - grey) * saturation) * scale));
+}
+
 const SURFACE_DEFS = {
   leaf_upper: { rough: [0.52, 0.78], heightScale: 1.6 },
   leaf_lower: { rough: [0.62, 0.86], heightScale: 2.0 },
@@ -99,42 +127,43 @@ function baseColorAt(surface, u, v, seed, senescence, pre = null) {
   switch (surface) {
     case 'leaf_upper': case 'leaf_lower': {
       const lower = surface === 'leaf_lower';
-      const deep = lower ? [0.24, 0.42, 0.2] : [0.07, 0.26, 0.1];
-      const bright = lower ? [0.45, 0.62, 0.34] : [0.2, 0.48, 0.18];
+      const deep = photoStop(surface, 'deep', lower ? 0.95 : 0.55);
+      const bright = photoStop(surface, 'bright', lower ? 1.0 : 0.85);
       let c = mix3(deep, bright, clamp01(v * 0.65 + n * 0.55));
       const vein = pre?.vein ?? leafVeinField(u, v);
-      c = mix3(c, lower ? [0.66, 0.76, 0.5] : [0.42, 0.62, 0.34], vein * (lower ? 0.6 : 0.34));
+      c = mix3(c, photoStop(surface, 'bright', lower ? 1.15 : 0.95), vein * (lower ? 0.6 : 0.34));
       const margin = Math.pow(Math.abs(u - 0.5) * 2, 3);
       c = mix3(c, [0.05, 0.18, 0.07], margin * 0.35);
       if (senescence > 0) c = mix3(c, [0.72, 0.62, 0.28], senescence * (0.35 + margin * 0.5));
       return c;
     }
     case 'stem': {
-      let c = mix3([0.2, 0.32, 0.16], [0.42, 0.52, 0.3], clamp01(n * 0.8 + Math.sin(u * Math.PI * 2 * 9) * 0.12 + 0.1));
+      let c = mix3(photoStop('stem', 'deep', 0.7), photoStop('stem', 'bright', 0.9), clamp01(n * 0.8 + Math.sin(u * Math.PI * 2 * 9) * 0.12 + 0.1));
       if (fine > 0.93) c = mix3(c, [0.85, 0.82, 0.66], 0.6); // lenticel flecks
       return c;
     }
     case 'root': {
-      let c = mix3([0.52, 0.4, 0.27], [0.78, 0.68, 0.52], clamp01(u * 0.5 + n * 0.6));
+      let c = mix3(photoStop('root', 'deep', 0.95), photoStop('root', 'bright', 0.95), clamp01(u * 0.5 + n * 0.6));
       if (fine > 0.9) c = mix3(c, [0.5, 0.4, 0.28], 0.45);
       return c;
     }
     case 'bract': {
-      let c = mix3([0.13, 0.3, 0.12], [0.4, 0.56, 0.27], clamp01(v * 0.55 + n * 0.5));
+      let c = mix3(photoStop('bract', 'deep', 0.8), photoStop('bract', 'bright', 0.9), clamp01(v * 0.55 + n * 0.5));
       c = mix3(c, [0.78, 0.84, 0.58], (pre?.vein ?? leafVeinField(u, v)) * 0.3);
       if (fine > 0.96) c = mix3(c, [0.96, 0.97, 0.88], 0.55); // resin sparkle flecks
       if (senescence > 0) c = mix3(c, [0.66, 0.58, 0.3], senescence * 0.3);
       return c;
     }
     case 'stigma': {
-      const c = mix3([0.96, 0.88, 0.74], [0.9, 0.62, 0.38], clamp01(v * 0.7 + n * 0.35));
+      const warm = mix3([0.96, 0.88, 0.74], [0.9, 0.62, 0.38], clamp01(v * 0.7 + n * 0.35));
+      const c = mix3(warm, photoStop('stigma', 'bright', 1.05, 1.1), 0.3);
       return mix3(c, [1, 0.96, 0.88], Math.max(0, Math.sin(u * Math.PI * 2 * 48)) * 0.18);
     }
-    case 'trichome': return mix3([0.94, 0.96, 0.9], [1, 1, 0.97], n);
+    case 'trichome': return mix3(photoStop('trichome', 'bright', 1.12, 1.1), [1, 1, 0.97], n * 0.7);
     case 'seed': {
       const mottle = fbm(u, v, seed + 11, 3);
-      let c = mix3([0.32, 0.24, 0.16], [0.58, 0.46, 0.32], clamp01(mottle * 1.2));
-      if (mottle > 0.62) c = mix3(c, [0.72, 0.62, 0.46], 0.55); // pale pericarp patches
+      let c = mix3(photoStop('seed', 'deep', 0.9), photoStop('seed', 'mid', 1.05), clamp01(mottle * 1.2));
+      if (mottle > 0.62) c = mix3(c, photoStop('seed', 'bright', 0.95), 0.55); // pale pericarp patches
       const stripe = Math.exp(-Math.pow((u - 0.5) * 14, 2));
       return mix3(c, [0.8, 0.7, 0.52], stripe * 0.35);
     }

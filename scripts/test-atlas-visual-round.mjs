@@ -4,7 +4,7 @@
 // Mesh checks run when three is resolvable (ATLAS_THREE_PATH), else NOT RUN.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TEXTURE_PLAN, PBR_SURFACES, leafVeinField, pbrHeightAt, fbm } from '../site/public-route-patch/atlas/atlas-pbr-textures-v1.mjs';
+import { TEXTURE_PLAN, PBR_SURFACES, PHOTO_PALETTE, leafVeinField, pbrHeightAt, fbm } from '../site/public-route-patch/atlas/atlas-pbr-textures-v1.mjs';
 import { resolveGenes, serratedLeafletGeometry, specimenManifest, createSpecimen, countDrawCalls, getSelectableMeshes } from '../site/public-route-patch/atlas/atlas-specimen-generator-v1.mjs';
 import { buildPanelModel, RELATED_STRUCTURES } from '../site/public-route-patch/atlas/atlas-learning-panel-v1.mjs';
 import { evidenceIdForHotspot } from '../site/public-route-patch/atlas/atlas-specimen-controller-v1.js';
@@ -14,6 +14,26 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 
 // 26-map plan: 8 surfaces x baseColor/normal/roughness + 2 translucency.
 assert.equal(TEXTURE_PLAN.length, 26);
+// Photo-palette bake: every surface traces to approved manifest slots,
+// stops ordered deep<mid<bright, green surfaces actually green-dominant.
+{
+  const man = JSON.parse(read('assets/atlas-visual-manifest-v1.json'));
+  const approved = new Set(man.slots.filter((x) => x.approvalStatus === 'approved' && x.enabled).map((x) => x.slotId));
+  const lum = (c) => c[0] + c[1] + c[2];
+  for (const surface of PBR_SURFACES) {
+    const pal = PHOTO_PALETTE[surface];
+    assert.ok(pal && pal.slots.length >= 2, `${surface} palette provenance`);
+    for (const slot of pal.slots) assert.ok(approved.has(slot), `${surface} slot ${slot} approved+enabled`);
+    assert.ok(lum(pal.deep) < lum(pal.mid) && lum(pal.mid) < lum(pal.bright), `${surface} stops ordered`);
+    for (const stop of ['deep', 'mid', 'bright']) {
+      assert.ok(pal[stop].every((x) => x >= 0 && x <= 1), `${surface}.${stop} in range`);
+    }
+  }
+  for (const surface of ['leaf_upper', 'stem', 'bract']) {
+    assert.ok(PHOTO_PALETTE[surface].mid[1] > PHOTO_PALETTE[surface].mid[0], `${surface} green-dominant`);
+  }
+  console.log('photo palette: 8 surfaces baked from approved plates, provenance verified');
+}
 assert.equal(PBR_SURFACES.length, 8);
 for (const s of PBR_SURFACES) {
   assert.deepEqual(TEXTURE_PLAN.filter((m) => m.surface === s).map((m) => m.channel).slice(0, 3),
