@@ -26,16 +26,30 @@ export function verify(reportPath) {
   for (const s of manifest.slots) {
     if (s.approvalStatus==='approved' && s.enabled) approved++;
     const buf = Buffer.from(readFileSync(`${dir}${s.payloadFile}`,'utf8'),'base64');
-    if (signature(buf)!=='png') errors.push(`${s.slotId}: payload is not PNG`);
+    if (signature(buf)!=='webp') errors.push(`${s.slotId}: payload is not WebP`);
     if (createHash('sha256').update(buf).digest('hex')!==s.sha256) errors.push(`${s.slotId}: sha256 mismatch`);
+    if (buf.length!==s.bytes) errors.push(`${s.slotId}: bytes mismatch`);
     if (existsSync(`${dir}${s.fileName}`)) {
-      const png=readFileSync(`${dir}${s.fileName}`);
-      if (signature(png)!=='png') errors.push(`${s.slotId}: materialized file not PNG`);
-    } else warnings.push(`${s.slotId}: PNG not materialized in repo (payload only; binary push blocked)`);
+      const webp=readFileSync(`${dir}${s.fileName}`);
+      if (signature(webp)!=='webp') errors.push(`${s.slotId}: materialized file not WebP`);
+      if (createHash('sha256').update(webp).digest('hex')!==s.sha256) errors.push(`${s.slotId}: materialized sha256 mismatch`);
+    } else warnings.push(`${s.slotId}: WebP not materialized in repo (payload only; binary push blocked)`);
+  }
+  // Superseded alternates: provenance only, must stay disabled; verify PNG
+  // payload hash when present, warn (not error) when only the record exists.
+  let superseded=0;
+  for (const a of manifest.supersededAlternates ?? []) {
+    superseded++;
+    if (a.approvalStatus!=='superseded' || a.enabled!==false) errors.push(`${a.slotId}: alternate ${a.fileName} is not superseded+disabled`);
+    if (existsSync(`${dir}${a.payloadFile}`)) {
+      const buf = Buffer.from(readFileSync(`${dir}${a.payloadFile}`,'utf8'),'base64');
+      if (signature(buf)!=='png') errors.push(`${a.slotId}: alternate payload is not PNG`);
+      if (createHash('sha256').update(buf).digest('hex')!==a.sha256) errors.push(`${a.slotId}: alternate sha256 mismatch`);
+    } else warnings.push(`${a.slotId}: alternate payload ${a.payloadFile} not in repo (record only)`);
   }
   const pbrPresent = PBR_SLOTS.filter(slot => existsSync(`${dir}pbr/${slot}.png`) || existsSync(`${dir}${slot}.png`));
   const result = { valid: errors.length===0, errors, warnings,
-    manifest: { slots: manifest.slots.length, approvedEnabled: approved },
+    manifest: { slots: manifest.slots.length, approvedEnabled: approved, supersededAlternates: superseded },
     pbr: { target: 26, present: pbrPresent.length, missing: PBR_SLOTS.filter(s=>!pbrPresent.includes(s)) },
     reconciliationTotals: report?.totals ?? null };
   return result;
