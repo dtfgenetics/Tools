@@ -1,6 +1,7 @@
 // Per-structure expanded learning panel: click structure -> plate, definition,
 // function, representation (marker vs modeled), evidence tier/citations, lesson link.
 import { getApprovedVisuals, renderVisualSlotCard } from './atlas-visual-assets-v1.mjs';
+import { structureInfo } from './atlas-structure-info-v1.mjs';
 import { normalizeContext, stageLabel, contextToSearch } from './atlas-specimen-context-v1.mjs';
 export const REPRESENTATION_LABELS = {
   'direct-3d': 'Modeled in 3D (illustrative geometry, not a scan)',
@@ -49,7 +50,7 @@ export function mountLearningPanel(host, { loadJSON, evidenceIdFor, context = nu
     return data;
   })();
   let showToken = 0;
-  async function show(id) {
+  async function show(id) { lastFocus = document.activeElement;
     const token = ++showToken;
     await ready;
     if (token !== showToken) return null;
@@ -58,16 +59,19 @@ export function mountLearningPanel(host, { loadJSON, evidenceIdFor, context = nu
     if (!m) { host.hidden = true; return null; }
     host.replaceChildren();
     const close = document.createElement('button');
-    close.type = 'button'; close.className = 'atlas-panel-close'; close.textContent = 'Close';
+    close.type = 'button'; close.className = 'atlas-panel-close'; close.textContent = '×';
     close.setAttribute('aria-label', 'Close learning panel');
     close.addEventListener('click', () => { host.hidden = true; lastFocus?.focus?.(); });
-    const h = document.createElement('h3'); h.textContent = m.label;
-    const detail = document.createElement('p'); detail.className = 'atlas-panel-detail'; detail.textContent = m.detail ?? '';
-    const copy = document.createElement('p'); copy.textContent = m.copy ?? '';
+    const info = structureInfo(m.id);
+    const h = document.createElement('h3'); h.textContent = info?.title ?? m.label;
+    const detail = document.createElement('p'); detail.className = 'atlas-panel-detail'; detail.textContent = info?.summary ?? m.detail ?? '';
+    const copy = document.createElement('p'); copy.textContent = info?.overview ?? m.copy ?? '';
+    const when = document.createElement('p'); when.className = 'atlas-panel-when';
+    when.textContent = info ? `When you see it: ${info.whenYouSeeIt}` : '';
     const rep = document.createElement('p'); rep.className = 'atlas-panel-representation';
     rep.textContent = m.representationLabel + (m.limitation ? ` ${m.limitation}` : '');
     const stage = document.createElement('p'); stage.className = 'atlas-panel-stage'; stage.textContent = m.stageNote;
-    host.append(close, h, detail, copy, stage, rep);
+    host.append(close, h, detail, copy, when, stage, rep);
     if (m.plate) {
       const card = renderVisualSlotCard(m.plate, document, data.content.plates?.[m.plate.slotId], '/atlas/assets/'); // payloadFile kept: plates ship as .png.b64, card decodes on PNG 404
       if (card) host.appendChild(card);
