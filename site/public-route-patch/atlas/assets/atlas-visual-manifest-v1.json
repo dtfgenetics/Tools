@@ -4594,6 +4594,108 @@
     "timelapseFrame": 3
    },
    "evidenceTier": "illustrative_approximation"
+  },
+  {
+   "slotId": "ATLAS-REF-007",
+   "role": "primary-candidate",
+   "medium": "photorealistic-generated-imagery",
+   "isPhotograph": false,
+   "isCalibratedMicroscopy": false,
+   "scaleClaim": "none",
+   "fileName": "ATLAS-REF-WHOLE-PLANT-ROOTS-WHITE-V01.webp",
+   "title": "Whole plant exposed roots, white background (primary plate candidate / model reference)",
+   "structureIds": [
+    "inflorescence-axis",
+    "flower-anatomy",
+    "leaf-module",
+    "stem-vascular",
+    "nodes-branching",
+    "root-crown",
+    "root-system",
+    "lateral-root",
+    "fine-roots",
+    "bract",
+    "stigma"
+   ],
+   "evidenceIds": [
+    "root_system",
+    "leaves",
+    "flower_female"
+   ],
+   "alt": "Photorealistic generated imagery of a whole flowering female cannabis plant with exposed roots on a white background. Not a photograph; no scale is claimed.",
+   "approvalStatus": "approved",
+   "enabled": true,
+   "approvedBy": "Donald",
+   "approvedAt": "2026-12-27",
+   "widthPx": 1024,
+   "heightPx": 1536,
+   "dpiMetadata": null,
+   "sourceDpi": 72,
+   "note": "Donald-supplied 2026-12-27, good visual model reference; photorealistic generated imagery, not a photograph, no scale claimed. Marker coordinates measured by eye /1000 for plate-explorer integration; glass plate remains default until Donald switches.",
+   "uploadFileName": "1000026749_8_ktmz.png",
+   "sourceSha256": "d63d9289ad130607499a1d3813b586fc48be55c0d3ce5511e2cbf9238a1038ef",
+   "sha256": "5a0d8323e3284a84f851a41df7dddeca135003665e9586163e77533cfa739356",
+   "bytes": 175364,
+   "payloadFile": "ATLAS-REF-WHOLE-PLANT-ROOTS-WHITE-V01.webp.b64",
+   "payloadNote": "Base64 payload; decode materializes WebP, sha256 must match.",
+   "pngFileName": "ATLAS-REF-WHOLE-PLANT-ROOTS-WHITE-V01.png",
+   "pngSha256": "937eb2a138fc0c45fec2e64b19969252f237e43e3e8056efd8ce271885d585c7",
+   "pngBytes": 1236147,
+   "encoding": "webp-q88",
+   "visualVerification": "Whole plant, cola, branches, stem, exposed taproot/laterals verified by eye; markers placed on structures.",
+   "tags": {
+    "modelReference": true,
+    "primaryPlateCandidate": true,
+    "markers": [
+     {
+      "structureId": "inflorescence-axis",
+      "x": 498,
+      "y": 85
+     },
+     {
+      "structureId": "flower-anatomy",
+      "x": 820,
+      "y": 345
+     },
+     {
+      "structureId": "leaf-module",
+      "x": 205,
+      "y": 505
+     },
+     {
+      "structureId": "stem-vascular",
+      "x": 498,
+      "y": 470
+     },
+     {
+      "structureId": "nodes-branching",
+      "x": 498,
+      "y": 665
+     },
+     {
+      "structureId": "root-crown",
+      "x": 498,
+      "y": 705
+     },
+     {
+      "structureId": "root-system",
+      "x": 498,
+      "y": 830
+     },
+     {
+      "structureId": "lateral-root",
+      "x": 498,
+      "y": 905
+     }
+    ],
+    "sexes": [
+     "female"
+    ],
+    "stages": [
+     "flowering"
+    ]
+   },
+   "evidenceTier": "illustrative_approximation"
   }
  ],
  "supersededAlternates": [

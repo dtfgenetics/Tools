@@ -1605,6 +1605,22 @@
    "isPhotograph": false,
    "isCalibratedMicroscopy": false,
    "scaleClaim": "none"
+  },
+  "ATLAS-REF-007": {
+   "copy": "Photorealistic generated imagery of a whole flowering female cannabis plant with exposed roots on a white background. Not a photograph; no scale is claimed. Clean white-background silhouette for model reference and clickable plate candidate.",
+   "labels": [
+    "Top cola",
+    "Side flowers",
+    "Fan leaves",
+    "Stem and nodes",
+    "Exposed roots"
+   ],
+   "limits": "Generated imagery: not a photograph, proportions illustrative, not scientific review. Glass plate stays default until Donald switches.",
+   "tier": "illustrative_approximation",
+   "medium": "photorealistic-generated-imagery",
+   "isPhotograph": false,
+   "isCalibratedMicroscopy": false,
+   "scaleClaim": "none"
   }
  },
  "version": "1.0.0"

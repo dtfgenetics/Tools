@@ -6,8 +6,8 @@ import { getApprovedVisuals, renderVisualSlotCard } from '../site/public-route-p
 const dir = new URL('../site/public-route-patch/atlas/assets/', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('atlas-visual-manifest-v1.json', dir), 'utf8'));
 const approved = getApprovedVisuals(manifest);
-assert.equal(approved.length, 101, '54 prior + 47 Gemini crops = 101 approved+enabled');
-assert.equal(new Set(approved.map(s=>s.slotId)).size,101);
+assert.equal(approved.length, 102, '54 prior + 47 Gemini crops = 102 approved+enabled');
+assert.equal(new Set(approved.map(s=>s.slotId)).size,102);
 for (const s of approved) {
   assert.match(s.fileName, /^(ATLAS-REF|ANA|DEV|PHY|DIA|MIC)(-\d{3})?-[A-Z0-9-]+-V0[123]\.webp$/);
   assert.match(s.payloadFile, /\.webp\.b64$/); assert.equal(s.encoding, 'webp-q88');
@@ -47,11 +47,11 @@ for (const s of approved.filter(s=>s.medium==='photorealistic-generated-imagery'
   assert.equal(s.isCalibratedMicroscopy, false, `${s.slotId} not calibrated microscopy`);
   assert.equal(s.scaleClaim, 'none', `${s.slotId} no scale claim`);
 }
-console.log('atlas visual assets: 101 approved, hashes/WebP/IDs verified');
+console.log('atlas visual assets: 102 approved, hashes/WebP/IDs verified');
 // Plate content + structure filtering + href (wiring round)
 import { plateHrefForStructure } from '../site/public-route-patch/atlas/atlas-visual-assets-v1.mjs';
 const content = JSON.parse(readFileSync(new URL('../site/public-route-patch/atlas/data/atlas-plate-content-v1.json', import.meta.url),'utf8'));
-assert.equal(Object.keys(content.plates).length, 101, '101 content plates');
+assert.equal(Object.keys(content.plates).length, 102, '102 content plates');
 for (const s of approved) {
   const c = content.plates[s.slotId];
   assert.ok(c?.copy?.length > 40 && c.labels.length >= 4 && c.limits, `${s.slotId} content`);
