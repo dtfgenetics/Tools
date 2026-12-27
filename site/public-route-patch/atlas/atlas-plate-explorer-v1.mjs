@@ -154,7 +154,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
 }
 
 // Plate / 3D toggle: one clear choice, 44px, aria-pressed.
-export function mountViewToggle(toggleHost, plateHost, viewport) {
+export function mountViewToggle(toggleHost, plateHost, viewport, { initialPlate = true } = {}) {
   const doc = toggleHost.ownerDocument;
   const mk = (label, pressed) => {
     const b = doc.createElement('button');
@@ -170,12 +170,14 @@ export function mountViewToggle(toggleHost, plateHost, viewport) {
     if (viewport) viewport.hidden = plate;
     plateBtn.setAttribute('aria-pressed', plate ? 'true' : 'false');
     d3Btn.setAttribute('aria-pressed', plate ? 'false' : 'true');
+    if (!plate) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
     plateBtn.classList.toggle('is-on', plate);
     d3Btn.classList.toggle('is-on', !plate);
   };
   plateBtn.addEventListener('click', () => set(true));
   d3Btn.addEventListener('click', () => set(false));
-  set(true);
+  set(initialPlate);
+  if (!initialPlate) window.dispatchEvent(new Event('resize'));
   return { set };
 }
 export { RELATED_STRUCTURES, structureInfo };
