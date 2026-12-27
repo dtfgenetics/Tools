@@ -26,6 +26,7 @@ const index = readFileSync(new URL('index.html', atlas), 'utf8');
 for (const marker of ['data-plate-explorer', 'data-view-toggle', 'mountPlateExplorer', 'mountViewToggle', 'atlas-plate-explorer-v1.css'])
   assert.ok(index.includes(marker), `index wires ${marker}`);
 const css = readFileSync(new URL('atlas-plate-explorer-v1.css', atlas), 'utf8');
-assert.ok(css.includes('width:44px;height:44px'), '44px pin targets');
+assert.ok(css.includes('.plate-region{'), 'wire-map region targets');
+assert.ok(css.includes('min-height:44px'), '44px mode targets');
 assert.ok(css.includes('@media (max-width:820px)'), 'mobile layout');
 console.log(`atlas plate explorer: ${PLATE_HOTSPOTS.length} clickable markers verified`);
