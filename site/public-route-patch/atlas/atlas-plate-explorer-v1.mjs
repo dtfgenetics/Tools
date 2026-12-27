@@ -88,7 +88,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     return data;
   })();
   function journeyButton(id) {
-    const b = el('button', 'plate-related-btn', id ? 'Explore close-ups & lessons →' : 'Start guided tour · Roots to flowers →');
+    const b = el('button', 'plate-related-btn', id ? 'Explore close-ups & lessons →' : 'Open guided tour · Roots to flowers →');
     b.type = 'button';
     b.addEventListener('click', async () => {
       b.disabled = true;

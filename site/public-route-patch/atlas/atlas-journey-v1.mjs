@@ -551,13 +551,31 @@ const chapters=[
  ['Surface hairs',[29,30,31,32]],['Reproduction · comparison',[26,27,28]]
 ];
 export const order=chapters.flatMap(c=>c[1]);
+const checks=[
+ ['Which structure grows from a single root surface cell?', ['Lateral root','Root hair','Root cap'],1,4,'A root hair is an extension of one cell. A lateral root has many cells and its own tip.'],
+ ['Where would you look for an axillary bud?', ['Above the leaf stalk at a node','Halfway along an internode','Inside a leaf vein'],0,10,'The axil is the angle between the leaf stalk and stem. A bud here can become a side shoot.'],
+ ['Several blades converge on one stalk. What is each blade?', ['A stipule','A petiole','A leaflet'],2,14,'The leaflets together form one compound leaf. The petiole connects it to the shoot.'],
+ ['Which structure receives pollen?', ['Sugar leaf','Stigma','Bract'],1,24,'Stigmas receive pollen. A bract surrounds the flower and a sugar leaf is a small leaf.'],
+ ['Which feature best distinguishes a stalked gland from a pointed hair?', ['A rounded secretory head','Its green color','Its length alone'],0,29,'Look for the head above its stalk. Image magnification can make length misleading.'],
+ ['What surrounds the seed inside a cannabis achene?', ['A pollen grain','A root cap','A dry fruit wall'],2,28,'The ovary wall becomes the fruit wall. The seed develops inside it.']
+];
+const key='thc.atlas.study.v1';
+function readStudy(){
+ try{
+  const s=JSON.parse(localStorage.getItem(key));
+  if(order.includes(s?.last)&&Array.isArray(s.seen)&&Array.isArray(s.passed))
+    return {last:s.last,seen:order.filter(x=>s.seen.includes(x)),passed:checks.map((_,i)=>i).filter(x=>s.passed.includes(x))};
+ }catch{}
+ return {last:1,seen:[],passed:[]};
+}
 export function openJourney(doc,id){
  const d=doc.createElement('dialog');
  d.className='atlas-tour';
  d.setAttribute('aria-label','Plant anatomy lessons');
  doc.body.append(d);
  d.onclose=()=>d.remove();
- let n=starts[id]||1, stack=[], expanded=false;
+ const study=readStudy();
+ let n=starts[id]||study.last, stack=[], expanded=false;
  function visit(to){
    stack.push([n,d.querySelector('.more').open,d.scrollTop]);
    n=to;expanded=false;draw();
@@ -585,20 +603,62 @@ export function openJourney(doc,id){
    .atlas-tour summary{cursor:pointer;padding:12px 0;font-weight:bold}
    @media(max-width:640px){.atlas-tour .pair{display:block}.atlas-tour .large img{max-height:28dvh}.atlas-tour .bar{font-size:13px}}
    </style><div class="bar"><button class="back">← Back</button><b>${i+1} / 32</b><button class="exit">Plant map ×</button></div>
-   ${!stack.length && id==="preflower-site"?"<p>Compare the axillary bud below with the site where a flower may appear. This image does not confirm a preflower.</p>":""}${!stack.length && id==="root-crown"?"<p>Find the transition between the stem and the uppermost roots.</p>":""}<strong>${name}</strong><progress style="width:100%" value="${i+1}" max="32" aria-label="Lesson position"></progress>
+   ${!stack.length && id==="preflower-site"?"<p>Compare the axillary bud below with the site where a flower may appear. This image does not confirm a preflower.</p>":""}${!stack.length && id==="root-crown"?"<p>Find the transition between the stem and the uppermost roots.</p>":""}<div class="status" aria-live="polite"></div>
+   <select class="chapters" aria-label="Choose chapter" style="width:100%;min-height:44px;font:inherit;background:white;color:#174834;border-radius:10px;margin:6px 0"></select>
+   <button class="first">Chapter start</button> <button class="restart">First lesson</button><progress style="width:100%" value="${i+1}" max="32" aria-label="Lesson position"></progress>
    <div class="rail"></div><div class="pair"><button class="large"><img alt="${r.title}">Enlarge image ↗</button>
    <div aria-live="polite"><small>${r.source?'Microscopy · '+r.species:'Illustrative reconstruction'}</small>
    <h2>${r.title}</h2><p>${r.explanation}</p>
    <details class="more"><summary>Learn more</summary>${r.lesson}</details>
    <details><summary>Image credit & source</summary>${r.credit} · ${r.license}<p>${r.changes}</p>${r.source?'<a target="_blank" rel="noopener" href="'+r.source+'">Source</a> · <a target="_blank" rel="noopener" href="'+r.licenseUrl+'">License</a>':''}</details></div></div>
+   <details class="question" style="margin-bottom:14px;border-top:1px solid #aecab5"><summary></summary><p></p>
+   <div class="answers" style="display:flex;flex-wrap:wrap;gap:6px"></div><p class="feedback" role="status"></p><button class="review"></button></details>
    <button class="forward">${i===31?'Finish · Return to plant':'Next · '+slides[order[i+1]-1].title+' →'}</button>`;
    const q=s=>d.querySelector(s);
+   const ci=chapters.findIndex(c=>c[0]===name);
+   const [prompt,choices,answer,review,why]=checks[ci];
+   function save(){
+     study.last=n;
+     if(!study.seen.includes(n))study.seen.push(n);
+     let suffix='';
+     try{localStorage.setItem(key,JSON.stringify(study))}catch{suffix=' · This session only'}
+     q('.status').textContent=study.seen.length+' of 32 viewed · '+study.passed.length+' of 6 checks passed'+suffix;
+   }
+   save();
+   const menu=q('.chapters');
+   chapters.forEach(([title,list],j)=>{
+     const opt=doc.createElement('option');
+     opt.value=list[0];opt.textContent=(j+1)+'. '+title+' ('+list.filter(x=>study.seen.includes(x)).length+'/'+list.length+')';
+     opt.selected=ci===j;menu.append(opt);
+   });
+   menu.onchange=()=>visit(Number(menu.value));
+   q('.first').onclick=()=>visit(ids[0]);
+   q('.first').hidden=n===ids[0]||ci===0;
+   q('.restart').hidden=n===1;
+   q('.restart').onclick=()=>visit(1);
+   q('.question summary').textContent='Chapter check'+(study.passed.includes(ci)?' ✓':'');
+   q('.question').open=n===ids.at(-1);
+   q('.question p').textContent=prompt;
+   choices.forEach((choice,j)=>{
+     const btn=doc.createElement('button');btn.textContent=choice;
+     btn.onclick=()=>{
+       const right=j===answer;
+       if(right&&!study.passed.includes(ci))study.passed.push(ci);
+       if(right)q('.question summary').textContent='Chapter check ✓';
+       q('.feedback').textContent=(right?'Correct. ':'Try again. ')+why;
+       save();
+     };
+     q('.answers').append(btn);
+   });
+   q('.review').textContent='Review · '+slides[review-1].title;
+   q('.review').onclick=()=>visit(review);
+
    q('.back').onclick=back;q('.exit').onclick=()=>d.close();
    q('.forward').onclick=()=>i===31?d.close():visit(order[i+1]);
    q('.more').open=expanded;
    q('.more').ontoggle=e=>{if(e.target.isConnected)expanded=e.target.open};
    q('.large img').src=r.pic;
-   q('.large img').onerror=()=>{q('.large').textContent='Image unavailable · Retry';q('.large').onclick=draw};
+   q('.large img').onerror=e=>{if(!e.target.isConnected)return;q('.large').textContent='Image unavailable · Retry';q('.large').onclick=draw};
    q('.large').onclick=()=>{
      const z=doc.createElement('dialog');
      z.style='width:94vw;max-height:92dvh;padding:8px';
