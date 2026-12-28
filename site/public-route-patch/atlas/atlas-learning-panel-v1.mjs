@@ -111,7 +111,7 @@ export function renderScienceSections(doc, m) {
   section('Development', m.science?.development);
   section('Function — What it does', m.function);
   // Plain heading for the existing where-to-look copy (no new facts).
-  if (m.whenYouSeeIt) section('What to look for', m.whenYouSeeIt);
+  if (m.whenYouSeeIt) section('What to look for — When you see it', m.whenYouSeeIt);
   section('Common identification mistakes', m.science?.mistakes);
   out.push(el('h4', 'atlas-panel-heading', 'Evidence — How sure are we?'));
   out.push(el('p', 'atlas-panel-evidence', m.evidenceEmpty
