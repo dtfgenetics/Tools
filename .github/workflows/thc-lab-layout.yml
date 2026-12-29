@@ -1,0 +1,19 @@
+name: THC Lab responsive layout
+on:
+  pull_request:
+    paths:
+      - 'site/public-route-patch/tools/index.html'
+      - 'scripts/test-thc-lab-layout.mjs'
+      - '.github/workflows/thc-lab-layout.yml'
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npm install --no-save --package-lock=false --ignore-scripts puppeteer-core@24.20.0
+      - run: node scripts/test-thc-lab-layout.mjs
