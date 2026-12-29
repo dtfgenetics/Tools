@@ -149,7 +149,8 @@ export function configureSpecimenRenderer(THREE, renderer, { mobile = false } = 
 export function createSpecimenLighting(THREE, { shadows = true } = {}) {
   const group = new THREE.Group();
   group.name = 'SpecimenLighting';
-  group.add(new THREE.HemisphereLight(0xfff3d9, 0x24402a, 1.5));
+  // Olive-leaning ground bounce to sit closer to the specimen plate.
+  group.add(new THREE.HemisphereLight(0xfff3d9, 0x33402a, 1.5));
   const key = new THREE.DirectionalLight(0xffe9c4, 3.6);
   key.position.set(3.2, 5.5, 3.6);
   key.castShadow = shadows;
@@ -174,15 +175,17 @@ export function serratedLeafletGeometry(THREE, teeth = 12) {
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= rows; i += 1) {
     const t = i / rows;
-    const envelope = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.04))), 0.72) * (1 - t * 0.18);
-    const tooth = i % 2 === 0 ? 1 : 0.78; // sawtooth margin
+    // Lanceolate envelope matching the renderer: widest near 38% from the
+    // base, long tapering tip, deep sawtooth margin.
+    const envelope = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.72))), 0.8) * (1 - t * 0.18);
+    const tooth = i % 2 === 0 ? 1 : 0.7; // sawtooth margin
     for (const u of cols) {
       const edge = Math.abs(u) === 1;
       const half = 0.5 * envelope * (edge ? tooth : 1);
       const x = u * half;
       const y = t + (edge && i % 2 === 0 ? 0.012 : 0); // teeth angle toward tip
       const z = -Math.abs(u) * 0.055 * envelope + (u === 0 ? 0.018 : 0)
-        + Math.sin(Math.PI * t) * 0.03 - t * t * 0.16;
+        + Math.sin(Math.PI * t) * 0.025 - t * t * t * 0.1;
       positions.push(x, y, z);
       uvs.push((u + 1) / 2, t);
     }
@@ -322,6 +325,19 @@ export function createSpecimen(THREE, input = {}) {
   applyWindShader(mats.bract, 0.006, 0.002, windTime);
   applyWindShader(mats.stigma, 0.01, 0.005, windTime);
   applyWindShader(mats.stem, 0.003, 0.001, windTime);
+  // Per-leaflet tint variants (near-white multipliers, shared maps): real
+  // canopies are never one flat green. Clones need the wind shader reapplied
+  // because Material.clone() does not carry onBeforeCompile.
+  const tintVariants = (base, tints) => tints.map(([r, g, b]) => {
+    if (r === 1 && g === 1 && b === 1) return base;
+    const m = base.clone();
+    m.color = new THREE.Color(r, g, b);
+    applyWindShader(m, 0.014, 0.006, windTime);
+    return m;
+  });
+  // Slight olive shift toward the plate specimen (still stylized).
+  const leafTints = tintVariants(mats.leaf, [[0.96, 1, 0.86], [0.86, 0.96, 0.74], [0.94, 1, 0.8], [0.8, 0.9, 0.68]]);
+  const leafLowerTints = tintVariants(mats.leafLower, [[1, 1, 1], [0.9, 0.98, 0.85], [0.95, 1, 0.9]]);
 
   const add = (id, mesh, representation) => {
     mesh.name = id; mesh.userData.structureId = id;
@@ -363,13 +379,20 @@ export function createSpecimen(THREE, input = {}) {
       const a = (i / laterals) * Math.PI * 2 + rand() * 0.5, len = (0.5 + rand() * 0.65) * w.root;
       const y0 = -0.08 - rand() * depth * 0.45;
       const end = [Math.cos(a) * len, y0 - 0.38 * w.root, Math.sin(a) * len];
-      tube('lateral-root', [[0, y0, 0], [end[0] * 0.5, y0 - 0.14, end[2] * 0.5], end], 0.024, mats.root, undefined, { taper: 0.25 });
+      // Roots wander: perpendicular offsets + sag, never straight spokes.
+      const px = -Math.sin(a), pz = Math.cos(a), wob = (rand() - 0.5) * 0.16;
+      tube('lateral-root', [[0, y0, 0],
+        [end[0] * 0.32 + px * wob, y0 - 0.1 - rand() * 0.06, end[2] * 0.32 + pz * wob],
+        [end[0] * 0.68 - px * wob * 0.7, end[1] + 0.1, end[2] * 0.68 - pz * wob * 0.7],
+        end], 0.024, mats.root, undefined, { taper: 0.25, segments: Math.round(10 * detail) });
       ball('root-tip', end, 0.017, mats.root, [0.8, 1.6, 0.8]);
       for (let j = 0; j < Math.round(4 * detail); j += 1) {
         const fa = a + (rand() - 0.5) * 1.2, fl = len * (0.3 + rand() * 0.35);
-        tube('fine-roots', [end, [end[0] + Math.cos(fa) * fl * 0.5, end[1] - 0.1, end[2] + Math.sin(fa) * fl * 0.5],
+        const fw = (rand() - 0.5) * 0.08;
+        tube('fine-roots', [end,
+          [end[0] + Math.cos(fa) * fl * 0.45 - Math.sin(fa) * fw, end[1] - 0.08, end[2] + Math.sin(fa) * fl * 0.45 + Math.cos(fa) * fw],
           [end[0] + Math.cos(fa) * fl, end[1] - 0.24 * w.root, end[2] + Math.sin(fa) * fl]],
-        0.008, mats.root, undefined, { taper: 0.2, segments: 6, radial: 5 });
+        0.008, mats.root, undefined, { taper: 0.2, segments: 7, radial: 5 });
       }
     }
   }
@@ -419,7 +442,8 @@ export function createSpecimen(THREE, input = {}) {
     for (let j = 0; j < count; j += 1) {
       const off = j - (count - 1) / 2;
       const len = (0.78 - Math.abs(off) * 0.1) * scale * genes.spread;
-      const m = new THREE.Mesh(leafletGeo, j % 3 === 2 ? mats.leafLower : mats.leaf);
+      const tints = j % 3 === 2 ? leafLowerTints : leafTints;
+      const m = new THREE.Mesh(leafletGeo, tints[Math.floor(rand() * tints.length)]);
       const id = j === Math.floor(count / 2) ? 'leaflet' : 'leaf-module';
       m.name = id; m.userData.structureId = id; m.userData.representation = 'modeled';
       m.userData.gltfExtras = { structureId: id, representation: 'modeled' };
@@ -427,6 +451,7 @@ export function createSpecimen(THREE, input = {}) {
       m.scale.set(0.23 * genes.leafletWidth * len, len, len);
       m.rotation.z = off * 0.36;
       m.rotation.x = (rand() - 0.5) * 0.14;
+      m.rotation.y = (rand() - 0.5) * 0.22; // leaflet twist, no two alike
       fan.add(m);
     }
     return tip;
@@ -534,21 +559,31 @@ export function createSpecimen(THREE, input = {}) {
         triHeads.push(dummy.matrix.clone());
       }
     }
-    const instanced = (id, geo, mat, xf, rep) => {
+    const instanced = (id, geo, mat, xf, rep, tintSpread = 0) => {
       if (!xf.length) return null;
       const m = new THREE.InstancedMesh(geo, mat, xf.length);
       xf.forEach((matrix, i) => m.setMatrixAt(i, matrix));
       m.instanceMatrix.needsUpdate = true;
+      if (tintSpread > 0 && m.setColorAt) {
+        // Per-instance tint: bracts/stigmas/trichomes vary organ to organ.
+        const c = new THREE.Color();
+        for (let i = 0; i < xf.length; i += 1) {
+          const v = 1 - rand() * tintSpread;
+          c.setRGB(v, Math.min(1, v * (0.97 + rand() * 0.05)), v * (0.9 + rand() * 0.1));
+          m.setColorAt(i, c);
+        }
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
       return add(id, m, rep);
     };
-    instanced('bract', bractGeometry(THREE), mats.bract, bractXf);
+    instanced('bract', bractGeometry(THREE), mats.bract, bractXf, undefined, 0.28);
     const stigmaGeo = ridgedTubeGeometry(THREE, [[0, 0, 0], [0.12, 0.5, 0.05], [0.34, 1, 0.14]], 0.045,
       { segments: 7, radial: 5, taper: 0.35 });
-    instanced('stigma', stigmaGeo, mats.stigma, stigmaXf);
-    instanced('reproductive-biology', bractGeometry(THREE, 7, 8), mats.sac, sacXf);
+    instanced('stigma', stigmaGeo, mats.stigma, stigmaXf, undefined, 0.22);
+    instanced('reproductive-biology', bractGeometry(THREE, 7, 8), mats.sac, sacXf, undefined, 0.2);
     instanced('reproductive-biology', new THREE.CylinderGeometry(0.006, 0.008, 0.3, 5), mats.stem, sacStalkXf);
     instanced('trichome-stalk', new THREE.CylinderGeometry(0.004, 0.006, 0.055, 5), mats.trichome, triStalks, 'approximate');
-    instanced('trichome-gland-head', new THREE.SphereGeometry(0.011, 10, 8), mats.trichome, triHeads, 'approximate');
+    instanced('trichome-gland-head', new THREE.SphereGeometry(0.011, 10, 8), mats.trichome, triHeads, 'approximate', 0.18);
     // Capitate-stalked subset: merged stalk+head silhouette, labelled proxy.
     const capXf = triHeads.filter((_, i) => i % 3 === 0);
     instanced('capitate-stalked-trichome', new THREE.SphereGeometry(0.014, 10, 8), mats.trichome,
