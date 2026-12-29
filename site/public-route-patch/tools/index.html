@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DTF Cultivation Tools | GrowLens, Grow Doc & Reference Tools</title>
+  <title>THC Lab | Teaching Healthy Cultivation | DTF Genetics</title>
   <meta name="description" content="Use DTF cultivation tools for grow records, diagnostics, water, irrigation, environment, lighting, IPM, harvest, planning, breeding, and plant science." />
   <meta name="robots" content="index,follow,max-image-preview:large" />
   <meta name="theme-color" content="#07170f" />
@@ -184,35 +184,89 @@
     @media(max-width:700px){#expanded-tools .measure-panel{grid-template-columns:1fr!important}.reference-card{min-height:0}}
     .primary-nav a,.quicknav a,.footer-links a{display:inline-flex;align-items:center;min-height:44px}.workflow-route a{min-height:44px}
 </style>
+<style id="thc-lab">
+body{--cream:#faf9f2;--ink:#0d2515}
+.lab-nav,.lab-nav nav,.lab-heading,.lab-quick{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.lab-nav{min-height:74px;position:relative;z-index:5}
+.lab-nav a,.lab-quick a,.lab-heading a,.lab-grid a{text-decoration:none}
+.lab-nav nav a{padding:12px 0;font-weight:650}
+.lab-nav [aria-current]{box-shadow:inset 0 -4px #91c700}
+.lab-brand{font:bold 28px Georgia,serif;letter-spacing:-1px}
+.lab-nav button{display:none}
+.lab-banner{background:#08260e;position:relative;isolation:isolate;overflow:hidden;color:white;padding:clamp(38px,5vw,80px) 0}
+.lab-banner:before,.lab-grid i{content:"";background-image:var(--lab-art);background-repeat:no-repeat}
+.lab-banner:before{position:absolute;inset:0 0 0 auto;width:min(100%,1200px);height:100%;background-size:100% 240%;background-position:right top;z-index:-2}
+.lab-banner:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#061e0b 0%,#061e0bd9 33%,transparent 78%);z-index:-1}
+.lab-banner small{font:700 clamp(11px,1.4vw,16px) system-ui;letter-spacing:.18em;color:#daf88c}
+.lab-banner h1{color:white;font:700 clamp(56px,8vw,104px)/1 Georgia,serif;letter-spacing:-.04em;margin:12px 0 26px}
+.lab-banner form{display:flex;background:white;border-radius:10px;max-width:560px;padding:3px}
+.lab-banner input{background:white;color:#12251a;min-width:0;flex:1;padding:0 12px;border:0;font:16px system-ui;border-radius:8px}
+.lab-banner button,.lab-nav button{background:#c8f451;border:0;color:#102610;border-radius:8px;min-width:50px;min-height:46px;cursor:pointer;font-weight:bold}
+.lab-quick{justify-content:start;flex-wrap:wrap;font-weight:600;margin-top:12px;gap:0 22px}
+.lab-quick a{padding:8px 0}
+.lab-heading h2{font:700 clamp(28px,4vw,54px) Georgia,serif;letter-spacing:-.04em;margin:28px 0}
+.lab-heading a,.lab-more summary{font-weight:bold}
+.lab-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.lab-grid a{display:flex;align-items:center;justify-content:space-between;padding:18px 8px 18px 18px;background:#fffdf8;border:1px solid #c7c9bd;border-radius:14px}
+.lab-grid strong{font-size:clamp(18px,1.85vw,28px);line-height:1.15;letter-spacing:-.04em}
+.lab-grid span{width:56%}
+.lab-grid small{display:block;color:#47564c;font-size:15px;line-height:1.35;margin-top:8px}
+.lab-grid span:after{content:"↗";display:block;margin-top:14px}
+.lab-grid i{width:44%;aspect-ratio:1.28;background-size:300% 384%;mix-blend-mode:multiply}
+.lab-grid a:hover{border-color:#21632c;box-shadow:0 4px 16px #0a41141c}
+.lab-nav a:hover,.lab-quick a:hover,.lab-heading a:hover{text-decoration:underline}
+.lab-more{margin:26px auto}
+.lab-more>summary{padding:18px;cursor:pointer;border:1px solid #c6cbbb;border-radius:12px;background:white}
+.lab-more:target>summary{border-color:green}
+body :focus-visible{outline:3px solid #e38d19;outline-offset:3px}
+@media(max-width:980px){
+.lab-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.lab-nav button{display:block}
+.lab-nav nav{display:none;position:absolute;top:100%;background:#faf9f2;width:100%;padding:16px;box-shadow:0 14px 20px #0002}
+.lab-nav button[aria-expanded=true]+nav{display:grid;gap:0}
+}
+@media(max-width:640px){
+.lab-nav{min-height:62px}.lab-brand{font-size:23px}
+.lab-banner:before{width:145%;right:-18%}.lab-banner small{display:block;max-width:190px}
+.lab-quick{justify-content:space-between;font-size:clamp(12px,3.6vw,15px);gap:4px}
+.lab-banner{padding:32px 0 16px}.lab-banner input{padding:0 6px}
+.lab-grid a{flex-direction:column-reverse;padding:10px 5px 16px;justify-content:end;text-align:center}
+.lab-grid span{width:100%}.lab-grid strong{font-size:clamp(16px,4.6vw,22px)}
+.lab-grid small,.lab-grid span:after{display:none}.lab-grid i{width:94%;max-width:180px}
+.lab-heading{gap:4px}.lab-heading a{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.lab-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;padding:14px 0}.lab-links a{padding:14px;background:white;border-radius:10px}#lesson-results{display:block;overflow-wrap:anywhere;font-weight:bold}@media(max-width:1160px) and (min-width:981px){.lab-grid strong{font-size:17px}}.lab-grid strong{overflow-wrap:anywhere}body{--lab-art:url("./thc-lab.webp")}</style>
 </head>
 <body>
   <!-- dtf-tools-v4: visual hierarchy aligned with the DTF WordPress V3 presentation -->
-  <header class="site-header">
-    <div class="site-header-inner">
-      <a class="brand" href="/" aria-label="DTF Genetics home">DTF Genetics <span>Dream the Future</span></a>
-      <nav class="primary-nav" aria-label="Primary navigation"><a href="/">Home</a><a href="/seeds/">Seeds</a><a href="/learn/">Learn</a><a href="/courses/">Courses</a><a aria-current="page" href="/tools/">Tools</a><a href="/games/">Games</a><a href="/community/">Community</a></nav>
-    </div>
-  </header>
+  <header class="lab-nav wrap"><a class="lab-brand" href="/">DTF Genetics</a><button id="lab-menu" aria-controls="lab-nav" aria-expanded="false">Menu</button><nav id="lab-nav" aria-label="Primary"><a href="/">Home</a><a href="/tools/" aria-current="page">THC Lab</a><a href="/games/">Games</a><a href="/seeds/">Genetics</a><a href="/community/">Community</a></nav></header>
+<main>
+<section class="lab-banner"><div class="wrap">
+<small>TEACHING HEALTHY CULTIVATION</small>
+<h1>THC Lab</h1>
+<form role="search" action="/" method="get" id="lab-query"><input type="search" name="s" placeholder="Search lessons, tools and labs" aria-label="Search lessons, tools and labs" maxlength="120" required><button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button></form>
+<div class="lab-quick"><a href="/vpd-chart/">VPD calculator</a><a href="/atlas/">Plant Atlas</a><a href="/thc-grow-doc/">Grow Doc</a></div></div></section>
+<div class="wrap">
+<div class="lab-heading"><h2>Explore the lab</h2><a href="#expanded-tools">All tools ↗</a></div>
+<div class="lab-grid"><a href="/learn/encyclopedia/"><span><strong>Encyclopedia</strong><small>Browse by topic</small></span><i aria-hidden="true" style="background-position:0% 59%"></i></a>
+<a href="/courses/"><span><strong>Academy</strong><small>Courses & certificates</small></span><i aria-hidden="true" style="background-position:50% 59%"></i></a>
+<a href="#calculators"><span><strong>Calculators</strong><small>VPD, DLI & more</small></span><i aria-hidden="true" style="background-position:100% 59%"></i></a>
+<a href="/thc-grow-doc/"><span><strong>Diagnostics</strong><small>Open Grow Doc</small></span><i aria-hidden="true" style="background-position:0% 98%"></i></a>
+<a href="#labs"><span><strong>Interactive Labs</strong><small>Run simulations</small></span><i aria-hidden="true" style="background-position:50% 98%"></i></a>
+<a href="#atlases"><span><strong>Atlases</strong><small>Plants & terpenes</small></span><i aria-hidden="true" style="background-position:100% 98%"></i></a></div>
+<details class="lab-more" id="calculators"><summary>Calculators</summary><div class="lab-links"><a href="/vpd-chart/">VPD Chart & Simulator ↗</a><a href="/ppfd-chart/">PPFD / DLI Light Lab ↗</a><a href="/ph-meter/">pH Meter ↗</a><a href="/tds-meter/">TDS / EC Meter ↗</a><a href="/substrate-calculator/">Substrate & Container Calculator ↗</a><a href="/dilution-calculator/">Solution Dilution Calculator ↗</a><a href="/unit-converter/">Cultivation Unit Converter ↗</a><a href="/dew-point/">Dew Point & Condensation Lab ↗</a><a href="/co2-ventilation/">Ventilation & CO₂ Reference ↗</a><a href="/photoperiod-planner/">Photoperiod & Lighting Schedule ↗</a><a href="/root-zone-temperature/">Root-Zone Temperature Reference ↗</a><a href="/grow-planner/">Grow Cycle Planner ↗</a></div></details>
+<details class="lab-more" id="labs"><summary>Interactive Labs</summary><div class="lab-links"><a href="/science-labs/">Science Labs ↗</a><a href="/water-quality-lab/">Water Quality Lab ↗</a><a href="/fertigation-lab/">Fertigation Lab ↗</a><a href="/dryback-lab/">Irrigation & Dryback Lab ↗</a><a href="/environment-control/">Environmental Control Center ↗</a><a href="/ipm-scout/">IPM Scout ↗</a><a href="/dry-cure-lab/">Dry & Cure Lab ↗</a><a href="/plant-growth-tracker/">Plant Growth Tracker ↗</a><a href="/growlens/">THC GrowLens ↗</a><a href="/breeder-pedigree/">DTF Breeding & Pedigree Builder ↗</a></div></details>
+<details class="lab-more" id="atlases"><summary>Atlases</summary><div class="lab-links"><a href="/atlas/">Plant Atlas ↗</a><a href="/terpene-atlas/">Terpene Atlas ↗</a></div></details>
+</div>
+<details id="directory" class="lab-more"><summary class="wrap">All tools & filters</summary>
 
-  <main>
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow">DTF Cultivation Tools</p>
-          <h1>Cultivation tools</h1>
-          <p class="lede">Explore grow records, plant diagnostics, measurement utilities and scientific references.</p>
-          <div class="actions"><a class="button primary" href="/growlens/">GrowLens — your grow journal</a><a class="button" href="/thc-grow-doc/">Grow Doc — something looks wrong</a><a class="button" href="#expanded-tools">Browse all tools</a></div>
-
-        </div>
-
-      </div>
-    </section>
 
     <div class="wrap quickbar"><nav class="quicknav" aria-label="Tool shortcuts"><a href="#expanded-tools">All tools</a><a href="#choose-tool">Featured apps</a><a href="#task-workflows">Choose by task</a><a href="#workflow">How it works</a><a href="#measure">Measure</a><a href="#diagnose">Diagnose</a></nav></div>
 
     <section class="section" id="expanded-tools">
       <div class="wrap">
-        <div class="section-heading"><div><p class="eyebrow">THC Tool Suite</p><h2>Find a tool</h2></div><p>Browse the full toolbox by task: water and irrigation, environment and light, plant health, lifecycle, and genetics. Start with GrowLens or Grow Doc if you are not sure which tool you need.</p></div><div class="tool-search"><div><label for="toolSearch">Find a tool</label><input id="toolSearch" type="search" placeholder="Try: how much light, pH, yellow leaves…" autocomplete="off" aria-describedby="toolSearchHelp toolSearchStatus"><div id="toolCategoryControls" class="tool-category-controls tool-hidden"><label for="toolCategory">Browse by category</label><select id="toolCategory" aria-describedby="toolSearchStatus"><option value="">All categories</option><option value="records">Records &amp; plant science</option><option value="water">Water, nutrition &amp; irrigation</option><option value="environment">Environment &amp; light</option><option value="health">Plant health, lifecycle &amp; genetics</option></select></div><p id="toolSearchHelp" class="muted" style="font-size:.85rem;margin:6px 0 0">Choose a category, search by name, or combine both. Press Enter to open the best match, Escape to clear text, or / to focus search.</p></div><div><div id="toolSearchStatus" class="tool-search-status" aria-live="polite">Tool count updates automatically</div><div class="actions"><a id="toolSearchBest" class="button primary tool-hidden">Open best match</a><button id="toolSearchReset" class="button tool-hidden" type="button">Reset filters</button></div></div></div><div id="toolSearchEmpty" class="tool-hidden" role="status" style="padding:20px;margin-bottom:18px;background:var(--paper);border:1px solid var(--line);border-radius:14px"><strong>No tools matched that search.</strong><p>Try a broader subject or choose All categories.</p></div>
+        <div class="section-heading"><div><p class="eyebrow">THC Tool Suite</p><h2>Find a tool</h2><a id="lesson-results" href="/learn/encyclopedia/">Browse the encyclopedia ↗</a></div><p>Browse the full toolbox by task: water and irrigation, environment and light, plant health, lifecycle, and genetics. Start with GrowLens or Grow Doc if you are not sure which tool you need.</p></div><div class="tool-search"><div><label for="toolSearch">Find a tool</label><input id="toolSearch" type="search" placeholder="Try: how much light, pH, yellow leaves…" autocomplete="off" aria-describedby="toolSearchHelp toolSearchStatus"><div id="toolCategoryControls" class="tool-category-controls tool-hidden"><label for="toolCategory">Browse by category</label><select id="toolCategory" aria-describedby="toolSearchStatus"><option value="">All categories</option><option value="records">Records &amp; plant science</option><option value="water">Water, nutrition &amp; irrigation</option><option value="environment">Environment &amp; light</option><option value="health">Plant health, lifecycle &amp; genetics</option></select></div><p id="toolSearchHelp" class="muted" style="font-size:.85rem;margin:6px 0 0">Choose a category, search by name, or combine both. Press Enter to open the best match, Escape to clear text, or / to focus search.</p></div><div><div id="toolSearchStatus" class="tool-search-status" aria-live="polite">Tool count updates automatically</div><div class="actions"><a id="toolSearchBest" class="button primary tool-hidden">Open best match</a><button id="toolSearchReset" class="button tool-hidden" type="button">Reset filters</button></div></div></div><div id="toolSearchEmpty" class="tool-hidden" role="status" style="padding:20px;margin-bottom:18px;background:var(--paper);border:1px solid var(--line);border-radius:14px"><strong>No tools matched that search.</strong><p>Try a broader subject or choose All categories.</p></div>
         <details class="tool-group" data-tool-category="records" open><summary>Records & plant science</summary><div class="measure-panel">
         <article><strong>THC GrowLens</strong><p>Open your grow journal, observation history and plant records.</p><a class="text-link" href="/growlens/">Open GrowLens →</a></article>
         <article><strong>Plant Atlas</strong><p>Explore interactive plant anatomy and structure.</p><a class="text-link" href="/atlas/">Open Plant Atlas →</a></article></div></details>
@@ -245,7 +299,7 @@
       </div>
     </section>
 
-    <section class="section" id="choose-tool">
+    </details><details class="lab-more"><summary class="wrap">Featured applications & field guides</summary><section class="section" id="choose-tool">
       <div class="wrap">
         <div class="section-heading"><div><p class="eyebrow">Choose by job</p><h2>Featured applications</h2></div><p>GrowLens and Grow Doc are the two primary workflows. The Plant Atlas, Terpene Atlas, pH, TDS/EC, VPD and lighting references support those workflows without competing for the same job.</p></div>
         <div class="tool-chooser">
@@ -332,9 +386,9 @@
     <section class="section soft">
       <div class="wrap"><div class="community-callout"><div><p class="eyebrow">Questions need context</p><h3>Bring the record with you.</h3><p>When asking the community for plant-health help, include whole-plant photos, close-ups, plant stage, medium or system, irrigation information, environment and relevant measurements when available.</p></div><div class="actions"><a class="button primary" href="https://discord.gg/ZzYTUWKKW" target="_blank" rel="noopener noreferrer">Join Discord</a><a class="button" href="/community/">Community page</a></div></div></div>
     </section>
-  </main>
+  </details></main>
 
-  <footer><div class="footer-inner"><div><a class="brand" href="/">DTF Genetics <span>Dream the Future</span></a><p>Documented genetics, Teaching Healthy Cultivation, practical grow tools, original games, and community projects in one home.</p></div><div class="footer-links"><strong>Explore</strong><a href="/seeds/">Seeds</a><a href="/learn/">Learn</a><a href="/tools/">Tools</a><a href="/games/">Games</a><a href="/community/">Community</a></div><div class="footer-links"><strong>Learn & connect</strong><a href="/courses/">Courses</a><a href="/learn/start-here/">Start Here</a><a href="/learn/infographics/">Visual Library</a><a href="/contact/">Contact</a><a href="https://discord.gg/ZzYTUWKKW" target="_blank" rel="noopener noreferrer">Discord</a></div><div class="copyright">© 2026 DTF Genetics · Dream the Future · Adults only. Follow applicable local laws.</div></div></footer>
+  <footer><div class="footer-inner"><div><a class="brand" href="/">DTF Genetics <span>Dream the Future</span></a><p>Documented genetics, Teaching Healthy Cultivation, practical grow tools, original games, and community projects in one home.</p></div><div class="footer-links"><strong>Explore</strong><a href="/seeds/">Genetics</a><a href="/learn/">Learn</a><a href="/tools/">Tools</a><a href="/games/">Games</a><a href="/community/">Community</a></div><div class="footer-links"><strong>Learn & connect</strong><a href="/courses/">Courses</a><a href="/learn/start-here/">Start Here</a><a href="/learn/infographics/">Visual Library</a><a href="/contact/">Contact</a><a href="https://discord.gg/ZzYTUWKKW" target="_blank" rel="noopener noreferrer">Discord</a></div><div class="copyright">© 2026 DTF Genetics · Dream the Future · Adults only. Follow applicable local laws.</div></div></footer>
 <script>
 (()=>{
   const input=document.getElementById('toolSearch');
@@ -488,5 +542,40 @@
   if(category&&categoryControls){category.addEventListener('change',apply);categoryControls.classList.toggle('tool-hidden',false);}
   apply();
 })();
+</script><script>
+(()=>{
+const menu=document.getElementById('lab-menu');
+menu.addEventListener('click',()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true')));
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){menu.setAttribute('aria-expanded','false');menu.focus()}
+ if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,textarea,select')&&!e.target.isContentEditable)document.getElementById('directory').open=true;
+},true);
+function reveal(hash){
+ const node=document.getElementById(hash.slice(1));
+ if(!node)return;
+ for(let el=node;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+ node.scrollIntoView();
+}
+window.addEventListener('hashchange',()=>reveal(location.hash));
+document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>reveal(link.hash)));
+if(location.hash)reveal(location.hash);
+const form=document.getElementById('lab-query');
+form.addEventListener('submit',event=>{
+ const term=form.elements.s.value.trim();
+ if(!term)return;
+ event.preventDefault();
+ const input=document.getElementById('toolSearch');
+ const category=document.getElementById('toolCategory');
+ if(category)category.value='';
+ input.value=term;
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ const more=document.getElementById('lesson-results');
+ more.href='/?s='+encodeURIComponent(term);
+ more.textContent='Search the site for “'+term+'” ↗';
+ reveal('#expanded-tools');
+ input.focus({preventScroll:true});
+});
+})();
 </script></body>
 </html>
+
