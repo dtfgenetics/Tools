@@ -72,7 +72,7 @@ export const SEXES = {
 // open its learning panel. Ids are hotspot ids from hotspots-v4.json.
 export const CONCEPTS = [
   { id: 'photosynthesis', label: 'Photosynthesis — leaves making food',
-    structures: ['leaf-module', 'leaflet', 'leaf-blade', 'stomatal-surface', 'petiole'],
+    structures: ['leaf-module', 'leaflet', 'leaf-blade', 'leaf-margin', 'stomatal-surface', 'petiole'],
     copy: 'Fan leaves capture light; stomata trade CO₂ for water vapour, and petioles hold each blade in the light while connecting it to the stem.' },
   { id: 'water-transport', label: 'Water transport — roots to leaves',
     structures: ['root-system', 'fine-roots', 'root-tip', 'xylem-pathway', 'stem-vascular', 'leaf-venation'],
@@ -81,7 +81,7 @@ export const CONCEPTS = [
     structures: ['leaf-module', 'phloem-pathway', 'stem-vascular', 'axillary-bud', 'flower-anatomy'],
     copy: 'Leaves are sources of sugar; phloem redistributes it to sinks — growing buds, roots and flowers — wherever the plant is building.' },
   { id: 'reproduction', label: 'Reproduction — flowers to seed',
-    structures: ['preflower-site', 'pistillate-flower', 'bract', 'stigma', 'ovary-ovule', 'trichomes-resin'],
+    structures: ['preflower-site', 'pistillate-flower', 'bract', 'stigma', 'ovary-ovule', 'inflorescence-axis', 'reproductive-biology', 'trichomes-resin'],
     copy: 'Sex shows first at preflower sites. On females, stigmas catch pollen for the ovule inside each bract; fertilisation starts seed development.' },
   { id: 'growth-branching', label: 'Growth & branching — nodes and buds',
     structures: ['apical-meristem', 'axillary-bud', 'nodes-branching', 'internode', 'stem-vascular'],
@@ -92,6 +92,9 @@ export const CONCEPTS = [
   { id: 'roots-uptake', label: 'Roots & uptake',
     structures: ['root-system', 'root-crown', 'lateral-root', 'fine-roots', 'root-tip'],
     copy: 'The root crown anchors stem to root; lateral and fine roots explore the soil, and growing root tips do most of the absorbing.' },
+  { id: 'genetics-environment', label: 'Genetics × environment — same plant, different look',
+    structures: ['leaf-module', 'leaflet', 'internode', 'flower-anatomy'],
+    copy: 'Genes set the range and the environment pushes the plant inside it: cold can bring purple colour, low light stretches internodes, drought yellows leaves. The gallery pictures for these parts include generated environment comparisons — illustrative, not measured trials.' },
   { id: 'lifecycle', label: 'Lifecycle — seed to senescence',
     structures: ['apical-meristem', 'leaf-module', 'preflower-site', 'flower-anatomy', 'ovary-ovule'],
     copy: 'One annual cycle: seed, sprout, seedling, vegetative growth, pre-flower, flowering, senescence. Press play on the timelapse to watch the stages change.' },

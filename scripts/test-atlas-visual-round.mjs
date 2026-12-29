@@ -84,14 +84,17 @@ assert.ok(css.includes('.atlas-panel-related-btn{min-height:48px'));
 assert.ok(css.includes('.filter,.atlas-tree-actions button{min-height:44px}'));
 assert.ok(!/\.atlas-learning-panel\{[^}]*position:(sticky|fixed)/.test(css.slice(css.indexOf('/* Learning panel'))));
 const panel = read('atlas-learning-panel-v1.mjs');
-for (const heading of ['What it does', 'When you see it', 'Picture', 'How sure are we?', 'Related parts']) {
+for (const heading of ['What it does', 'When you see it', 'How sure are we?', 'Related parts']) {
   assert.ok(panel.includes(heading), `panel heading ${heading}`);
 }
-assert.ok(panel.includes('No approved picture for this part yet'));
+const gallery = read('atlas-structure-gallery-v1.mjs');
+assert.ok(panel.includes('renderStructureGallery'), 'panel shows close-up gallery');
+assert.ok(gallery.includes('Close-up pictures'), 'gallery heading');
+assert.ok(gallery.includes('No approved picture for this part yet'), 'honest empty gallery');
 const visualAssets = read('atlas-visual-assets-v1.mjs');
 assert.ok(visualAssets.indexOf("img.addEventListener('error'") < visualAssets.indexOf('img.src = `${basePath}${slot.fileName}`'),
   'plate payload fallback listener must be attached before img.src (404 race)');
-assert.ok(panel.includes('eager: true'), 'panel plate loads eagerly, not lazy below the fold');
+assert.ok(gallery.includes('eager: true'), 'gallery plate loads eagerly, not lazy below the fold');
 
 // Mesh contract when three is available.
 let meshNote = 'mesh contract NOT RUN (three not resolvable; set ATLAS_THREE_PATH)';

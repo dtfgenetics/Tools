@@ -149,7 +149,8 @@ export function configureSpecimenRenderer(THREE, renderer, { mobile = false } = 
 export function createSpecimenLighting(THREE, { shadows = true } = {}) {
   const group = new THREE.Group();
   group.name = 'SpecimenLighting';
-  group.add(new THREE.HemisphereLight(0xfff3d9, 0x24402a, 1.5));
+  // Olive-leaning ground bounce to sit closer to the specimen plate.
+  group.add(new THREE.HemisphereLight(0xfff3d9, 0x33402a, 1.5));
   const key = new THREE.DirectionalLight(0xffe9c4, 3.6);
   key.position.set(3.2, 5.5, 3.6);
   key.castShadow = shadows;
@@ -174,15 +175,17 @@ export function serratedLeafletGeometry(THREE, teeth = 12) {
   const positions = [], uvs = [], indices = [];
   for (let i = 0; i <= rows; i += 1) {
     const t = i / rows;
-    const envelope = Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, t * 1.04))), 0.72) * (1 - t * 0.18);
-    const tooth = i % 2 === 0 ? 1 : 0.78; // sawtooth margin
+    // Lanceolate envelope matching the renderer: widest near 38% from the
+    // base, long tapering tip, deep sawtooth margin.
+    const envelope = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.72))), 0.8) * (1 - t * 0.18);
+    const tooth = i % 2 === 0 ? 1 : 0.7; // sawtooth margin
     for (const u of cols) {
       const edge = Math.abs(u) === 1;
       const half = 0.5 * envelope * (edge ? tooth : 1);
       const x = u * half;
       const y = t + (edge && i % 2 === 0 ? 0.012 : 0); // teeth angle toward tip
       const z = -Math.abs(u) * 0.055 * envelope + (u === 0 ? 0.018 : 0)
-        + Math.sin(Math.PI * t) * 0.03 - t * t * 0.16;
+        + Math.sin(Math.PI * t) * 0.025 - t * t * t * 0.1;
       positions.push(x, y, z);
       uvs.push((u + 1) / 2, t);
     }
@@ -332,7 +335,8 @@ export function createSpecimen(THREE, input = {}) {
     applyWindShader(m, 0.014, 0.006, windTime);
     return m;
   });
-  const leafTints = tintVariants(mats.leaf, [[1, 1, 1], [0.88, 0.97, 0.82], [0.97, 1, 0.88], [0.82, 0.92, 0.78]]);
+  // Slight olive shift toward the plate specimen (still stylized).
+  const leafTints = tintVariants(mats.leaf, [[0.96, 1, 0.86], [0.86, 0.96, 0.74], [0.94, 1, 0.8], [0.8, 0.9, 0.68]]);
   const leafLowerTints = tintVariants(mats.leafLower, [[1, 1, 1], [0.9, 0.98, 0.85], [0.95, 1, 0.9]]);
 
   const add = (id, mesh, representation) => {
