@@ -248,7 +248,7 @@ body :focus-visible{outline:3px solid #e38d19;outline-offset:3px}
 <form role="search" action="/" method="get" id="lab-query"><input type="search" name="s" placeholder="Search lessons, tools and labs" aria-label="Search lessons, tools and labs" maxlength="120" required><button aria-label="Search"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg></button></form>
 <div class="lab-quick"><a href="/vpd-chart/">VPD calculator</a><a href="/atlas/">Plant Atlas</a><a href="/thc-grow-doc/">Grow Doc</a></div></div></section>
 <div class="wrap">
-<div class="lab-heading"><h2>Explore the lab</h2><a href="#expanded-tools">All tools ↗</a></div>
+<div class="lab-heading"><h2>Explore the lab</h2><a href="#expanded-tools">Browse all tools ↗</a></div>
 <div class="lab-grid"><a href="/learn/encyclopedia/"><span><strong>Encyclopedia</strong><small>Browse by topic</small></span><i aria-hidden="true" style="background-position:0% 59%"></i></a>
 <a href="/courses/"><span><strong>Academy</strong><small>Courses & certificates</small></span><i aria-hidden="true" style="background-position:50% 59%"></i></a>
 <a href="#calculators"><span><strong>Calculators</strong><small>VPD, DLI & more</small></span><i aria-hidden="true" style="background-position:100% 59%"></i></a>
@@ -389,6 +389,41 @@ body :focus-visible{outline:3px solid #e38d19;outline-offset:3px}
   </details></main>
 
   <footer><div class="footer-inner"><div><a class="brand" href="/">DTF Genetics <span>Dream the Future</span></a><p>Documented genetics, Teaching Healthy Cultivation, practical grow tools, original games, and community projects in one home.</p></div><div class="footer-links"><strong>Explore</strong><a href="/seeds/">Genetics</a><a href="/learn/">Learn</a><a href="/tools/">Tools</a><a href="/games/">Games</a><a href="/community/">Community</a></div><div class="footer-links"><strong>Learn & connect</strong><a href="/courses/">Courses</a><a href="/learn/start-here/">Start Here</a><a href="/learn/infographics/">Visual Library</a><a href="/contact/">Contact</a><a href="https://discord.gg/ZzYTUWKKW" target="_blank" rel="noopener noreferrer">Discord</a></div><div class="copyright">© 2026 DTF Genetics · Dream the Future · Adults only. Follow applicable local laws.</div></div></footer>
+<script>
+(()=>{
+const menu=document.getElementById('lab-menu');
+menu.addEventListener('click',()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true')));
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){menu.setAttribute('aria-expanded','false');menu.focus()}
+ if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,textarea,select')&&!e.target.isContentEditable)document.getElementById('directory').open=true;
+},true);
+function reveal(hash){
+ const node=document.getElementById(hash.slice(1));
+ if(!node)return;
+ for(let el=node;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
+ node.scrollIntoView();
+}
+window.addEventListener('hashchange',()=>reveal(location.hash));
+document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>reveal(link.hash)));
+if(location.hash)reveal(location.hash);
+const form=document.getElementById('lab-query');
+form.addEventListener('submit',event=>{
+ const term=form.elements.s.value.trim();
+ if(!term)return;
+ event.preventDefault();
+ const input=document.getElementById('toolSearch');
+ const category=document.getElementById('toolCategory');
+ if(category)category.value='';
+ input.value=term;
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ const more=document.getElementById('lesson-results');
+ more.href='/?s='+encodeURIComponent(term);
+ more.textContent='Search the site for “'+term+'” ↗';
+ reveal('#expanded-tools');
+ input.focus({preventScroll:true});
+});
+})();
+</script>
 <script>
 (()=>{
   const input=document.getElementById('toolSearch');
@@ -541,40 +576,6 @@ body :focus-visible{outline:3px solid #e38d19;outline-offset:3px}
   input.addEventListener('search',apply);
   if(category&&categoryControls){category.addEventListener('change',apply);categoryControls.classList.toggle('tool-hidden',false);}
   apply();
-})();
-</script><script>
-(()=>{
-const menu=document.getElementById('lab-menu');
-menu.addEventListener('click',()=>menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded')!=='true')));
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){menu.setAttribute('aria-expanded','false');menu.focus()}
- if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target.matches('input,textarea,select')&&!e.target.isContentEditable)document.getElementById('directory').open=true;
-},true);
-function reveal(hash){
- const node=document.getElementById(hash.slice(1));
- if(!node)return;
- for(let el=node;el;el=el.parentElement)if(el.tagName==='DETAILS')el.open=true;
- node.scrollIntoView();
-}
-window.addEventListener('hashchange',()=>reveal(location.hash));
-document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>reveal(link.hash)));
-if(location.hash)reveal(location.hash);
-const form=document.getElementById('lab-query');
-form.addEventListener('submit',event=>{
- const term=form.elements.s.value.trim();
- if(!term)return;
- event.preventDefault();
- const input=document.getElementById('toolSearch');
- const category=document.getElementById('toolCategory');
- if(category)category.value='';
- input.value=term;
- input.dispatchEvent(new Event('input',{bubbles:true}));
- const more=document.getElementById('lesson-results');
- more.href='/?s='+encodeURIComponent(term);
- more.textContent='Search the site for “'+term+'” ↗';
- reveal('#expanded-tools');
- input.focus({preventScroll:true});
-});
 })();
 </script></body>
 </html>
