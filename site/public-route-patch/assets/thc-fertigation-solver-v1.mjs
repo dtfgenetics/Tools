@@ -51,7 +51,11 @@ export function optimizeRecipe({volumeL,sourceWater={},targets={},products=[],ma
   const fitted=activeTargets===null?NUTRIENTS:[...new Set(activeTargets)];
   const vectors=products.map(p=>contributionPerGram(p,L));
   const amounts=new Array(products.length).fill(0);
-  const scale=Object.fromEntries(NUTRIENTS.map(k=>[k,Math.max(target[k],20)]));
+  const TRACE=new Set(['Fe','Mn','Zn','Cu','B','Mo']);
+  // Zero is the unspecified-target default, not intent to drive a nutrient to
+  // zero: scale=Infinity gives it zero weight. Positive trace targets get a
+  // 0.1 mg/L scale floor, macros 1 mg/L, so traces are not swamped by macros.
+  const scale=Object.fromEntries(NUTRIENTS.map(k=>[k,target[k]>0?Math.max(target[k],TRACE.has(k)?0.1:1):Infinity]));
   const weights=Object.fromEntries(NUTRIENTS.map(k=>[k,fitted.includes(k)?1/(scale[k]*scale[k]):0]));
 
   for(let iter=0;iter<iterations;iter++){
@@ -77,7 +81,7 @@ export function optimizeRecipe({volumeL,sourceWater={},targets={},products=[],ma
 
   const achieved=evaluateRecipe({volumeL:L,sourceWater:source,products,amounts});
   const difference=Object.fromEntries(NUTRIENTS.map(k=>[k,achieved[k]-target[k]]));
-  const active=fitted.filter(k=>target[k]>0||source[k]>0||vectors.some(v=>v[k]>0));
+  const active=fitted.filter(k=>target[k]>0);
   const weightedRmsPct=active.length?Math.sqrt(active.reduce((sum,k)=>sum+Math.pow(difference[k]/scale[k],2),0)/active.length)*100:0;
   return {amounts,achieved,difference,weightedRmsPct,nutrients:NUTRIENTS.slice()};
 }

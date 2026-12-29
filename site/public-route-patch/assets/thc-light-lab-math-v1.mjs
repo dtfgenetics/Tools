@@ -17,7 +17,7 @@ export function formatLightReadout(value,digits=1,missing='—'){
 
 // Preserve missing readings and use the selected light pattern in every report.
 export function calculateSurveyLight({ppfd,hours,lightPattern='constant',schedule=[]}={}){
- const p=parseLightValue(ppfd,0,3000),h=parseLightValue(hours,1,24);
+ const p=parseLightValue(ppfd,0,3000),h=parseLightValue(hours,0,24);
  const variable=lightPattern==='variable'?calculateVariableLight(schedule):null;
  return {ppfd:p,hours:h,dli:variable?variable.dli:p!==null&&h!==null?dliFromPpfd(p,h):null,
   scheduledHours:variable&&variable.dli!==null?variable.hours:null};
@@ -25,7 +25,7 @@ export function calculateSurveyLight({ppfd,hours,lightPattern='constant',schedul
 
 export function calculateStableLight({ppfd,hours,targetDli=null}){
  const dli=dliFromPpfd(ppfd,hours);
- const requiredPpfd=targetDli===null||targetDli===''?null:ppfdFromDli(targetDli,hours);
+ const requiredPpfd=targetDli===null||targetDli===''||!(hours>0)?null:ppfdFromDli(targetDli,hours);
  return {dli,requiredPpfd};
 }
 
@@ -41,7 +41,7 @@ export function calculateVariableLight(blocks){
 
 export function dliRangeForMap(values,hours){
  const nums=(Array.isArray(values)?values:[]).map(value=>parseLightValue(value,0,3000)).filter(value=>value!==null);
- const h=parseLightValue(hours,1,24);
+ const h=parseLightValue(hours,0,24);
  if(!nums.length||h===null)return null;
  return {min:dliFromPpfd(Math.min(...nums),h),max:dliFromPpfd(Math.max(...nums),h)};
 }

@@ -50,7 +50,7 @@ assert(env.includes('vpd high guardrail cannot be below the low guardrail')||env
 assert(env.includes("co2Value=$('co2').value"),'environment-control: CO2 input must be read explicitly');
 for(const signal of ['normalizeEnvironmentRecord','normalizeGuardrailProfile','Backup contains no valid environment readings.','VPD, dew point, DLI, and alerts recalculated from canonical measurements.','Browser storage is unavailable. Export or print the reading instead.'])
   assert(env.includes(signal),'environment-control: missing '+signal);
-assert(env.includes('v=Math.max(0,leafVpd(t,rh,l))')&&env.includes('dew=dewPoint(t,rh)')&&env.includes('dli=dliFromPpfd(p,ph)'), 'environment-control: restored derived metrics must be recomputed');
+assert(env.includes('v=leafVpd(t,rh,l)')&&!env.includes('Math.max(0,leafVpd')&&env.includes('dew=dewPoint(t,rh)')&&env.includes('dli=dliFromPpfd(p,ph)'), 'environment-control: restored derived metrics must be recomputed with signed leaf VPD');
 assert(env.includes('t<-273.15')&&env.includes('l<-273.15')&&env.includes('root<-273.15'),'environment-control: persisted temperatures must reject values below absolute zero');
 assert(env.includes('t>=-273.15')&&env.includes('l>=-273.15')&&env.includes('rootValue>=-273.15'),'environment-control: live temperatures must reject values below absolute zero');
 assert(env.includes('normalizeEnvironmentRecord(record)'),'environment-control: saved readings must pass canonical normalization');
