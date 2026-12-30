@@ -54,8 +54,8 @@ assert.ok(ppfdContract,'PPFD route must be checked');
 const ppfdSource=await read('site/public-route-patch/ppfd-chart/index.html');
 for(const critical of [
   "const raw=String(el.value??'').trim()",
-  "typeof raw==='boolean'",
-  "!Number.isFinite(Date.parse(x.at))",
+  "appendStoredLightLog(state,row)",
+  "inspectLightLog(THC.readRaw(LIGHT_LOG_KEY))",
   "THC.esc(x.note||'')",
   'Camera permission request timed out',
   'Camera preview did not start',
@@ -96,3 +96,16 @@ for (const fragment of ["HEAD:' + lightReadingPath", 'path: lightReadingUrl', 'e
  assert.ok(verifier.includes(fragment),'missing exact-version release check: '+fragment);
 }
 console.log('live cultivation verifier dependency contract passed for '+canonicalRoutes.length+' canonical routes');
+
+// Device policy and every nested static asset must be verified at the actual request URL.
+const {buildLightLabReleaseChecks}=await import('./light-lab-release-checks.mjs');
+const {readFileSync}=await import('node:fs');
+const release=buildLightLabReleaseChecks(path=>readFileSync(new URL('../site/public-route-patch'+(path==='/ppfd-chart/'?path+'index.html':path),import.meta.url)));
+const policy=release.assets.find(x=>x.path.startsWith('/assets/thc-light-lab-device-policy-v1.mjs?v='));
+assert.ok(policy&&policy.exactBytes.length);
+assert.ok(release.entrySpecs.includes(policy.path));
+assert.ok(release.assets.some(x=>x.path.startsWith('/assets/thc-light-lab-browser-calibration-v1.mjs?v=')));
+assert.ok(release.assets.some(x=>x.path==='/assets/thc-tool-suite-v1.js'));
+assert.ok(release.assets.length>=33);
+assert.throws(()=>buildLightLabReleaseChecks(path=>path==='/ppfd-chart/'?Buffer.from('<script type="module" src="/assets/thc-light-lab-device-policy-v1.mjs?v=0000000000000000"></script>'):Buffer.from('export {};')),/Stale Light Lab content version/);
+console.log('Light Lab complete static release dependency checks passed: '+release.assets.length+' exact browser URLs');

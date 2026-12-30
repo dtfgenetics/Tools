@@ -47,7 +47,7 @@ function cssRefs(text){
  for(const m of css.matchAll(/@import\s+(?:"([^"]+)"|'([^']+)')/gi))refs.push(m[1]??m[2]);
  return refs;
 }
-export function literalAssetReferences(path,text){
+function rawLiteralAssetReferences(path,text){
  if(typeof text!=='string')throw Error('Expected text: '+path);
  let refs=[];
  if(path===ENTRY||path.endsWith('.html')){
@@ -65,7 +65,18 @@ export function literalAssetReferences(path,text){
   for(const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi))refs.push(...cssRefs(m[1]));
  }else if(path.endsWith('.mjs')||path.endsWith('.js'))refs=moduleRefs(text);
  else if(path.endsWith('.css'))refs=cssRefs(text);
- return [...new Set(refs.map(ref=>resolveOwnedAsset(path,ref)).filter(Boolean))].sort();
+ return [...new Set(refs)].sort();
+}
+export function literalAssetRequests(path,text){
+ return rawLiteralAssetReferences(path,text).map(spec=>{
+  const owned=resolveOwnedAsset(path,spec);
+  if(!owned)return null;
+  const query=spec.trim().match(/\?v=([a-f0-9]{16})$/)?.[1];
+  return {spec,owned,request:owned+(query?'?v='+query:'')};
+ }).filter(Boolean);
+}
+export function literalAssetReferences(path,text){
+ return [...new Set(literalAssetRequests(path,text).map(x=>x.owned))].sort();
 }
 export async function collectAssetInventory(read,{entry=ENTRY,vendorLeaves=VENDOR_LEAVES}={}){
  const queue=[entry],visited=new Set(),records=[];

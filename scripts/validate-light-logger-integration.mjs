@@ -17,7 +17,9 @@ for(const token of [
   'quality.estimatedRecordedSpanDose',
   'classifyLightLogRow(x)',
   'Repeat displayed estimate (not live)',
-  'slice(-2000)',
+  'appendStoredLightLog(state,row)',
+  'clearStoredLightLogBasis(state,basis)',
+  'id="backupLightLogRaw"',
   'csvTable([',
   '/assets/vendor/uplot-1.6.32.min.js',
   '/assets/vendor/uplot-1.6.32.min.css',
@@ -59,9 +61,10 @@ function handler(name){
 {
  let callback,rendered=0,stopped=0,writeOk=false;
  const lightLogStatus={textContent:''},controls={startLightAutoLog:{disabled:true},stopLightAutoLog:{disabled:false}};
- const context={$:id=>id==='clearLightLog'?{addEventListener:(_,fn)=>{callback=fn}}:controls[id],logMeasurementType:{value:'ppfd'},currentLightLogRows:()=>[{basis:'ppfd'}],readLightLog:()=>[{basis:'ppfd'},{basis:'epar'}],confirm:()=>true,writeLightLog:rows=>{assert.equal(rows.length,1);assert.equal(rows[0].basis,'epar');return writeOk},renderLightLog:()=>{rendered++},lightAutoTimer:1,clearInterval:()=>{stopped++},lightLogStatus};
+ const state={ok:true,raw:'original',records:[{basis:'ppfd'},{basis:'epar'}],readings:[{basis:'ppfd'},{basis:'epar'}]};
+ const context={$:id=>id==='clearLightLog'?{addEventListener:(_,fn)=>{callback=fn}}:controls[id],logMeasurementType:{value:'ppfd'},readLightLogState:()=>state,clearStoredLightLogBasis:(input,basis)=>({ok:true,records:input.records.filter(x=>x.basis!==basis)}),confirm:()=>true,writeLightLog:(input,rows)=>{assert.equal(input,state);assert.equal(rows.length,1);assert.equal(rows[0].basis,'epar');if(!writeOk)lightLogStatus.textContent='Browser storage is unavailable; history was not changed.';return writeOk},renderLightLog:()=>{rendered++},lightAutoTimer:1,clearInterval:()=>{stopped++},lightLogStatus};
  runInNewContext(handler('clearLightLog'),context);
- callback();assert.equal(rendered,0);assert.match(lightLogStatus.textContent,/could not be cleared/);
+ callback();assert.equal(rendered,0);assert.match(lightLogStatus.textContent,/history was not changed/);
  writeOk=true;callback();assert.equal(rendered,1);assert.equal(stopped,1);assert.equal(context.lightAutoTimer,null);assert.equal(controls.startLightAutoLog.disabled,false);assert.equal(controls.stopLightAutoLog.disabled,true);
 }
 console.log('Survey migration, capacity protection and truthful history deletion tests passed.');
