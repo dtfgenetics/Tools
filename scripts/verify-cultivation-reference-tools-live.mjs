@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { buildLightLabReleaseChecks } from './light-lab-release-checks.mjs';
 import { canonicalRouteInventoryErrors, isCompleteHtmlDocument, hasShopNavigation, liveAssetResponseErrors, mediaType } from './live-verifier-response.mjs';
 
 const baseUrl = String(process.env.DTF_SITE_URL || 'https://dtfseeds.com').replace(/\/$/, '');
 const tag = process.env.GITHUB_RUN_ID || Date.now().toString();
+const lightOnly = process.argv.includes('--light-lab-only');
 
 // Compare deployment bytes with the committed candidate, not platform-dependent
 // checkout line endings or a fingerprint supplied by the remote server.
@@ -41,7 +43,7 @@ const routes = [
   { path: '/ph-meter/', markers: ['pH Meter', 'All Tools', 'This page does not measure pH by itself', 'expectedSamplePh', 'renderCalibrationPair', 'Do not pour used buffer back into the stock bottle'] },
   { path: '/tds-meter/', markers: ['TDS / EC Meter', 'All Tools', '500 convention', '640 approximation', '650 meter convention', '700 convention', 'previousEcUnit', 'not proof of the meter setting', 'laboratory gravimetric measurement of total dissolved solids'] },
   { path: '/vpd-chart/', markers: ['VPD Chart', 'All Tools', 'Leaf offset', 'Low-demand reference', 'Moderate reference', 'Higher-demand reference', 'Dew-boundary rows', 'normalizeVpdProfile', "from '/assets/thc-cultivation-data-ui-v1.mjs'", "from '/assets/thc-cultivation-math-v1.mjs'", "from '/assets/thc-measurement-core-v1.mjs'", 'syncRangesFromNumbers();render();', 'function loadTrendChart()', 'lastTrendRows===requestedRows', 'tt===air&&hh===h', 'Math.min(100,h-20+i*5)'] },
-  { path: '/ppfd-chart/', markers: ['THC Light Lab', 'All Tools', 'Canopy mapper', 'Survey record', 'Variable-light DLI schedule', 'Import full survey', 'Measurement protocol', 'Metric (m / cm)', 'Sensor calibration / check date', 'Setup differs in', 'Direct comparison caution:', 'Skip to Light Lab', 'THC Light Lab — Survey Report', 'Delta vs baseline', 'paired readings', 'Within ±10% of average', 'Perimeter ÷ center average', 'Approx. point spacing', 'not universal target bands', 'DLI is withheld until the time blocks fit within one day.', 'normalizeImportedSurvey', "return{x:w/(c-1),y:d/(r-1)", 'CSV grid must be between 3×3 and 9×9.', "const raw=String(el.value??'').trim()", "typeof raw==='boolean'", "!Number.isFinite(Date.parse(x.at))", "THC.esc(x.note||'')", 'Camera permission request timed out', 'Camera preview did not start', 'No valid sensor readings for 10 seconds', 'Manual lux spectrum estimate:'] },
+  { path: '/ppfd-chart/', markers: ['THC Light Lab', 'All Tools', 'Canopy mapper', 'Survey record', 'Variable-light DLI schedule', 'Import full survey', 'Measurement protocol', 'Metric (m / cm)', 'Sensor calibration / check date', 'Setup differs in', 'Direct comparison caution:', 'Skip to Light Lab', 'THC Light Lab — Survey Report', 'Delta vs baseline', 'paired readings', 'Within ±10% of average', 'Perimeter ÷ center average', 'Approx. point spacing', 'not universal target bands', 'DLI is withheld until the time blocks fit within one day.', 'normalizeImportedSurvey', "return{x:w/(c-1),y:d/(r-1)", 'CSV grid must be between 3×3 and 9×9.', "const raw=String(el.value??'').trim()", "appendStoredLightLog(state,row)", "inspectLightLog(THC.readRaw(LIGHT_LOG_KEY))", "THC.esc(x.note||'')", 'Camera permission request timed out', 'Camera preview did not start', 'No valid sensor readings for 10 seconds', 'Manual lux spectrum estimate:'] },
   { path: '/unit-converter/', markers: ['THC Cultivation Unit Converter', 'All Tools', 'Conductivity', 'normalizeSnapshot', 'Non-temperature measurements cannot be negative.', 'Backup contains no valid conversion snapshots.'] },
   { path: '/dilution-calculator/', markers: ['THC Solution Dilution Calculator', 'All Tools', 'Serial dilution steps', 'normalizePlan', 'No dilution amount is reported until the inputs are valid.', 'Backup contains no valid dilution plans.'] },
   { path: '/root-zone-temperature/', markers: ['THC Root-Zone Temperature Reference', 'All Tools', 'Root-zone trend', 'Backup JSON', 'normalizeRootRecord', 'Backup contains no valid root-zone readings.', 'recalculated from canonical measurements', 'cannot be below absolute zero', "timings=['Lights on','Lights off','Before irrigation','After irrigation']", 'id="rootOut" aria-live="polite"'] },
@@ -94,6 +96,7 @@ for (let i = 1; i < calibrationAssets.length; i++) {
   const relative = calibrationAssets[i].path.replace('/assets/', './');
   if (!calibrationAssets[i - 1].exactBytes.includes("from '" + relative + "'")) throw new Error('Stale calibration import ' + relative);
 }
+const lightRelease = buildLightLabReleaseChecks(path => execFileSync('git', ['show', 'HEAD:site/public-route-patch' + (path === '/ppfd-chart/' ? path + 'index.html' : path)], { cwd: canonicalRoot }));
 const assets = [
   ...calibrationAssets,
   { path: '/science-labs/science-deep-dive.js', markers: ['THC Science Labs:', 'thc:lab-change'] },
@@ -119,10 +122,17 @@ const assets = [
   { path: '/assets/vendor/cytoscape-3.34.3.min.js', markers: ['cytoscape'] },
 ];
 
+for (const expected of lightRelease.assets) {
+  const existing = assets.find(asset => asset.path === expected.path);
+  if (existing) existing.exactBytes = expected.exactBytes;
+  else assets.push(expected);
+}
 
-for (const route of [...routes, ...atlasLessonRoutes]) {
+const lightRoute = routes.find(route => route.path === '/ppfd-chart/');
+const pageChecks = lightOnly ? [lightRoute, {...lightRoute,cacheBust:false}] : [...routes, ...atlasLessonRoutes, {...lightRoute,cacheBust:false}];
+for (const route of pageChecks) {
   const url = new URL(route.path, baseUrl);
-  url.searchParams.set('dtf_cultivation_tools_verify', tag);
+  if(route.cacheBust!==false)url.searchParams.set('dtf_cultivation_tools_verify', tag);
   let response;
   let body = '';
   try {
@@ -169,6 +179,11 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
   if (route.path === '/ppfd-chart/' && !body.includes("from '" + opticalUrl + "'")) {
     errors.push(`${route.path}: expected current versioned camera import ${opticalUrl}`);
   }
+  if (route.path === '/ppfd-chart/') {
+    for (const spec of lightRelease.entrySpecs) {
+      if (!body.includes(spec)) errors.push(`${route.path}: missing canonical Light Lab dependency reference ${spec}`);
+    }
+  }
   if (route.path === '/ppfd-chart/' && !body.includes(calibrationEntry)) {
     errors.push(`${route.path}: expected current calibration import ${calibrationEntry}`);
   }
@@ -181,7 +196,7 @@ for (const route of [...routes, ...atlasLessonRoutes]) {
 
 // Continue through asset checks even when a page fails, so one run reports
 // all known deployment regressions instead of requiring repeated CI runs.
-for (const asset of assets) {
+for (const asset of (lightOnly ? lightRelease.assets : assets)) {
   const url = new URL(asset.path, baseUrl);
   if (!asset.exactBytes) url.searchParams.set('dtf_cultivation_assets_verify', tag);
   try {
@@ -207,4 +222,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log('Cultivation reference live verification passed for the tools hub, atlases, and the complete canonical cultivation tool suite plus shared runtime assets.');
+console.log(lightOnly?'Light Lab live verification passed for both page variants and all exact static dependencies.':'Cultivation reference live verification passed for the tools hub, atlases, and the complete canonical cultivation tool suite plus shared runtime assets.');
