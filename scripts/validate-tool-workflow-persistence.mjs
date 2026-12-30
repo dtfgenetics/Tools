@@ -1,4 +1,8 @@
 import fs from 'node:fs';
+import vm from 'node:vm';
+import strict from 'node:assert/strict';
+import {parseLightValue,calculateSurveyLight,formatLightReadout} from '../site/public-route-patch/assets/thc-light-lab-math-v1.mjs';
+import {transitionModel} from '../site/public-route-patch/assets/thc-light-transition-v1.mjs';
 const read=slug=>fs.readFileSync('site/public-route-patch/'+slug+'/index.html','utf8');
 const errors=[];const ok=(v,m)=>{if(!v)errors.push(m)};
 const hub=read('tools');
@@ -63,4 +67,39 @@ for(const token of ['thc-growth-photo-measurements-v1','Backup measurement JSON'
 for(const token of ['Cross-plant phenotype comparison','compareGrowthA','compareGrowthB','compareGrowthStage','latestPlantStage','renderGrowthCompare','normalized to cm/day','Starting stem diameter','Current stem diameter','Starting average internode length','Current average internode length','stemRate','internodeRate','baselineStemDelta','baselineInternodeDelta','stem_diameter_rate_per_day','internode_length_rate_per_day']) ok(growth.includes(token),'Plant Growth morphology workflow missing '+token);
 for(const token of ['Print / Save report','Filtered growth summary','avgHeightRate','avgNodeRate','avgCanopyRate','avgBranchRate','heightRateDelta','growthFilterStatus','growthStage','stageFilter','trendMetric','growthLineChart','canopyRate','branchRate','printGrowth.onclick']) ok(growth.includes(token),'Plant Growth analysis workflow missing '+token);
 if(errors.length){console.error('Tool workflow persistence validation failed:');for(const e of errors)console.error(' - '+e);process.exit(1)}
-console.log('Tool workflow persistence validation passed.');
+const handoffStart=ppfd.indexOf('const photoperiodHandoff');
+const handoffEnd=ppfd.indexOf("document.addEventListener('lightlab:measurement-transfer'",handoffStart);
+strict.ok(handoffStart>=0&&handoffEnd>handoffStart,'Light Lab must execute its shipped planner handoff');
+const handoffScript=ppfd.slice(handoffStart,handoffEnd);
+const testHandoff=schedule=>{
+  const consumed=[];
+  const status={textContent:''};
+  const fixture={THC:{load:()=>({version:1,schedule}),save:(key,value)=>{consumed.push(value);return true}},
+    parseLightValue,transitionModel,formatLightReadout,$:()=>status,hours:{value:'12'},ppfd:{value:''},
+    lightPattern:{value:'constant'},schedule:[],stage:{options:[],value:''},method:{value:'estimate'},
+    surveyNotes:{value:''},sessionStatus:{textContent:''}};
+  vm.runInNewContext(handoffScript,fixture);
+  const result=calculateSurveyLight({ppfd:fixture.ppfd.value,hours:fixture.hours.value,lightPattern:fixture.lightPattern.value,schedule:fixture.schedule});
+  return {fixture,result,consumed,status};
+};
+const modeled={p:600,h:12,name:'Fixture',rampModel:'fast-edge',dawnRampMinutes:60,duskRampMinutes:60};
+for(const [effectiveHours,expectedDli] of [[0,0],[0.5,1.08],[11+1/3,24.48]]){
+ const {fixture,result,consumed,status}=testHandoff({...modeled,effectiveHours});
+ strict.ok(Math.abs(result.dli-expectedDli)<1e-8,'Imported DLI must use the incoming schedule rather than the default 12 hours');
+ strict.equal(fixture.lightPattern.value,effectiveHours<1?'variable':'constant');
+ if(effectiveHours<1)strict.equal(fixture.hours.value,'');
+ strict.match(fixture.surveyNotes.value,/Fast edge dawn\/dusk/);
+ strict.match(status.textContent,/planning estimate/);
+ strict.deepEqual(consumed,[null]);
+}
+for(const schedule of [{...modeled,p:''},{...modeled,effectiveHours:null},{...modeled,effectiveHours:12.5}]){
+ const {fixture,result,consumed}=testHandoff(schedule);
+ strict.equal(result.dli,null,'An invalid handoff must not apply either source field');
+ strict.equal(fixture.ppfd.value,'');
+ strict.match(fixture.sessionStatus.textContent,/Schedule not imported/);
+ strict.deepEqual(consumed,[null]);
+}
+const legacyHandoff=testHandoff({p:500,h:12});
+strict.ok(Math.abs(legacyHandoff.result.dli-21.6)<1e-8,'Legacy plans without equivalent hours still use their valid clock hours');
+
+console.log('Tool workflow persistence and Light Lab handoff validation passed.');

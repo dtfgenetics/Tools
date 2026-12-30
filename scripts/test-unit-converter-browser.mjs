@@ -6,12 +6,37 @@ import path from 'node:path';
 
 const root=path.resolve('site/public-route-patch');
 const fixture=String.raw`<script>
-window.addEventListener('load',()=>setTimeout(()=>{
+window.addEventListener('load',()=>setTimeout(async()=>{
  const errors=[];
  const $=id=>document.getElementById(id);
  const input=(id,value)=>{const node=$(id);node.value=value;node.dispatchEvent(new Event('input',{bubbles:true}))};
  const near=(actual,expected,tolerance,label)=>{if(!Number.isFinite(+actual)||Math.abs(+actual-expected)>tolerance)errors.push(label+': expected '+expected+', got '+actual)};
  try{
+  const snapshotIds=['c','f','liters','gallons','cm','inch','sqm','sqft','grams','ounces','ms','us','ucfm','um3h'];
+  if(snapshotIds.some(id=>$(id).value!==''))errors.push('Converter must open without example readings');
+  const example=[...document.querySelectorAll('details')].find(item=>item.querySelector('summary')?.textContent==='Try an example');
+  const actions=$('saveUnitSnapshot').closest('details');
+  if(!example||!actions||actions.open)errors.push('Missing optional example or collapsed save and export');
+  if(example)example.open=true;
+  if(snapshotIds.some(id=>$(id).value!==''))errors.push('Example must not populate editable inputs');
+  $('saveUnitSnapshot').click();
+  if(THC.load('thc-unit-converter-snapshots-v2',[]).length)errors.push('Empty form cannot save');
+  input('liters','0');
+  $('saveUnitSnapshot').click();
+  const actual=THC.load('thc-unit-converter-snapshots-v2',[])[0];
+  if(actual?.liters!==0||actual?.gallons!==0||Object.hasOwn(actual||{},'c'))errors.push('Save only the entered pair; preserve a genuine zero');
+  window.confirm=()=>true;
+  const legacy={at:'2026-10-10T00:00:00.000Z',c:25,f:77,liters:10,gallons:2.64,cm:100,inch:39.37,sqm:1,sqft:10.76,grams:1000,ounces:35.27,ms:1.8,us:1800,cfm:100,m3h:169.9};
+  for(const [version,record] of [[1,legacy],[2,{schemaVersion:2,at:legacy.at,c:0}]]){
+   const transfer=new DataTransfer();
+   transfer.items.add(new File([JSON.stringify({schema:'thc-unit-converter-snapshots',version,records:[record]})],'snapshot.json',{type:'application/json'}));
+   $('restoreUnit').files=transfer.files;
+   $('restoreUnit').dispatchEvent(new Event('change',{bubbles:true}));
+   await new Promise(resolve=>setTimeout(resolve,200));
+   const saved=THC.load('thc-unit-converter-snapshots-v2',[])[0];
+   if(saved?.c!==record.c||saved?.f!==(version===1?77:32)||!$('unitActionStatus')?.textContent.includes('restored'))errors.push('Cannot restore JSON version '+version);
+  }
+  input('liters','');
   input('c','25');near($('f').value,77,1e-8,'Celsius -> Fahrenheit');
   input('liters','10');near($('gallons').value,2.6417205236,1e-8,'Liters -> US gallons');
   input('c','');if($('f').value!=='')errors.push('Blank temperature must blank paired output');

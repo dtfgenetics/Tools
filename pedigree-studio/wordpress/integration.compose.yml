@@ -1,0 +1,48 @@
+# Disposable integration stack. Never point this file at production.
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: pedigree_test
+      MARIADB_USER: pedigree_test
+      MARIADB_PASSWORD: fixture-db-only
+      MARIADB_ROOT_PASSWORD: fixture-root-only
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db_data:/var/lib/mysql
+  wordpress:
+    image: wordpress:php8.3-apache
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18765:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: pedigree_test
+      WORDPRESS_DB_USER: pedigree_test
+      WORDPRESS_DB_PASSWORD: fixture-db-only
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ENVIRONMENT_TYPE', 'local');
+        define('DISABLE_WP_CRON', true);
+    volumes:
+      - wp_data:/var/www/html
+  cli:
+    image: wordpress:cli-php8.3
+    entrypoint: ["wp"]
+    user: "33:33"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: pedigree_test
+      WORDPRESS_DB_USER: pedigree_test
+      WORDPRESS_DB_PASSWORD: fixture-db-only
+    volumes:
+      - wp_data:/var/www/html
+    working_dir: /var/www/html
+volumes:
+  db_data:
+  wp_data:

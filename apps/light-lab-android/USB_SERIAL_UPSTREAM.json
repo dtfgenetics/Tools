@@ -15,7 +15,8 @@
     {
       "path": "driver/UsbSerialPort.java",
       "originalSha": "2eccdf7fb4c40539b40786aaceb7f01fa0f8ee13",
-      "modified": true
+      "modified": true,
+      "vendoredSha": "75112573fe923449a072b10950a95765386571ac"
     },
     {
       "path": "driver/UsbSerialDriver.java",

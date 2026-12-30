@@ -1,0 +1,36 @@
+{
+  "status": "review-only",
+  "source": {
+    "repository": "https://github.com/cjsmith015/phytochemical-diversity-cannabis",
+    "revision": "e71c838e6bacdb3302c9410c595f09f3aea9984f",
+    "path": "data/preproc_lab_data_pub_20220218_nl.csv",
+    "gitBlobSha1": "740bc4e9ccdbae6bf6152eba3efb5a95b51ae680",
+    "doi": "10.1371/journal.pone.0267498",
+    "license": "CC0-1.0",
+    "unit": "percent by weight, study-reported",
+    "matrix": "commercial cannabis flower",
+    "method": null,
+    "basis": null
+  },
+  "selection": "First 100 source data rows; not random or representative",
+  "counts": {
+    "rows": 100,
+    "eligible": 97,
+    "excluded": 3,
+    "invalid": 0,
+    "duplicateIds": 0,
+    "withCultivarLabel": 76,
+    "measurements": 1358,
+    "zeroValues": 178,
+    "missingValues": 0,
+    "combinedMeasurements": 194
+  },
+  "limitations": [
+    "Source values are preprocessed study values, not original certificates of analysis.",
+    "Exact per-sample laboratory method and measurement basis are not supplied in this anonymous release.",
+    "Combined ocimene and nerolidol values are not individual stereoisomer measurements.",
+    "Zero values are study-reported zeros and are not evidence of detection or absence.",
+    "Cultivar labels are reported commercial names, not verified genetic identities."
+  ],
+  "notes": "Pilot processed directly from the pinned upstream file's first 101 lines including header. Full-file hash and full ingestion not performed. No individual data published."
+}

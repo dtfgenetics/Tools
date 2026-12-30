@@ -17,6 +17,12 @@ function createTour({ missing } = {}) {
     dataset = {};
     attributes = new Map();
     children = [];
+    style = {};
+    className = '';
+    after() {}
+    set innerHTML(value) { this.children = value ? [new Element()] : []; }
+    get innerHTML() { return ''; }
+    get firstElementChild() { return this.children[0] ?? null; }
     setAttribute(key, value) { this.attributes.set(key, value); }
     getAttribute(key) { return this.attributes.get(key) ?? null; }
     removeAttribute(key) { this.attributes.delete(key); }
@@ -39,7 +45,7 @@ function createTour({ missing } = {}) {
     document: {
       querySelector: selector => selector === '[data-atlas-tour]' ? root : null,
       createElement: tag => {
-        assert.equal(tag, 'button');
+        assert.ok(['button', 'div'].includes(tag), tag);
         return new Element();
       },
     },
@@ -64,7 +70,7 @@ test('starting and navigating the tour focuses each new heading without stealing
   assert.deepEqual(t.focusEvents, ['root-system']);
   t.next.click();
   assert.equal(t.active(), t.title);
-  assert.equal(t.progress.textContent, '2 / 6');
+  assert.equal(t.progress.textContent, 'Stop 2 of 6');
   assert.equal(t.prev.disabled, false);
   t.prev.click();
   assert.equal(t.active(), t.title);

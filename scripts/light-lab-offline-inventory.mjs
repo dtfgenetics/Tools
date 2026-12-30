@@ -11,7 +11,17 @@ const resourceRel=new Set(['stylesheet','modulepreload','preload','icon','manife
 const attrs=tag=>Object.fromEntries([...tag.matchAll(/\b([a-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)].map(m=>[m[1].toLowerCase(),m[2]??m[3]??m[4]]));
 export function resolveOwnedAsset(from,spec){
  if(typeof spec!=='string'||!spec.trim())throw Error('Empty asset reference in '+from);
- const value=spec.trim();
+ let value=spec.trim();
+ // These reviewed modules use content-versioned URLs after production cache
+ // mismatches. Resolve only this exact query form to the owned file bytes.
+ const versioned=value.match(/^(\/assets\/(?:(?:thc-light-lab-reading-v1|thc-light-lab-device-policy-v1|thc-light-lab-optical-v1|thc-light-lab-calibration-ui-v1|thc-light-lab-math-v1|thc-native-light-import-v1)\.mjs|thc-light-lab-native-ambient-v1\.js))\?v=[a-f0-9]{16}$/);
+ if(versioned)value=versioned[1];
+ // Versioned relative imports are limited to the two reviewed calibration edges.
+ const nested=value.match(/^(\.\/thc-light-lab-(?:calibration-session|browser-calibration)-v1\.mjs)\?v=[a-f0-9]{16}$/);
+ if(nested&&(
+  (from==='/assets/thc-light-lab-calibration-ui-v1.mjs'&&nested[1]==='./thc-light-lab-calibration-session-v1.mjs')||
+  (from==='/assets/thc-light-lab-calibration-session-v1.mjs'&&nested[1]==='./thc-light-lab-browser-calibration-v1.mjs')
+ ))value=nested[1];
  if(value.startsWith('#')||value.startsWith('data:'))return null;
  if(!/^(?:\/(?!\/)|\.\/|\.\.\/)/.test(value)||/[?%#\\\s]/.test(value))
   throw Error('Unreviewed asset reference '+value+' in '+from);
@@ -37,7 +47,7 @@ function cssRefs(text){
  for(const m of css.matchAll(/@import\s+(?:"([^"]+)"|'([^']+)')/gi))refs.push(m[1]??m[2]);
  return refs;
 }
-export function literalAssetReferences(path,text){
+function rawLiteralAssetReferences(path,text){
  if(typeof text!=='string')throw Error('Expected text: '+path);
  let refs=[];
  if(path===ENTRY||path.endsWith('.html')){
@@ -55,7 +65,18 @@ export function literalAssetReferences(path,text){
   for(const m of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi))refs.push(...cssRefs(m[1]));
  }else if(path.endsWith('.mjs')||path.endsWith('.js'))refs=moduleRefs(text);
  else if(path.endsWith('.css'))refs=cssRefs(text);
- return [...new Set(refs.map(ref=>resolveOwnedAsset(path,ref)).filter(Boolean))].sort();
+ return [...new Set(refs)].sort();
+}
+export function literalAssetRequests(path,text){
+ return rawLiteralAssetReferences(path,text).map(spec=>{
+  const owned=resolveOwnedAsset(path,spec);
+  if(!owned)return null;
+  const query=spec.trim().match(/\?v=([a-f0-9]{16})$/)?.[1];
+  return {spec,owned,request:owned+(query?'?v='+query:'')};
+ }).filter(Boolean);
+}
+export function literalAssetReferences(path,text){
+ return [...new Set(literalAssetRequests(path,text).map(x=>x.owned))].sort();
 }
 export async function collectAssetInventory(read,{entry=ENTRY,vendorLeaves=VENDOR_LEAVES}={}){
  const queue=[entry],visited=new Set(),records=[];

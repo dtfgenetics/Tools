@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {decodeModel,modelFor,projectModel} from '../site/public-route-patch/terpene-atlas/terpene-model-viewer-v1.mjs';
+const data=JSON.parse(fs.readFileSync(new URL('../site/public-route-patch/terpene-atlas/data/terpene-models-v1.json',import.meta.url)));
+const catalog=JSON.parse(fs.readFileSync(new URL('../site/public-route-patch/terpene-atlas/data/terpene-catalog-v1.json',import.meta.url)));
+const fixture=row=>({id:row[0],inchikey:row[1],canonicalSmiles:'fixture',identityStatus:'verified',structureValidation:{workflowRun:data.workflowRun}});
+test('all 24 model records decode with unique IDs and valid atom/bond topology',()=>{assert.equal(data.records.length,24);assert.equal(new Set(data.records.map(r=>r[0])).size,24);for(const r of data.records){const m=decodeModel(r);assert.ok(m.atoms.length>0&&m.bonds.length>0);assert.equal(m.inchikey,r[1]);}});
+test('identity binding blocks partial, wrong key, wrong workflow and duplicate records',()=>{const r=data.records[0],x=fixture(r);assert.ok(modelFor(data,x));assert.equal(modelFor(data,{...x,identityStatus:'partially-resolved'}),null);assert.equal(modelFor(data,{...x,inchikey:'wrong'}),null);assert.equal(modelFor(data,{...x,structureValidation:{workflowRun:0}}),null);assert.equal(modelFor({...data,records:[r,r]},x),null);});
+test('missing model stays unavailable',()=>assert.equal(modelFor(data,{...fixture(data.records[0]),id:'eucalyptol'}),null));
+test('projection remains finite and fits bounds across rotations',()=>{for(const row of data.records){const m=decodeModel(row);for(const a of [0,0.7,1.5,3.14,6.28])for(const p of projectModel(m,a,a/2)){assert.ok(Number.isFinite(p.depth));assert.ok(p.x>=51-1e-8&&p.x<=269+1e-8);assert.ok(p.y>=26-1e-8&&p.y<=244+1e-8);}}});
+test('rotation changes projection but does not mutate model',()=>{const m=decodeModel(data.records[0]),before=JSON.stringify(m);assert.notDeepEqual(projectModel(m,0,0),projectModel(m,1,1));assert.equal(JSON.stringify(m),before);});
+test('malformed and unsafe records rejected',()=>{const r=data.records[0];assert.throws(()=>decodeModel(['../unsafe',...r.slice(1)]));assert.throws(()=>decodeModel([...r.slice(0,3),'AA==']));assert.throws(()=>projectModel(decodeModel(r),Infinity,0));});
+test('every model resolves against the actual verified catalog',()=>{for(const r of data.records){const record=catalog.compounds.find(x=>x.id===r[0]);assert.ok(modelFor(data,record),r[0]);}});

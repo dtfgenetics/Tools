@@ -1,3 +1,6 @@
+import vm from 'node:vm';
+import nodeAssert from 'node:assert/strict';
+import {dewPoint,celsiusToFahrenheit,fahrenheitToCelsius} from '../site/public-route-patch/assets/thc-cultivation-math-v1.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -40,16 +43,12 @@ assert(dew.includes('t<-273.15')&&dew.includes('s<-273.15'),'dew-point: persiste
 const unit=fs.readFileSync(path.join(root,'site/public-route-patch/unit-converter/index.html'),'utf8');
 for(const signal of ['Temperature','Volume','Length','Area','Mass','Conductivity','Airflow','Copy summary'])
   assert(unit.includes(signal),'unit-converter: missing '+signal);
-for(const signal of ['normalizeSnapshot','Non-temperature measurements cannot be negative.','Backup contains no valid conversion snapshots.','Browser storage is unavailable. Use Export CSV or Print / Save report instead.'])
+for(const signal of ['normalizeSnapshot','Non-temperature measurements cannot be negative.','Backup contains no valid conversion snapshots.','Browser storage is unavailable. Use Copy summary or Print / Save report instead.','Try an example','Save &amp; export','thc-unit-converter-snapshots-v1','thc-unit-converter-snapshots-v2'])
   assert(unit.includes(signal),'unit-converter: missing '+signal);
-assert(unit.includes("out.c<-273.15||out.f<-459.67"),'unit-converter: missing absolute-zero temperature validation');
-assert(unit.includes("['liters','gallons','cm','inch','sqm','sqft','grams','ounces','ms','us','cfm','m3h']"),'unit-converter: missing non-negative dimensional measurement validation');
-
-for(const signal of ['Enter a value to convert.','Temperature cannot be below absolute zero.','Enter a valid non-negative measurement.','input.value.trim()','converted.toPrecision(12)','Measurement guide','Conductivity conversion changes display units only'])
-  assert(unit.includes(signal),'unit-converter: missing input-integrity and education contract '+signal);
-
-for(const signal of ['const expected={f:celsiusToFahrenheit(out.c)','gallons:litersToGallons(out.liters)','inch:centimetersToInches(out.cm)','sqft:squareMetersToSquareFeet(out.sqm)','ounces:gramsToOunces(out.grams)','us:millisiemensToMicrosiemens(out.ms)','m3h:cfmToCubicMetersPerHour(out.cfm)','out[k]=Number(v.toPrecision(12))','units-diagram-title','units-diagram-description'])
-  assert(unit.includes(signal),'unit-converter: missing canonical restore consistency or accessible diagram '+signal);
+for(const signal of ['Enter a value to convert.','Temperature cannot be below absolute zero.','Enter a valid non-negative measurement.','source.validity.badInput','converted.toPrecision(12)','Measurement guide','Conductivity conversion changes display units only','units-diagram-title','units-diagram-description'])
+  assert(unit.includes(signal),'unit-converter: missing input-integrity or education contract '+signal);
+// Test persisted-value validation and canonical recomputation directly, not old variable names.
+await import('./test-unit-converter-snapshots.mjs');
 
 const dilution=fs.readFileSync(path.join(root,'site/public-route-patch/dilution-calculator/index.html'),'utf8');
 assert(dilution.includes('C₁V₁ = C₂V₂'),'dilution-calculator: missing mass-balance model');
@@ -63,7 +62,7 @@ assert(dilution.includes("['L','mL','gal'].includes"),'dilution-calculator: save
 
 const substrate=fs.readFileSync(path.join(root,'site/public-route-patch/substrate-calculator/index.html'),'utf8');
 assert(/substrate/i.test(substrate)&&/volume/i.test(substrate),'substrate-calculator: missing substrate volume workflow');
-for(const signal of ['normalizePlan','Component percentages must total 100% before this plan can be saved.','Backup contains no valid substrate plans.','Browser storage is unavailable. Export or print the plan instead.'])
+for(const signal of ['normalizePlan','Enter your container count and size to see how much media to buy.', 'wholeBagCount(bags)','Backup contains no valid substrate plans.','Browser storage is unavailable. Export or print the plan instead.'])
   assert(substrate.includes(signal),'substrate-calculator: missing '+signal);
 assert(substrate.includes('Math.abs(sum-100)<1e-9'),'substrate-calculator: component percentages must total exactly 100%');
 assert(substrate.includes('saveSubstrate.disabled=!x.valid')&&substrate.includes('saveSubstrateGrowLens.disabled=!x.valid'),'substrate-calculator: invalid plans must disable save actions');
@@ -82,3 +81,35 @@ if(errors.length){
   process.exit(1);
 }
 console.log('Quick-win grow tool release gate passed for '+routes.length+' tools.');
+
+const field=value=>({value,dataset:{},addEventListener(_,fn){this.change=fn}});
+const state={air:field('20'),rh:field('100'),surface:field(''),surfaceName:field('Wall'),tempUnit:field('c'),airUnitLabel:{},surfaceUnitLabel:{},loadEnv:{},dewOut:{insertAdjacentHTML(_,s){this.notice=s}}, saveDew:{},saveDewGrowLens:{},dewPoint,celsiusToFahrenheit,fahrenheitToCelsius};
+let latest;
+state.THC={load:()=>[latest],fmt:(x,n)=>x.toFixed(n),esc:String};
+const start=dew.indexOf('const toC='),end=dew.indexOf('\nsaveDew.onclick=',start);
+nodeAssert.ok(start>=0&&end>start);
+vm.runInNewContext(dew.slice(start,end),state);
+state.render();
+nodeAssert.equal(state.saveDew.disabled,true,'A blank surface is not a zero-degree reading');
+nodeAssert.equal(state.saveDewGrowLens.disabled,true);
+state.tempUnit.value='f';
+state.tempUnit.change();
+nodeAssert.equal(state.surface.value,'');
+nodeAssert.equal(Number(state.air.value),68);
+state.tempUnit.value='c';
+state.tempUnit.change();
+state.surface.value='0';
+nodeAssert.equal(state.values().valid,true,'Measured zero stays valid');
+state.surface.value='-300';
+nodeAssert.equal(state.values().valid,false);
+latest={t:20,rh:100,l:null};
+state.loadEnv.onclick();
+nodeAssert.equal(state.surface.value,'');
+nodeAssert.equal(state.saveDew.disabled,true);
+latest={t:'20',rh:100,l:18};
+state.loadEnv.onclick();
+nodeAssert.equal(state.saveDew.disabled,false);
+nodeAssert.ok(Math.abs(state.values().margin+2)<1e-9);
+latest={t:null,rh:100,l:15};
+state.loadEnv.onclick();
+nodeAssert.equal(Number(state.surface.value),18,'Invalid imports leave existing inputs intact');

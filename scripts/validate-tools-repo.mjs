@@ -79,7 +79,7 @@ if (fs.existsSync(hubPath)) {
 
   const initialStatus = hub.match(/id="toolSearchStatus"[^>]*>([^<]*)<\/div>/)?.[1]?.trim() || '';
   ok(!/^\d+\s+tools?\s+shown$/i.test(initialStatus), 'Tools hub must not hardcode a numeric pre-JavaScript tool count');
-  ok(hub.includes("status.textContent=cards.length+' tools shown'"), 'Tools hub must derive the unfiltered tool count from rendered cards');
+  ok(hub.includes("status.textContent=cards.length+' tools available'"), 'Tools hub must derive the unfiltered tool count from rendered cards');
 }
 
 const packageJsonPath = path.join(root, 'package.json');

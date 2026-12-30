@@ -17,7 +17,7 @@ for(const signal of [
   'sourceWaterContext',
   'parsed?.version===2',
   "THC.save(mixHistoryKey,mixHistory)",
-  "THC.save(mixWorkflowKey,mixWorkflow)",
+  "THC.save(mixWorkflowKey,next)",
   "$('clearFertigationWorkspace').onclick",
   "THC.save(handoffKey,null)",
   'Fertigation workspace backup restored.',

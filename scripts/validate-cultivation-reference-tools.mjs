@@ -217,7 +217,7 @@ assert(ppfd.includes('Measurement method') && ppfd.includes('Manufacturer PPFD m
 assert(ppfd.includes('THC Light Lab') && ppfd.includes('Teaching Healthy Cultivation') && ppfd.includes('PAR vs ePAR'), 'PPFD page missing THC educational branding or PAR/ePAR education');
 assert(ppfd.includes('targetMin') && ppfd.includes('targetMax') && ppfd.includes('inRange'), 'PPFD page must use user-defined target range analysis');
 assert(ppfd.includes('Apogee DLI guidance') && ppfd.includes('LI-COR DLI logging') && ppfd.includes('Frontiers 2022') && ppfd.includes('Scientific Reports 2025'), 'PPFD page missing evidence links');
-assert(ppfd.includes("STORAGE_KEY='thc-light-lab-surveys-v2'") && ppfd.includes("'thc-light-lab-surveys-v1'") && ppfd.includes('THC.save(STORAGE_KEY,legacy)') && ppfd.includes('THC.load(STORAGE_KEY,[])'), 'PPFD page missing v2 local survey persistence or v1 migration support');
+assert(ppfd.includes("STORAGE_KEY='thc-light-lab-surveys-v2'") && ppfd.includes("'thc-light-lab-surveys-v1'") && ppfd.includes('THC.save(STORAGE_KEY,legacy)') && ppfd.includes('THC.load(STORAGE_KEY,null)') && ppfd.includes('if(Array.isArray(current))return current') && ppfd.includes('if(current===null&&Array.isArray(legacy)'), 'PPFD page missing v2 local survey persistence or v1 migration support');
 assert(ppfd.includes('fixtureModel') && ppfd.includes('mountHeight') && ppfd.includes('sensorModel') && ppfd.includes('measurementDate'), 'PPFD page missing survey metadata fields');
 assert(ppfd.includes("lines=['row,column,ppfd']") && ppfd.includes('FileReader') && ppfd.includes('Export map CSV'), 'PPFD page missing CSV round-trip workflow');
 assert(ppfd.includes('/assets/vendor/papaparse-5.7.0.min.js') && ppfd.includes('window.Papa?.parse'), 'PPFD page must use vendored Papa Parse for robust CSV imports');
@@ -242,7 +242,7 @@ assert(ppfd.includes('edgeCenterStats') && ppfd.includes('spacingStats'), 'PPFD 
 assert(ppfd.includes("return{x:w/(c-1),y:d/(r-1),unit:metric?'m':'ft'}"), 'PPFD point spacing must use intervals between measurement points');
 assert(ppfd.includes("renderMapShape(){const metric=currentUnit()==='metric'") && ppfd.includes("metric?.3:1"), 'PPFD map aspect ratio must preserve sub-meter metric dimensions');
 assert(ppfd.includes('CSV grid must be between 3×3 and 9×9.') && !ppfd.includes('CSV grid must be between 1×1 and 9×9.'), 'PPFD CSV import must match supported 3×3 through 9×9 grid sizes');
-assert(ppfd.includes("dliForRecord=x.lightPattern==='variable'") && ppfd.includes("'invalid schedule'"), 'PPFD saved measurement/report DLI must follow the selected stable or variable-light workflow');
+assert(ppfd.includes('dliForRecord=calculateSurveyLight({...x,ppfd:measured}).dli') && ppfd.includes("'Calculated DLI: '+surveyDliText(x)") && ppfd.includes('const dli=calculateSurveyLight(x).dli'), 'PPFD saved measurement/report DLI must use the shared selected-pattern calculation');
 assert(ppfd.includes('Metric (m / cm)') && ppfd.includes('Imperial (ft / in)') && ppfd.includes('convertDimensions'), 'PPFD page missing metric/imperial dimension support');
 assert(ppfd.includes('sensorCheckDate') && ppfd.includes('Sensor calibration / check date'), 'PPFD page missing sensor calibration/check documentation');
 assert(ppfd.includes('comparableGeometry') && ppfd.includes('Setup differs in') && ppfd.includes('Direct comparison caution:'), 'PPFD comparison must warn when survey geometry or equipment differs');

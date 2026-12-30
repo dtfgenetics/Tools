@@ -23,11 +23,11 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
       - name: Verify exact head and RAW stats
@@ -37,7 +37,11 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           cd apps/light-lab-android
           mkdir -p "$RUNNER_TEMP/raw-tests"
-          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java app/src/main/java/com/dtfgenetics/lightlab/ExternalMeterPacket.java tests/ExternalMeterPacketTest.java app/src/main/java/com/dtfgenetics/lightlab/LoggingGuard.java tests/LoggingGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/RawWorker.java tests/RawWorkerTest.java app/src/main/java/com/dtfgenetics/lightlab/NativeSpectralAnalysis.java app/src/main/java/com/dtfgenetics/lightlab/HpcsUsbProtocol.java tests/HpcsUsbProtocolTest.java
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/WebRuntimeSupport.java tests/WebRuntimeSupportTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" WebRuntimeSupportTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/AmbientPhotonEstimate.java tests/AmbientPhotonEstimateTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" AmbientPhotonEstimateTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/RawStats.java tests/RawStatsTest.java app/src/main/java/com/dtfgenetics/lightlab/LiveRawEngine.java tests/LiveRawEngineTest.java app/src/main/java/com/dtfgenetics/lightlab/ReferenceFit.java tests/ReferenceFitTest.java app/src/main/java/com/dtfgenetics/lightlab/LightSession.java tests/LightSessionTest.java app/src/main/java/com/dtfgenetics/lightlab/CanopyGrid.java tests/CanopyGridTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalCaptureGuard.java tests/TemporalCaptureGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/TemporalLightSummary.java tests/TemporalLightSummaryTest.java app/src/main/java/com/dtfgenetics/lightlab/GridProjection.java tests/GridProjectionTest.java app/src/main/java/com/dtfgenetics/lightlab/SurveyComparison.java tests/SurveyComparisonTest.java app/src/main/java/com/dtfgenetics/lightlab/DailyDose.java tests/DailyDoseTest.java app/src/main/java/com/dtfgenetics/lightlab/ExternalMeterPacket.java tests/ExternalMeterPacketTest.java app/src/main/java/com/dtfgenetics/lightlab/LoggingGuard.java tests/LoggingGuardTest.java app/src/main/java/com/dtfgenetics/lightlab/RawWorker.java tests/RawWorkerTest.java
           java -cp "$RUNNER_TEMP/raw-tests" RawStatsTest
           java -cp "$RUNNER_TEMP/raw-tests" LiveRawEngineTest
           java -cp "$RUNNER_TEMP/raw-tests" ReferenceFitTest
@@ -51,7 +55,31 @@ jobs:
           java -cp "$RUNNER_TEMP/raw-tests" ExternalMeterPacketTest
           java -cp "$RUNNER_TEMP/raw-tests" LoggingGuardTest
           java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.RawWorkerTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/{RawStats,LiveRawEngine,NativeSpectralAnalysis,RelativePhotonIndex,S8ReferenceQualification,S8SpectralDemo,AbsolutePpfdGuard}.java tests/S8SpectralDemoTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.S8SpectralDemoTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/{NativeSpectralAnalysis,HpcsUsbProtocol}.java tests/HpcsUsbProtocolTest.java
           java -cp "$RUNNER_TEMP/raw-tests" HpcsUsbProtocolTest
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('app/src/main/assets')
+          p = json.loads((root / 'registry.json').read_text())['profiles'][0]
+          s = p['spectralSource']
+          data = (root / s['path']).read_bytes()
+          assert hashlib.sha256(data).hexdigest() == s['sha256']
+          assert json.loads(data)['provenance'] == s['provenance'] == 'SYNTHETIC_FIXTURE'
+          assert p['absoluteCalibration']['required'] and not p['absoluteCalibration']['hasAbsoluteK']
+          print('Bundled synthetic source hash verified; absolute calibration unavailable')
+          driver = pathlib.Path('app/src/main/java/com/hoho/android/usbserial')
+          manifest = json.loads(pathlib.Path('USB_SERIAL_UPSTREAM.json').read_text())
+          assert len(manifest['files']) == 8
+          for entry in manifest['files']:
+              blob = (driver / entry['path']).read_bytes()
+              actual = hashlib.sha1(b'blob ' + str(len(blob)).encode() + b'\0' + blob).hexdigest()
+              assert actual == (entry['vendoredSha'] if entry['modified'] else entry['originalSha']), entry['path']
+          for name in ['HPCS330_MIT.txt', 'USB_HEXDUMP_APACHE2.txt', 'USB_SERIAL_MIT.txt']:
+              assert (root / 'licenses' / name).stat().st_size > 0, name
+          print('Pinned CDC/ACM driver blobs and packaged license files verified')
+          PY
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
@@ -68,8 +96,46 @@ jobs:
         working-directory: apps/light-lab-android
         run: |
           sdkmanager "platforms;android-35" "build-tools;34.0.0"
-          gradle --no-daemon :app:assembleDebug
-      - uses: actions/upload-artifact@v4
+          gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Exercise owner signing verifier using disposable test key (never distribute)
+        working-directory: apps/light-lab-android
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          python3 scripts/test-verify-owner-release.py
+          python3 scripts/test-package-unsigned-release.py
+          python3 scripts/test-run-local-physical.py
+          gradle --no-daemon :app:assembleRelease
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          mapfile -d '' apks < <(find app/build/outputs/apk/release -type f -name '*-unsigned.apk' -print0)
+          test "${#apks[@]}" = 1
+          keytool -genkeypair -keystore "$work/fixture.p12" -storetype PKCS12 -storepass fixture-only -keypass fixture-only -alias test-fixture -keyalg RSA -keysize 2048 -validity 1 -dname 'CN=CI disposable fixture only'
+          keytool -exportcert -keystore "$work/fixture.p12" -storepass fixture-only -alias test-fixture -file "$work/cert.der"
+          cert="$(sha256sum "$work/cert.der" | cut -d ' ' -f1)"
+          "$tools/zipalign" -f 4 "${apks[0]}" "$work/aligned.apk"
+          "$tools/zipalign" -c 4 "$work/aligned.apk"
+          sha256sum "$work/aligned.apk" > "$work/aligned.sha"
+          if "$tools/apksigner" verify "$work/aligned.apk" >/dev/null 2>&1; then
+            echo "Release build unexpectedly signed" >&2; exit 1
+          fi
+          "$tools/apksigner" sign --ks "$work/fixture.p12" --ks-key-alias test-fixture --ks-pass pass:fixture-only --key-pass pass:fixture-only --out "$work/signed.apk" "$work/aligned.apk"
+          python3 scripts/verify-owner-release.py "$work/signed.apk" --build-tools "$tools" --revision "$EXPECTED_SHA" --certificate-sha256 "$cert"
+          # The fixture certificate is NOT the owner key and the signed APK is never uploaded.
+          sha256sum --check "$work/aligned.sha"
+          "$tools/aapt" dump badging "$work/aligned.apk" > "$work/unsigned-badging.txt"
+          python3 scripts/package-unsigned-release.py "$work/aligned.apk" "$RUNNER_TEMP/lightlab-unsigned-owner" "$EXPECTED_SHA" "$work/unsigned-badging.txt"
+          (cd "$RUNNER_TEMP/lightlab-unsigned-owner" && sha256sum --check SHA256SUMS)
+      - name: Preserve physical-device test APK (build only, not a hardware result)
+        uses: actions/upload-artifact@v7
+        with:
+          name: thc-light-lab-android-physical-test-${{ github.event.pull_request.head.sha || github.sha }}
+          path: apps/light-lab-android/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
         with:
           name: thc-light-lab-diagnostics-debug
           path: apps/light-lab-android/app/build/outputs/apk/debug/*.apk
@@ -92,9 +158,17 @@ jobs:
           python3 apps/light-lab-android/scripts/package-diagnostic.py "${apks[0]}" "$RUNNER_TEMP/lightlab-distribution" "$EXPECTED_SHA" "$VERSION" "$PACKAGE"
           cd "$RUNNER_TEMP/lightlab-distribution"
           sha256sum --check SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: thc-light-lab-experimental-android-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/lightlab-distribution/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Preserve unsigned owner-signing handoff (main only)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: thc-light-lab-unsigned-owner-${{ github.sha }}
+          path: ${{ runner.temp }}/lightlab-unsigned-owner/
           if-no-files-found: error
           retention-days: 30

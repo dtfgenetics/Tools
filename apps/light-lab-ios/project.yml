@@ -9,7 +9,10 @@ targets:
   THCLightLabDiagnostics:
     type: application
     platform: iOS
-    sources: [Sources]
+    sources:
+      - Sources
+      - path: ../../light-engine/ios-signal/LICENSE.canopy
+        buildPhase: resources
     dependencies:
       - package: THCSignal
     settings:
@@ -24,4 +27,29 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
     scheme:
-      testTargets: []
+      testTargets: [THCLightLabPhysicalUITests]
+  THCLightLabPhysicalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [PhysicalUITests]
+    dependencies:
+      - target: THCLightLabDiagnostics
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dtfgenetics.lightlab.physicaluitests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: THCLightLabDiagnostics
+  THCLightLabPhysicalTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PhysicalTests]
+    dependencies:
+      - target: THCLightLabDiagnostics
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dtfgenetics.lightlab.physicaltests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/THCLightLabDiagnostics.app/THCLightLabDiagnostics"
+        BUNDLE_LOADER: "$(TEST_HOST)"

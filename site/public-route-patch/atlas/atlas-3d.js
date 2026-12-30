@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createAtlasTapTracker } from './anatomy-explorer/atlas-tap-tracker.mjs?v=2';
 
 const host = document.querySelector('[data-plant-3d]');
 const canvas = document.querySelector('[data-plant-canvas]');
 const fallback = document.querySelector('[data-plant-fallback]');
+const modelStatus = document.querySelector('[data-plant-model-status]');
 const tooltip = document.querySelector('[data-plant-tooltip]');
 const inspector = document.querySelector('[data-plant-inspector]');
 const inspectorKicker = document.querySelector('[data-inspector-kicker]');
@@ -457,7 +459,7 @@ if (!supportsWebGL) {
   const pointer = new THREE.Vector2(2, 2);
   let hovered = null;
   let selected = null;
-  let pointerDown = null;
+  const taps = createAtlasTapTracker(7);
   let cameraGoal = null;
   let targetGoal = null;
 
@@ -602,14 +604,17 @@ if (!supportsWebGL) {
   });
 
   canvas.addEventListener('pointerdown', (event) => {
-    pointerDown = { x: event.clientX, y: event.clientY };
+    if (controls.enabled === false) return;
+    taps.down(event);
+    if (!event.isPrimary || event.button !== 0) return;
     controls.autoRotate = false;
     cameraGoal = null;
     targetGoal = null;
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (isTouch) return;
+    taps.move(event);
+    if (isTouch || taps.active || controls.enabled === false) return;
     const next = hitTest(event);
     if (next === hovered) return;
     hovered = next;
@@ -623,13 +628,16 @@ if (!supportsWebGL) {
     }
   });
 
-  canvas.addEventListener('pointerleave', clearHover);
+  canvas.addEventListener('pointerleave', (event) => {
+    if (!canvas.hasPointerCapture(event.pointerId)) taps.cancel(event);
+    clearHover();
+  });
+  canvas.addEventListener('pointercancel', (event) => taps.cancel(event));
+  canvas.addEventListener('lostpointercapture', (event) => taps.cancel(event));
+  canvas.addEventListener('blur', () => taps.cancel());
 
   canvas.addEventListener('pointerup', (event) => {
-    if (!pointerDown) return;
-    const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
-    pointerDown = null;
-    if (moved > 7) return;
+    if (!taps.up(event) || controls.enabled === false) return;
     const group = hitTest(event);
     if (!group) return;
     focusSystem(group.userData.meta?.id);
@@ -683,6 +691,10 @@ if (!supportsWebGL) {
 
   host.dataset.controlsReady = 'true';
   host.dataset.renderState = 'ready';
+  if (modelStatus) {
+    modelStatus.dataset.state = 'fallback';
+    modelStatus.textContent = 'Simplified 3D specimen';
+  }
 
   window.addEventListener('pagehide', () => {
     renderer.setAnimationLoop(null);

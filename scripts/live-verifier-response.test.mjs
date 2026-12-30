@@ -307,10 +307,11 @@ test('live HTML pages must contain a complete HTML document', () => {
 test('live verifier checks sales hold on editorial routes and rejects asset redirect headers', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('./verify-cultivation-reference-tools-live.mjs', import.meta.url), 'utf8');
-  assert.ok(source.includes('for (const route of [...routes, ...atlasLessonRoutes])'));
+  assert.ok(source.includes('lightOnly ? [lightRoute, {...lightRoute,cacheBust:false}] : [...routes, ...atlasLessonRoutes, {...lightRoute,cacheBust:false}]'));
+  assert.ok(source.includes('for (const route of pageChecks)'));
   assert.ok(source.includes('if (hasShopNavigation(body, url)) {'));
   assert.ok(!source.includes('manifest.publicRoutes.includes(route.path) && hasShopNavigation'));
-  const assetLoop = source.slice(source.indexOf('for (const asset of assets)'));
+  const assetLoop = source.slice(source.indexOf('for (const asset of (lightOnly ? lightRelease.assets : assets))'));
   assert.ok(assetLoop.includes('liveAssetResponseErrors(response, asset,'));
   assert.ok(assetLoop.includes("asset.path === '/assets/thc-measurement-core-v1.mjs' ? expectedMeasurement : undefined"));
 });

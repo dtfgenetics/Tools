@@ -42,4 +42,31 @@ if(errors.length){
   for(const error of errors)console.error(' - '+error);
   process.exit(1);
 }
+
+// Exercise the shipped worksheet, including the distinction between missing and zero.
+const {runInNewContext}=await import('node:vm');
+const {normalizeWaterReport,ionBalanceScreening,alkalinityContext}=await import('../site/public-route-patch/assets/thc-solution-irrigation-core-v1.mjs');
+const nodes={};
+const field=id=>nodes[id]??=Object.assign({value:'',textContent:'',style:{},setAttribute(){}},nodes[id]);
+const context=new Proxy({Object,Number,Date,NaN,Infinity,Math,String,undefined,document:{getElementById:field},THC:{num:id=>Number(field(id).value),fmt:(v,d)=>Number.isFinite(v)?v.toFixed(d):'—',esc:String,context:{get:()=>({})}},normalizeWaterReport,ionBalanceScreening,alkalinityContext},{get:(o,k)=>k in o?o[k]:field(k)});
+for(const id of ['wph','wec','alk','hard','ca','mg','na','cl','sampleDate']) {
+  assert(!new RegExp('<input id="'+id+'"[^>]*\\b(?:value=|data-now)').test(water),'Water Lab must not prefill sample data: '+id);
+}
+runInNewContext(water.slice(water.indexOf('const optionalNum='),water.indexOf('function normalizeImportedReport(')),context);
+context.render();
+assert(field('hardnessCheck').textContent.includes('Enter calcium and magnesium'),'Missing Ca/Mg must not produce a hardness estimate');
+assert(!/0\.00 meq\/L/.test(field('cationBarValue').textContent),'No reported cations must not display a zero total');
+field('sampleDate').value='2026-12-19';
+field('wph').value='7';
+assert(context.requireValidReport()===null,'Missing EC must block save and handoffs');
+field('wec').value='0';field('ca').value='0';field('mg').value='12';field('alk').value='90';
+const reported=context.normalizeSavedWaterReport(context.requireValidReport());
+assert(reported?.ec===0 && reported.ca===0 && reported.na===null,'Measured zero and missing ions must survive normalization');
+context.render();
+assert(field('alkMeq').textContent==='1.80','90 mg/L CaCO3 must give 1.80 meq/L');
+assert(field('chargeError').textContent==='—','Partial ion screen must not display charge imbalance as a complete result');
+assert(field('hardnessCheck').innerHTML.includes('49 mg/L'),'0 Ca and 12 Mg must compute derived hardness');
+field('mg').value='-1';
+assert(context.requireValidReport()===null,'A negative reported ion may not silently become missing in the manual workflow');
+if(errors.length)throw new Error(errors.join('\n'));
 console.log('Fourth-tier grow tool release gate passed: water-quality-lab, grow-planner.');

@@ -5,12 +5,25 @@ on:
       - 'apps/light-lab-ios/**'
       - 'light-engine/ios-signal/**'
       - '.github/workflows/light-lab-ios-diagnostics.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/light-lab-ios/**'
+      - 'light-engine/ios-signal/**'
+      - '.github/workflows/light-lab-ios-diagnostics.yml'
   workflow_dispatch:
+    inputs:
+      upload_free_quota_artifacts:
+        description: 'Upload archives only after verifying available no-cost artifact storage'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   ios-diagnostics:
-    runs-on: macos-15
+    # Standard public-repository Intel runner; avoid arm64 capacity failures.
+    # The physical iOS target remains arm64 and is still compiled below.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -23,10 +36,97 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           swift test --package-path light-engine/ios-signal
-      - name: Install project generator
-        run: brew install xcodegen
+          python3 apps/light-lab-ios/scripts/test-package-development.py
+      - name: Install pinned universal project generator
+        # Homebrew no longer supplies an Intel bottle. Use the maintainer's
+        # MIT release (x86_64 + arm64), checking immutable bytes before use.
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xcodegen-2.49.1.zip"
+          curl --fail --location --retry 2 --connect-timeout 15 --max-time 45 \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.artifactbundle.zip \
+            --output "$archive"
+          printf '%s  %s\n' ff0f326038509375ba0406181d6c3c395250c0a451e0a4cf4e7f918a6ee27529 "$archive" | shasum -a 256 --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/lightlab-xcodegen"
+          generator="$RUNNER_TEMP/lightlab-xcodegen/xcodegen.artifactbundle/xcodegen-2.49.1-macosx/bin"
+          "$generator/xcodegen" --version
+          echo "$generator" >> "$GITHUB_PATH"
       - name: Generate and compile diagnostic iOS app
         working-directory: apps/light-lab-ios
         run: |
           xcodegen generate --spec project.yml
           xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphonesimulator -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Compile physical-device XCTest bundle (unsigned, not executed)
+        working-directory: apps/light-lab-ios
+        run: |
+          xcodebuild -project THCLightLabDiagnostics.xcodeproj -scheme THCLightLabDiagnostics -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath device-build CODE_SIGNING_ALLOWED=NO build-for-testing
+          printf '%s\n' 'Unsigned build only. Requires valid device signing and physical execution. Does not establish hardware acquisition or PPFD accuracy.' > device-build/Build/Products/PHYSICAL_TEST_STATUS.txt
+          cd device-build/Build/Products
+          # Archive on macOS: raw artifact upload does not preserve executable
+          # modes or framework symlinks needed for signing/device execution.
+          zip -yr "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
+          unzip -t "$RUNNER_TEMP/light-lab-ios-physical-tests-unsigned.zip"
+          (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-physical-tests-unsigned.zip > IOS_DEVICE_TEST_SHA256SUMS)
+      - name: Prepare integrity-signed cloud candidate (provider acceptance unverified)
+        working-directory: apps/light-lab-ios/device-build/Build/Products
+        run: |
+          # Test Lab re-signs accepted inputs with its own certificate. This
+          # ad-hoc signature supplies code integrity, not Apple provisioning.
+          # Preserve the unsigned archive separately; neither is a device result.
+          python3 - <<'PY'
+          import pathlib, subprocess
+          root = pathlib.Path('Debug-iphoneos')
+          bundles = [p for p in root.rglob('*') if p.suffix in ('.app', '.xctest', '.framework', '.dylib')]
+          for bundle in sorted(bundles, key=lambda p: len(p.parts), reverse=True):
+              subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(bundle)], check=True)
+          for bundle in root.glob('*.app'):
+              subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(bundle)], check=True)
+          PY
+          printf '%s\n' 'Ad-hoc integrity signature only. No Apple provisioning. Firebase acceptance and physical execution unverified. No PPFD accuracy established.' > PHYSICAL_TEST_STATUS.txt
+          zip -yr "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip" Debug-iphoneos ./*.xctestrun PHYSICAL_TEST_STATUS.txt
+          unzip -t "$RUNNER_TEMP/light-lab-ios-cloud-candidate.zip"
+          (cd "$RUNNER_TEMP" && shasum -a 256 light-lab-ios-cloud-candidate.zip > IOS_CLOUD_CANDIDATE_SHA256SUMS)
+      - name: Package owner-provisioned development app and fixed-capture test
+        working-directory: apps/light-lab-ios/device-build/Build/Products
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          packager="$GITHUB_WORKSPACE/apps/light-lab-ios/scripts/package-development.py"
+          release_dir="$RUNNER_TEMP/light-lab-ios-development"
+          # Ad-hoc integrity signing above does not supply an Apple provisioning
+          # profile. Phone owners must sign/provision the IPA for personal use.
+          python3 "$packager" --app Debug-iphoneos/THCLightLabDiagnostics.app --output "$release_dir" --revision "$EXPECTED_SHA"
+          runs=(./*.xctestrun)
+          test "${#runs[@]}" -eq 1
+          python3 "$packager" --select-fixed-test "${runs[0]}" --output FixedCapture.xctestrun
+          zip -yr "$release_dir/light-lab-ios-fixed-capture.zip" Debug-iphoneos FixedCapture.xctestrun PHYSICAL_TEST_STATUS.txt
+          python3 "$packager" --attach-cloud-test "$release_dir/light-lab-ios-fixed-capture.zip" --output "$release_dir"
+          cp "$GITHUB_WORKSPACE/docs/LIGHT_LAB_FREE_IPHONE_INSTALL.md" "$release_dir/INSTALL.md"
+          (cd "$release_dir" && shasum -a 256 --check SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
+        with:
+          name: thc-light-lab-ios-development-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
+          path: ${{ runner.temp }}/light-lab-ios-development/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
+        with:
+          name: thc-light-lab-ios-cloud-candidate-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/light-lab-ios-cloud-candidate.zip
+            ${{ runner.temp }}/IOS_CLOUD_CANDIDATE_SHA256SUMS
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch' && inputs.upload_free_quota_artifacts
+        with:
+          name: thc-light-lab-ios-physical-tests-unsigned-${{ github.event.pull_request.head.sha || github.sha }}
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/light-lab-ios-physical-tests-unsigned.zip
+            ${{ runner.temp }}/IOS_DEVICE_TEST_SHA256SUMS
+          if-no-files-found: error

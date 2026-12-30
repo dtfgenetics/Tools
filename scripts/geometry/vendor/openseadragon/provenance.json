@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/openseadragon/openseadragon",
+  "release": "v6.1.1",
+  "revision": "201d47833e3f10e9fa55159cd4203630521926b8",
+  "license": "BSD-3-Clause",
+  "files": [
+    {
+      "path": "src/point.js",
+      "blob": "8ea24cc974be60190ba47b9de23a2e1ea874a822"
+    },
+    {
+      "path": "src/rectangle.js",
+      "blob": "df5f1f4f0d82322490da6167c3219353e8a1a6aa"
+    },
+    {
+      "path": "LICENSE.txt",
+      "blob": "eb18aceff4f748a3cba80b685ce5ff4acf40ecc8"
+    }
+  ],
+  "modifications": "Point and rectangle: prepend ESM namespace import; original source retained. Local positiveModulo shim. Offline annotation geometry only; not full viewer."
+}

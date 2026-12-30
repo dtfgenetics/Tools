@@ -27,11 +27,11 @@ for(const signal of [
 ]) assert(html.includes(signal),'ipm-scout: missing '+signal);
 
 assert(
-  html.includes("Number.isFinite(Number(x.count))&&Number(x.count)>=0"),
+  html.includes("nonnegative(x.count)"),
   'ipm-scout: observed count validation missing'
 );
 assert(
-  html.includes("Number.isFinite(Number(x.threshold))&&Number(x.threshold)>=0"),
+  html.includes("nonnegative(x.threshold)"),
   'ipm-scout: threshold validation missing'
 );
 assert(

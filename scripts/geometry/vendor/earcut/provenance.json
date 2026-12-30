@@ -1,0 +1,10 @@
+{
+  "upstream": "https://github.com/mapbox/earcut",
+  "revision": "934e54d8bed85387330b7acaa5d2f5ba30a460a3",
+  "source": "src/earcut.js",
+  "sourceBlob": "e70a244a1b636fceaf86c879c5093ab23afdfec6",
+  "license": "ISC",
+  "licenseBlob": "e8c743021ce8b1d66e518740be16ec6647589192",
+  "modifications": "Filename extension only; offline candidate, not shipped in public route",
+  "test": "node --test scripts/geometry/test-earcut.mjs"
+}

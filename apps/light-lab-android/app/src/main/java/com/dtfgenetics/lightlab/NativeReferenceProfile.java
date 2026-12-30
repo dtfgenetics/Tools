@@ -76,7 +76,16 @@ final class NativeReferenceProfile {
         return this.manufacturer.equals(manufacturer)&&this.model.equals(model)&&this.fingerprint.equals(fingerprint)&&this.camera.equals(camera)&&this.iso==iso&&this.exposure==exposure&&this.white==white&&this.width==width&&this.height==height&&this.cfa==cfa&&Arrays.equals(this.samples,samples);
     }
     Double estimate(LiveRawEngine.Reading r){
-        return r!=null&&r.state==LiveRawEngine.State.OK&&r.stable&&r.count==10?fit.estimate(Arrays.stream(r.mean).average().orElse(Double.NaN)):null;
+        if(r==null||r.state!=LiveRawEngine.State.OK||!r.stable||r.count!=10)return null;
+        double index=Arrays.stream(r.mean).average().orElse(Double.NaN);
+        if(!Double.isFinite(index)||index<=0)return null;
+        if("lux".equals(basis))return fit.estimate(index);
+        // Imported experimental fits cannot authorize camera-derived photon flux.
+        try {
+            return AbsolutePpfdGuard.requireAbsolute(null,fingerprint,index);
+        } catch(AbsolutePpfdGuard.Unsupported unavailable) {
+            return null;
+        }
     }
     String unit(){return "lux".equals(basis)?"lx":"µmol/m²/s";}
 }

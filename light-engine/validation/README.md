@@ -46,3 +46,39 @@ Run `node light-engine/validation/compare-models.test.mjs` and `node light-engin
 ## Cross-unit spectral response transfer
 
 The diagnostic compares the four pinned raw sweeps. Each wavelength uses the median of five raw-count/recorded-power ratios, without inferred irradiance units or dark correction. Actual in-band coverage is 402–700 nm (101 wavelengths); no extrapolation to 400 nm. Fit a scalar per channel on 51 alternating wavelengths and evaluate the other 50. Report unscaled and scaled RMSE normalized by held-out target RMS for all 12 ordered unit pairs and all 10 channels. This is a conditional response-shape diagnostic, not a calibration transfer: recorded power, gain, integration, optics, dark offsets and other setup differences may confound comparisons. Held wavelengths are interleaved within the same sweep, not an independent physical experiment. No profile transfer or calibration permission. CI downloads each source once, validates Git blobs and emits metrics. Run `node light-engine/validation/as7341-transfer.test.mjs` and `node light-engine/validation/fetch-inspect-as7341.mjs`.
+
+## Jiang 2013 camera spectral sensitivity integrity audit (restricted source)
+
+The original `camspec_database.txt` was retrieved from the Zenodo version record
+[10.5281/zenodo.3245883](https://doi.org/10.5281/zenodo.3245883) and inspected
+locally (24,473 bytes; MD5 and observed SHA-256 pinned in `source-manifest.json`).
+[The publisher's database page](https://www.gujinwei.org/research/camspec/db.html)
+identifies the copyright holder and CC BY-NC-SA 4.0 terms. A free application is
+not necessarily noncommercial; no license clearance for public or commercial
+runtime was established. No raw data, converted curves or fitted coefficients
+are included here. The offline inspector accepts only a locally supplied original
+file; no automatic download in CI or runtime. Obtain and use the file only where
+permitted by its terms or separate permission.
+
+The complete file has 28 unique camera labels, each with three 33-value channels
+on the original 400–720 nm (10 nm) grid, for 2,772 finite, nonnegative values.
+All 28 records have **exactly one channel with a unit peak**; none has three
+unit peaks. The source description says channels are normalized separately;
+this observed discrepancy must not be resolved by silently renormalizing curves
+or measuring inter-channel gain from peak ratios. The file alone does not
+establish the original response scaling, units of absolute responsivity, or
+compatibility with a particular phone, camera, OS, processing path or diffuser.
+The Nokia N900 is an older mobile camera example, not a match for current models.
+Coverage ending at 720 nm also cannot establish all out-of-band response.
+
+```sh
+python3 light-engine/validation/audit-jiang-camspec.py --self-test
+python3 light-engine/validation/audit-jiang-camspec.py --input /path/to/camspec_database.txt
+```
+
+The inspector checks both pinned checksums and exact length before parsing,
+then validates record count, camera labels, wavelength sample counts and finite
+values. Its output contains only aggregate audit metadata, not curves or a
+calibration record. All runtime, absolute PPFD and redistribution eligibility
+flags are false. The deterministic suite exercises synthetic parser fixtures;
+this is source integrity/schema inspection, not sensor or optical validation.

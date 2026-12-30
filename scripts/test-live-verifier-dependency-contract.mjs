@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -53,9 +54,13 @@ assert.ok(ppfdContract,'PPFD route must be checked');
 const ppfdSource=await read('site/public-route-patch/ppfd-chart/index.html');
 for(const critical of [
   "const raw=String(el.value??'').trim()",
-  "typeof raw==='boolean'",
-  "!Number.isFinite(Date.parse(x.at))",
-  "THC.esc(x.note||'')"
+  "appendStoredLightLog(state,row)",
+  "inspectLightLog(THC.readRaw(LIGHT_LOG_KEY))",
+  "THC.esc(x.note||'')",
+  'Camera permission request timed out',
+  'Camera preview did not start',
+  'No valid sensor readings for 10 seconds',
+  'Manual lux spectrum estimate:'
 ]){
   assert.ok(ppfdContract.markers.includes(critical),
     'PPFD current release fingerprint must include '+critical);
@@ -63,4 +68,44 @@ for(const critical of [
     'canonical PPFD source must still implement '+critical);
 }
 
+// Verify each parent imports the exact content version of its child.
+let parentSource=ppfdSource;
+for(const name of ['calibration-ui','calibration-session','browser-calibration']){
+ const path='/assets/thc-light-lab-'+name+'-v1.mjs';
+ const source=await read('site/public-route-patch'+path);
+ const digest=createHash('sha256').update(source.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+ const url=path+'?v='+digest;
+ const reference=name==='calibration-ui'?'src="'+url+'"':"from '"+url.replace('/assets/','./')+"'";
+ assert.ok(parentSource.includes(reference),'stale calibration reference: '+reference);
+ assert.ok(verifier.includes("'"+path+"'"),'missing calibration byte check: '+path);
+ parentSource=source;
+}
+assert.ok(verifier.includes('...calibrationAssets') && verifier.includes('expected current calibration import'));
+
+const opticalModule = await read('site/public-route-patch/assets/thc-light-lab-optical-v1.mjs');
+const opticalVersion = createHash('sha256').update(opticalModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-optical-v1.mjs?v="+opticalVersion+"'"));
+for (const fragment of ["HEAD:' + opticalPath", 'path: opticalUrl', 'exactBytes: expectedOptical', 'expected current versioned camera import']) {
+ assert.ok(verifier.includes(fragment),'missing camera release check: '+fragment);
+}
+
+const readingModule = await read('site/public-route-patch/assets/thc-light-lab-reading-v1.mjs');
+const version = createHash('sha256').update(readingModule.replace(/\r\n/g,'\n')).digest('hex').slice(0,16);
+assert.ok(ppfdSource.includes("from '/assets/thc-light-lab-reading-v1.mjs?v="+version+"'"));
+for (const fragment of ["HEAD:' + lightReadingPath", 'path: lightReadingUrl', 'exactBytes: expectedLightReading', 'asset.exactBytes ??', 'if (!asset.exactBytes)', 'expected current versioned measurement import']) {
+ assert.ok(verifier.includes(fragment),'missing exact-version release check: '+fragment);
+}
 console.log('live cultivation verifier dependency contract passed for '+canonicalRoutes.length+' canonical routes');
+
+// Device policy and every nested static asset must be verified at the actual request URL.
+const {buildLightLabReleaseChecks}=await import('./light-lab-release-checks.mjs');
+const {readFileSync}=await import('node:fs');
+const release=buildLightLabReleaseChecks(path=>readFileSync(new URL('../site/public-route-patch'+(path==='/ppfd-chart/'?path+'index.html':path),import.meta.url)));
+const policy=release.assets.find(x=>x.path.startsWith('/assets/thc-light-lab-device-policy-v1.mjs?v='));
+assert.ok(policy&&policy.exactBytes.length);
+assert.ok(release.entrySpecs.includes(policy.path));
+assert.ok(release.assets.some(x=>x.path.startsWith('/assets/thc-light-lab-browser-calibration-v1.mjs?v=')));
+assert.ok(release.assets.some(x=>x.path==='/assets/thc-tool-suite-v1.js'));
+assert.ok(release.assets.length>=33);
+assert.throws(()=>buildLightLabReleaseChecks(path=>path==='/ppfd-chart/'?Buffer.from('<script type="module" src="/assets/thc-light-lab-device-policy-v1.mjs?v=0000000000000000"></script>'):Buffer.from('export {};')),/Stale Light Lab content version/);
+console.log('Light Lab complete static release dependency checks passed: '+release.assets.length+' exact browser URLs');
