@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
-import {buildMeasurementPlan,inspectWebCapabilities,createWebDeviceAssessment,mountWebDeviceAssessment} from '../site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs';
+import {buildMeasurementPlan,inspectWebCapabilities,createWebDeviceAssessment,mountWebDeviceAssessment,quickConnectRoute} from '../site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs';
 const state=(plan,id)=>plan.routes.find(r=>r.id===id).state;
 const assertNoAuthorization=p=>{
  assert.equal(p.absolutePpfdAuthorized,false);
  assert.equal(p.physicalAccuracyVerified,false);
 };
+assert.equal(quickConnectRoute({'hardware-lux':true,'external-ble':true}),'hardware-lux');
+assert.equal(quickConnectRoute({'hardware-lux':false,'external-ble':true}),'external-ble');
+assert.equal(quickConnectRoute({'camera-diagnostic':true}),'manual','Never automatically request camera for calibration');
+assert.equal(quickConnectRoute({'hardware-lux':1}),'manual','Only explicit capability detection qualifies');
 let calls=0, now=100;
 const env={isSecureContext:true,performance:{now:()=>now},AmbientLightSensor:function(){calls++},
  navigator:{mediaDevices:{getUserMedia(){calls++}},bluetooth:{requestDevice(){calls++}}}};
