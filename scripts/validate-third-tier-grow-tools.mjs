@@ -27,10 +27,10 @@ for(const signal of [
   'Backup JSON','Restore JSON','target low cannot exceed target high',
   'collectManualCultivationMeasurement','renderTimeSeriesChart','mountLiveToolAdapter'
 ]) assert(dryback.includes(signal),'dryback-lab: missing '+signal);
-assert(dryback.includes('if(!x.valid)return'),'dryback-lab: invalid event save must be blocked');
+assert(dryback.includes('if(!x.savable)return'),'dryback-lab: invalid event save must be blocked');
 for(const signal of ['normalizeDrybackEvent','Backup contains no valid dryback events, profiles, or steering templates.','raw-input events were recalculated from canonical measurements.','Browser storage is unavailable. Export or print the event instead.'])
   assert(dryback.includes(signal),'dryback-lab: missing '+signal);
-assert(dryback.includes("raw={low:THC.num('dry'),wet:THC.num('wet'),current:THC.num('current'),hours:THC.num('hours')"), 'dryback-lab: saved events must preserve raw dryback inputs');
+assert(dryback.includes('raw=x.raw'), 'dryback-lab: saved events must preserve raw dryback inputs');
 assert(dryback.includes('pct=drybackPercent(wet,low,current)')&&dryback.includes('rate=ratePerHour(pct,hours)'), 'dryback-lab: raw-input restore must recompute dryback percent and rate');
 for(const signal of ['normalizeDrybackProfile','normalizeSteeringTemplate','derivationStatus','recomputed-from-raw','legacy-derived'])
   assert(dryback.includes(signal),'dryback-lab: missing '+signal);
@@ -66,6 +66,31 @@ if(errors.length){
   for(const error of errors)console.error(' - '+error);
   process.exit(1);
 }
+
+
+const {runInNewContext}=await import('node:vm');
+const {drybackPercent,ratePerHour}=await import('../site/public-route-patch/assets/thc-cultivation-math-v1.mjs');
+const {irrigationMetrics,ecComparison}=await import('../site/public-route-patch/assets/thc-solution-irrigation-core-v1.mjs');
+const inputs={dry:{value:'2'},wet:{value:'5'},current:{value:'4.1'},hours:{value:'8'},targetDryLow:{value:'10'},targetDryHigh:{value:'40'},inputVol:{value:'1000'},runoff:{value:'150'},mediaVol:{value:'4000'},feedEc:{value:''},rootEc:{value:''}};
+const node=id=>inputs[id]??={value:''};
+const context={THC:{num:id=>Number(node(id).value),fmt:(n,d)=>Number.isFinite(n)?n.toFixed(d):'—'},$:node,mode:{value:'weight'},steeringPhase:{value:'P0'},dryOut:{},saveDry:{},saveDryGrowLens:{},drybackPercent,ratePerHour,irrigationMetrics,ecComparison};
+const readStart=dryback.indexOf('function readMeasurement(');
+runInNewContext(dryback.slice(readStart===-1?dryback.indexOf('function values()'):readStart,dryback.indexOf('const localNow=')),context);
+context.render();
+assert(Math.abs(context.values().pct-30)<1e-8 && context.values().drain===15,'dryback: known input must give 30% dryback and 15% drainage');
+assert(!context.saveDry.disabled && !context.saveDryGrowLens.disabled,'dryback: valid event must be savable');
+for(const [id,value] of [['dry',''],['current',''],['current','5.1'],['current','1.9'],['targetDryLow',''],['targetDryHigh','101'],['runoff',''],['runoff','-1'],['mediaVol','0']]){
+  const original=inputs[id].value;inputs[id].value=value;context.render();
+  assert(context.saveDry.disabled&&context.saveDryGrowLens.disabled,'dryback: invalid '+id+'='+value+' must block both destinations');
+  inputs[id].value=original;
+}
+inputs.runoff.value='';
+context.render();
+assert(context.values().drain===null && context.dryOut.innerHTML.includes('30.0%'),'dryback: incomplete volumes must not hide valid dryback or invent drainage');
+inputs.runoff.value='0';
+context.render();
+assert(context.values().drain===0&&!context.saveDry.disabled,'dryback: measured zero runoff must remain valid');
+if(errors.length)throw new Error(errors.join('\n'));
 console.log('Third-tier grow tool release gate passed: dry-cure-lab, dryback-lab, environment-control.');
 
 const strict=(await import('node:assert/strict')).default;
