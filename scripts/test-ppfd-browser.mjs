@@ -25,8 +25,10 @@ try{
  await page.waitForFunction(()=>{
    const ppfd=document.querySelector('#lightLabGrowerPpfd')?.textContent.trim();
    const verdict=document.querySelector('#lightLabVerdict')?.textContent||'';
-   return ppfd && ppfd!=='—' && /Too low|Good|Too high/.test(verdict);
+   const detected=document.querySelector('#lightLabDetectedSource')?.textContent||'';
+   return ppfd && ppfd!=='—' && /Too low|Good|Too high/.test(verdict) && /^Detected: /.test(detected);
  },{timeout:15000});
+ assert.equal(await page.$eval('#lightLabSourceOverride',el=>el.closest('#lightLabAdvanced')!==null),true);
  const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
  const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
  await openDisclosure('lightLabAdvanced');
@@ -302,3 +304,4 @@ try{
 
 // Exercise the dedicated database on the same existing browser CI server.
 await import('./test-light-lab-history-db-browser.mjs');
+await import('./test-light-lab-source-browser.mjs');

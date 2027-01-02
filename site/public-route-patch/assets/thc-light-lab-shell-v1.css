@@ -69,6 +69,7 @@ html{scroll-behavior:auto}
 .lightlab-grower-ppfd,.lightlab-grower-dli{margin:0;padding:14px 10px;border-radius:14px;background:#14271c;color:#f4fff7;text-align:center}
 .lightlab-grower-ppfd b,.lightlab-grower-dli b{display:block;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.1}
 .lightlab-grower-ppfd span,.lightlab-grower-dli span{color:#c5dacc;font-size:.82rem}
+.lightlab-detected-source{margin:0;font-weight:700}
 .lightlab-verdict{margin:0;padding:12px 14px;border-radius:12px;background:#eef4ef;font-weight:750}
 .lightlab-verdict[data-level="low"],.lightlab-verdict[data-level="high"]{background:#f4edc5}
 .lightlab-verdict[data-level="good"]{background:#dff1df}

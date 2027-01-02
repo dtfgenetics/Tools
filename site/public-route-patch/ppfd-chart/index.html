@@ -56,12 +56,14 @@
 <div class="field"><label for="lightLabGrowerHours">Light hours per day</label><input id="lightLabGrowerHours" type="number" min="1" max="24" step="0.25" value="12" inputmode="decimal"></div>
 <div class="field"><label for="lightLabGrowerStage">Plant stage</label><select id="lightLabGrowerStage"><option value="seedling">Seedling / young plant</option><option value="earlyveg">Early vegetative</option><option value="veg">Established vegetative</option><option value="transition">Transition</option><option value="flower" selected>Flowering</option><option value="finish">Late flower / finish</option></select></div>
 </div>
+<p id="lightLabDetectedSource" class="lightlab-detected-source">Detected: waiting for camera</p>
 <p id="lightLabVerdict" class="lightlab-verdict" role="status">A stage verdict appears when a reading is ready.</p>
-<p id="lightLabAccuracyNote" class="muted">Uncalibrated phone estimate. Typical error can be large. Use a quantum meter when the number must be trusted.</p>
+<p id="lightLabAccuracyNote" class="muted">Uncalibrated phone estimate. The light source is guessed from camera color, and typical error can be large. Use a quantum meter when the number must be trusted.</p>
 <button class="toolbtn primary lightlab-save" id="meterSaveReading" type="button">Save reading</button>
 <p class="session-status" id="meterSaveStatus" role="status"></p>
 </section>
 <details class="lightlab-disclosure" id="lightLabAdvanced"><summary>Advanced</summary><div class="lightlab-disclosure-body">
+<div class="field"><label for="lightLabSourceOverride">Light source override</label><select id="lightLabSourceOverride"><option value="auto">Automatic from camera</option><option value="sun">Sunlight / daylight</option><option value="led-white">White LED</option><option value="red-blue">Red/blue LED</option><option value="hps">HPS</option><option value="cmh">CMH</option><option value="fluorescent">Fluorescent / T5</option></select></div>
 <section id="lightLabQuickConnect" class="panel" hidden aria-label="Phone measurement">
 <button type="button" id="lightLabConnect" class="toolbtn primary" aria-describedby="lightLabConnectStatus">Measure with phone</button>
 <p id="lightLabConnectStatus" class="session-status" role="status">Find a compatible measurement source.</p>
@@ -286,8 +288,11 @@ document.addEventListener('lightlab:camera-estimate',event=>{
  ppfd.dispatchEvent(new Event('input',{bubbles:true}));
  applyingSnapshot=false;
  renderReading();
+ const source=event.detail?.source;
+ const detected=$('lightLabDetectedSource');
+ if(detected)detected.textContent=!source?'Detected: waiting for a usable frame':source.override?'Override: '+source.label:'Detected: '+source.label+(source.lowConfidence?' (low confidence)':'');
  const status=$('lightLabGrowerStatus');
- if(status)status.textContent=event.detail?.saturated?'Camera image is clipped. Move back or shade the lens, then hold still.':'Hold still at canopy height. This is an uncalibrated camera estimate.';
+ if(status)status.textContent=event.detail?.saturated?'Camera image is clipped. Move back or shade the lens, then hold still.':source?.id==='red-blue'?'Hold still at canopy height. Red/blue light is a rough camera estimate.':'Hold still at canopy height. This is an uncalibrated camera estimate.';
  $('readingSourceStatus').textContent='Uncalibrated camera estimate · not a quantum-meter reading.';
 });
 $('lightLabAllowCamera')?.addEventListener('click',()=>{cameraLive=true;});
@@ -881,7 +886,7 @@ diary.addEventListener('click',()=>{
 </script>
 <script type="module">
 import {reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=3da816d2da705e6a';
-import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession,estimateUncalibratedCameraPpfd} from '/assets/thc-light-lab-optical-v1.mjs?v=78de472266aaae83';
+import {analyzeOpticalFrame,analyzeFrameChromaticity,classifyLightSource,lightSourceLabel,spectrumFactorForSource,planCameraHandshake,confirmCameraHandshake,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession,estimateUncalibratedCameraPpfd} from '/assets/thc-light-lab-optical-v1.mjs?v=5d118627cfe54c2b';
 (() => {
   const el=id=>document.getElementById(id);
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
@@ -957,7 +962,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
  return ['exposureTime','iso'].every(key=>Number.isFinite(plan[key])&&plan[key]>0&&Number.isFinite(settings[key])&&Math.abs(settings[key]-plan[key])<=Math.max(1e-9,plan[key]*1e-6));
 }
   const lock=el('lockCameraExposure'),unlock=el('unlockCameraExposure'),exposureStatus=el('cameraExposureStatus');
-  let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0,heldExposure=null,exposureBusy=false,exposureFault='';
+  let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0,heldExposure=null,exposureBusy=false,exposureFault='',cameraHandshake=null,sourceVotes=[];
   const tracksPresentedFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
   let frameCallback=null,presentedFrame=null,startupTimer=null;
   function clearStartupTimer(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}}
@@ -1102,7 +1107,8 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
     const old=stream;stream=null;release(old);clearCameraDevices();
     video.pause();video.srcObject=null;video.hidden=true;
     lastFrame=null;lastFrameAt=0;clear();
-    heldExposure=null;exposureBusy=false;exposureFault='';refreshExposure();
+    heldExposure=null;exposureBusy=false;exposureFault='';cameraHandshake=null;sourceVotes=[];refreshExposure();
+    const detected=el('lightLabDetectedSource');if(detected)detected.textContent='Detected: waiting for camera';
     start.disabled=false;stop.disabled=true;qualityText('Start camera to check frame quality.');say(message);
     const allow=el('lightLabAllowCamera');if(allow)allow.hidden=false;
   }
@@ -1133,8 +1139,18 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       reportDeviceObservation(document,'camera-diagnostic',!summary?'waiting':summary.passesProvisionalQuality?'screened':'unstable');
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
       const settings=track()?.getSettings?.()||{};
-      const estimate=estimateUncalibratedCameraPpfd({mean:diagnostic.mean,exposureTime:settings.exposureTime,iso:settings.iso,aperture:settings.aperture,nearWhiteFraction:diagnostic.nearWhiteFraction});
-      if(estimate)document.dispatchEvent(new CustomEvent('lightlab:camera-estimate',{detail:estimate}));
+      const chroma=analyzeFrameChromaticity(data,64,64);
+      let source=chroma?classifyLightSource(chroma,{whiteBalanceLocked:cameraHandshake?.whiteBalanceLocked===true,nearWhiteFraction:diagnostic.nearWhiteFraction}):null;
+      if(source){
+        sourceVotes.push(source.id);if(sourceVotes.length>5)sourceVotes.shift();
+        const counts={};for(const id of sourceVotes)counts[id]=(counts[id]||0)+1;
+        const winner=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b))[0];
+        if(winner&&winner!==source.id)source={...source,id:winner,label:lightSourceLabel(winner),factor:spectrumFactorForSource(winner,source.cct),lowConfidence:true};
+      }
+      const override=el('lightLabSourceOverride')?.value||'auto';
+      if(override!=='auto'&&lightSourceLabel(override))source={id:override,label:lightSourceLabel(override),confidence:1,lowConfidence:false,cct:source?.cct??null,factor:spectrumFactorForSource(override,source?.cct),override:true};
+      const estimate=estimateUncalibratedCameraPpfd({mean:diagnostic.mean,exposureTime:settings.exposureTime,iso:settings.iso,aperture:settings.aperture,nearWhiteFraction:diagnostic.nearWhiteFraction,spectrumFactor:source?source.factor:undefined});
+      if(estimate)document.dispatchEvent(new CustomEvent('lightlab:camera-estimate',{detail:{...estimate,source,handshake:cameraHandshake}}));
       say(estimate?'Camera active. Showing an uncalibrated PPFD estimate.':'Camera active. Waiting for a usable frame.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
@@ -1152,7 +1168,20 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
       if(deviceId&&acquired.getVideoTracks()[0]?.getSettings?.().deviceId!==deviceId){release(acquired);end('The requested camera could not be verified. Choose automatic camera preference and retry.');return}
-      stream=acquired;reportDeviceObservation(document,'camera-diagnostic','waiting');armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');refreshExposure();renderCameraCalibration();
+      stream=acquired;reportDeviceObservation(document,'camera-diagnostic','waiting');armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');
+      const liveTrack=acquired.getVideoTracks()[0];
+      const handshakePlan=planCameraHandshake(liveTrack?.getCapabilities?.()||{},liveTrack?.getSettings?.()||{});
+      if(liveTrack&&(handshakePlan.requestContinuousExposure||handshakePlan.lockWhiteBalance)){
+        const advanced={};
+        if(handshakePlan.requestContinuousExposure)advanced.exposureMode='continuous';
+        if(handshakePlan.lockWhiteBalance){advanced.whiteBalanceMode='manual';if(handshakePlan.colorTemperature)advanced.colorTemperature=handshakePlan.colorTemperature}
+        try{await liveTrack.applyConstraints({advanced:[advanced]})}
+        catch{if(handshakePlan.lockWhiteBalance){try{await liveTrack.applyConstraints({advanced:[{whiteBalanceMode:'manual'}]})}catch{}}}
+      }
+      if(request!==generation||stream!==acquired)return;
+      cameraHandshake=confirmCameraHandshake(handshakePlan,liveTrack?.getSettings?.()||{});
+      sourceVotes=[];
+      refreshExposure();renderCameraCalibration();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
       video.srcObject=acquired;video.hidden=false;
       const allow=el('lightLabAllowCamera');if(allow)allow.hidden=true;
@@ -1170,6 +1199,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       end(reasons[error?.name]||'Camera unavailable. Try your phone browser or use manual lux.');
     }
   }
+  el('lightLabSourceOverride')?.addEventListener('change',()=>{sourceVotes=[]});
   start.addEventListener('click',()=>begin());
   el('lightLabAllowCamera')?.addEventListener('click',()=>{if(!start.disabled)begin();});
   if(el('lightLabGrower')&&!start.disabled)queueMicrotask(()=>begin());
