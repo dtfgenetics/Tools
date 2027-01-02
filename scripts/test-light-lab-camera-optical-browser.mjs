@@ -34,7 +34,7 @@ try{
  assert.equal(await page.evaluate(()=>window.__exact.at(-1)),selected);
  assert.equal(await page.evaluate(()=>window.__secondTrack.readyState),'ended');
  assert.ok((await page.evaluate(()=>window.__audio)).every(v=>v===false));
- assert.ok(Number(await page.$eval('#lightLabGrowerPpfd',e=>e.textContent.replace(/,/g,'')))>=0||await page.$eval('#lightLabGrowerPpfd',e=>e.textContent)==='—');
+ assert.equal(await page.$eval('#lightLabGrowerPpfd',e=>e.textContent),'—');
  await page.evaluate(()=>window.__activeTrack=document.querySelector('#phoneCameraPreview').srcObject.getVideoTracks()[0]);
  await page.click('#stopPhoneCamera');
  await page.waitForFunction(()=>window.__activeTrack.readyState==='ended');

@@ -52,21 +52,28 @@ try{
     for(const [id,rgb,label] of sources){
       await page.evaluateOnNewDocument(installSyntheticCamera,rgb);
       await page.goto(origin+'/ppfd-chart/',{waitUntil:'networkidle2',timeout:30000});
-      await page.waitForFunction(expected=>{
-        const detected=document.querySelector('#lightLabDetectedSource')?.textContent||'';
-        const ppfd=document.querySelector('#lightLabGrowerPpfd')?.textContent.trim();
-        const dli=document.querySelector('#lightLabGrowerDli')?.textContent.trim();
-        const verdict=document.querySelector('#lightLabVerdict')?.textContent||'';
-        return detected.includes('Detected: '+expected)&&ppfd&&ppfd!=='—'&&dli&&dli!=='—'&&/Too low|Good|Too high/.test(verdict);
-      },{timeout:15000},label);
-      const reading=await page.$eval('#lightLabGrowerPpfd',el=>el.textContent.trim());
-      assert.ok(Number(reading.replace(/,/g,''))>=0,id+' produced no PPFD at '+width);
+      assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject),null);
+      await page.click('#lightLabAllowCamera');
+      await page.waitForFunction(expected=>document.querySelector('#lightLabDetectedSource').textContent.includes('Image color hint: '+expected),{timeout:15000},label);
+      assert.equal(await page.$eval('#lightLabGrowerPpfd',el=>el.textContent),'—');
+      assert.equal(await page.$eval('#lightLabGrowerDli',el=>el.textContent),'—');
+      assert.equal(await page.$eval('#ppfd',el=>el.value),'');
+      assert.equal(await page.$eval('#lightLabVerdict',el=>el.dataset.level),'');
       assert.equal(await page.$eval('#lightLabSourceOverride',el=>el.closest('#lightLabAdvanced')!==null),true);
       assert.equal(await page.$eval('#lightLabDetectedSource',el=>el.closest('#lightLabAdvanced')===null),true);
     }
     await page.click('#lightLabAdvanced > summary');
     await page.select('#lightLabSourceOverride','hps');
-    await page.waitForFunction(()=>document.querySelector('#lightLabDetectedSource')?.textContent==='Override: HPS',{timeout:8000});
+    await page.waitForFunction(()=>document.querySelector('#lightLabDetectedSource').textContent.includes('Image color hint: HPS'),{timeout:8000});
+    await page.click('#meterSaveReading');
+    assert.match(await page.$eval('#meterSaveStatus',e=>e.textContent),/valid|reading/i);
+    assert.equal(await page.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]).length),0);
+    await page.$eval('#ppfd',e=>{e.value='500';e.dispatchEvent(new Event('input',{bubbles:true}))});
+    await page.evaluate(()=>window.__sourceRgb=[255,255,255]);
+    await page.waitForFunction(()=>document.querySelector('#lightLabGrowerStatus').textContent.includes('clipped'));
+    assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Camera cannot overwrite a measured input');
+    await page.click('#lightLabStopCamera');
+    assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject),null);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),true,'source meter overflows at '+width);
     assert.deepEqual(errors,[]);
     await page.close();

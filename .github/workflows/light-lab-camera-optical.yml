@@ -7,6 +7,7 @@ on:
       - 'site/public-route-patch/assets/thc-light-lab-device-policy-v1.mjs'
       - 'scripts/test-light-lab-device-policy.mjs'
       - 'scripts/test-light-lab-camera-optical-browser.mjs'
+      - 'scripts/test-light-lab-source-browser.mjs'
       - 'scripts/test-camera-reference*.mjs'
       - '.github/workflows/light-lab-camera-optical.yml'
   workflow_dispatch:
@@ -47,4 +48,5 @@ jobs:
           node scripts/test-light-lab-optical.mjs
           node scripts/test-camera-reference.mjs
           node scripts/test-light-lab-camera-optical-browser.mjs
+          node scripts/test-light-lab-source-browser.mjs
           node scripts/test-camera-reference-browser.mjs
