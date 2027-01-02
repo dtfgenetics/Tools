@@ -1,0 +1,280 @@
+/* THC Lab theme for grow tools, calculators and atlases.
+ * Presentation only: remaps the legacy cream tool palette onto the approved
+ * THC Lab tokens used by the dtfseeds.com homepage (Thc repo,
+ * site/wordpress/pages/home.html .dtf-home-v2 and the botanical tokens in
+ * site/wordpress/assets/sitewide-ux-polish-v1.css).
+ * Loaded last on opted-in routes. No markup, math or content changes.
+ */
+:root{
+  --lab-bg:#061008;
+  --lab-panel:#0b1b0f;
+  --lab-panel-2:#0d2011;
+  --lab-elevated:rgba(14,31,18,.85);
+  --lab-text:#f4f8f4;
+  --lab-muted:#a3b8a6;
+  --lab-accent:#7ee02c;
+  --lab-gold:#e2d19a;
+  --lab-line:rgba(126,217,87,.24);
+  --lab-line-soft:rgba(126,217,87,.14);
+  --lab-action:linear-gradient(180deg,#8bea3a,#4f9d22);
+  --lab-silver:linear-gradient(180deg,#f6f1e4 0%,#d9d3c4 40%,#b9b3a6 55%,#efe6cf 100%);
+}
+
+/* Legacy variable remap: pages that paint with var(--paper) etc. follow automatically. */
+html body{
+  --cream:var(--lab-bg);
+  --paper:var(--lab-panel);
+  --ink:var(--lab-text);
+  --muted:var(--lab-muted);
+  --line:var(--lab-line);
+  --leaf:#9bea5a;
+  --green:#9bea5a;
+  --gold:var(--lab-gold);
+  --brass:var(--lab-gold);
+  color-scheme:dark;
+}
+html{background:var(--lab-bg)}
+body{
+  background:var(--lab-bg)!important;
+  color:var(--lab-text);
+  font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+
+/* Existing page-local header (replaced by the shared site header on dtfseeds.com). */
+.top,.lab-nav{background:var(--lab-bg)!important;color:var(--lab-text)}
+.top{border-bottom:1px solid var(--lab-line)}
+.brand span{color:var(--lab-gold)}
+.nav a{color:#e7efe7}
+.nav a[aria-current=page]{background:rgba(126,217,87,.10);color:var(--lab-accent);box-shadow:inset 0 -2px 0 var(--lab-accent)}
+.lab-nav [aria-current]{box-shadow:inset 0 -3px 0 var(--lab-accent);color:var(--lab-accent)}
+.lab-brand{color:var(--lab-text)}
+@media(max-width:980px){.lab-nav nav{background:var(--lab-panel)!important;border:1px solid var(--lab-line)}}
+@media(max-width:840px){.nav.open,.top .nav.open{background:var(--lab-panel)!important;border-color:var(--lab-line)!important}}
+
+/* Heroes */
+.hero,.lightlab-app .lightlab-heading{
+  background:
+    radial-gradient(circle at 86% 8%,rgba(226,209,154,.14),transparent 30%),
+    radial-gradient(circle at 10% 100%,rgba(126,217,87,.10),transparent 34%),
+    linear-gradient(160deg,#061008 0%,#0b1b0f 60%,#0d2011 100%)!important;
+  color:var(--lab-text);
+  border-bottom:1px solid var(--lab-line-soft);
+}
+.hero h1,.lightlab-app .lightlab-heading h1,.lab-banner h1{
+  background:var(--lab-silver);
+  -webkit-background-clip:text;background-clip:text;
+  color:#e6e1d6;
+}
+.eyebrow,.hero .eyebrow,.lightlab-heading .eyebrow{color:var(--lab-gold)!important;letter-spacing:.2em}
+.hero p,.lightlab-heading p:not(.eyebrow){color:#d6e2d6}
+.crumbs{color:var(--lab-muted)}
+.crumbs a{color:var(--lab-text)}
+
+/* Pill chips (hero shortcuts, mode tabs) */
+.tabs a,.hero .tabs a,.modebar a,.modebar button{
+  border-radius:999px!important;
+  border:1px solid var(--lab-line)!important;
+  background:var(--lab-elevated)!important;
+  color:#dff5cf!important;
+}
+.tabs a:hover,.modebar a:hover,.modebar button:hover{border-color:rgba(126,217,87,.5)!important}
+.modebar a[aria-current],.modebar a.active,.modebar button[aria-pressed="true"],.modebar button[aria-selected="true"],.modebar button.active{
+  background:rgba(126,217,87,.16)!important;border-color:rgba(126,217,87,.55)!important;color:var(--lab-text)!important;
+}
+.lightlab-nav a{background:var(--lab-elevated);border-color:var(--lab-line);color:#dff5cf;border-radius:999px}
+.lightlab-nav a[aria-current="page"]{background:var(--lab-action);color:#061008;border-color:transparent}
+
+/* Panels and cards: dark panels with the THC Lab green-gold hairline */
+.panel,.utility-card,.context-bar,.ref,.band,.scenario-card,.learn-grid article,.trend-metric,
+.result-metrics div,.metric,.item,.live-status-card,.analysisbox,.edu,.protocol div,.notes,
+.formula div,.metric-grid div,.lightlab-disclosure,.target-preset,.check-result,.tool-group,
+.measure-panel article,.lab-grid a,.lab-links a,.lab-more>summary{
+  background:linear-gradient(180deg,var(--lab-panel-2),#07130a)!important;
+  border-color:var(--lab-line)!important;
+  color:var(--lab-text);
+  box-shadow:0 14px 34px rgba(0,0,0,.28);
+}
+.context-bar{background:var(--lab-elevated)!important}
+.panel h2,.panel h3,.utility-card h2,.utility-card h3{color:var(--lab-text)}
+.panel h2,.utility-card h2{letter-spacing:-.01em}
+.muted,.section>p,.band span,.item small,.metric span,.lightlab-disclosure small{color:var(--lab-muted)}
+.section.soft{background:var(--lab-bg)!important}
+.section{border-top-color:var(--lab-line-soft)}
+.section.dark{background:linear-gradient(160deg,#061008,#0b1b0f 60%,#0d2011)!important}
+
+/* Results */
+.result,.scale-badge,.evidence-note{
+  background:rgba(126,217,87,.08)!important;
+  border-color:rgba(126,217,87,.32)!important;
+  color:var(--lab-text);
+}
+.result strong{color:#eef3c8}
+.callout,.note,.learnline,.comparison-warning,.warn{
+  background:rgba(226,209,154,.08)!important;
+  border-color:rgba(226,209,154,.35)!important;
+  color:var(--lab-text);
+}
+.status-ok{background:rgba(126,217,87,.14)!important}
+.status-warn{background:rgba(226,209,154,.14)!important}
+.status-bad{background:rgba(233,140,120,.16)!important}
+.science-visual{background:var(--lab-panel)!important;border-color:var(--lab-line)}
+
+/* Form controls */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),select,textarea,
+.field input,.field select,.field textarea,.trend-controls input,.trend-controls select,.context-form input,.target-preset select{
+  background:#07130a!important;
+  color:var(--lab-text)!important;
+  border-color:rgba(126,217,87,.34)!important;
+}
+input::placeholder,textarea::placeholder{color:#8fa394!important}
+select option{background:#0b1b0f;color:var(--lab-text)}
+input[type="range"]{accent-color:var(--lab-accent)}
+input[type="checkbox"],input[type="radio"]{accent-color:var(--lab-accent)}
+label,.field label{color:var(--lab-text)}
+
+/* Buttons: green action for primary, dark pill for secondary */
+.btn,.toolbtn,.trend-actions button,.journal-actions button,.button:not(.primary),.menu{
+  background:var(--lab-elevated)!important;
+  border-color:var(--lab-line)!important;
+  color:var(--lab-text)!important;
+}
+.btn.primary,.toolbtn.primary,.journal-actions .primary,.button.primary,#lightLabConnect{
+  background:var(--lab-action)!important;
+  border-color:transparent!important;
+  color:#061008!important;
+}
+.menu{border-color:var(--lab-line)!important}
+.text-link,.evidence-links a,#lesson-results,.lab-heading a{color:var(--lab-accent)}
+
+/* Tables */
+th,td{border-color:var(--lab-line-soft)}
+.chart th,.trend-table th,.journal-table th,.table-wrap th,.chart th:first-child{
+  background:#0d2011!important;color:var(--lab-gold);
+}
+.chart th,.chart td{border-color:var(--lab-line-soft)!important}
+.chart-wrap,.trend-canvas-wrap,.journal-chart-wrap,.light-log-chart,.history-chart,.pedigree-graph{
+  background:#07130a!important;border-color:var(--lab-line)!important;
+}
+/* Logger charts (uPlot) draw grey axis text on white; keep them unfiltered on a light inset so labels and series colours stay as designed. */
+.trend-canvas-wrap,.journal-chart-wrap{background:#fffdf8!important}
+footer{color:var(--lab-muted)}
+
+/* Data-encoded scales keep their own colours; force readable dark text on the light cells. */
+.chart td.low,.chart td.mod,.chart td.higher,.chart td.very,.bandline .low,.bandline .mod,.bandline .higher,.bandline .very{color:#112b1c}
+.chart td.active,.chart td[role="button"]:focus-visible{outline-color:#7ee02c!important}
+.chart td.current-row,.chart td.current-column{box-shadow:inset 0 0 0 2px rgba(126,224,44,.55)}
+.cell input{color:#112b1c!important}
+.cell small{color:#2c4033!important}
+.delta-positive,.delta-negative,.delta-neutral,.delta-missing{color:#112b1c}
+.meter-pointer{background:var(--lab-text)!important}
+
+/* Focus */
+:focus-visible{outline:3px solid var(--lab-accent)!important;outline-offset:3px}
+
+/* ---------- THC Lab hub (/tools/) ---------- */
+body .lab-banner{background-color:#061008}
+.lab-banner small{color:var(--lab-gold)}
+.lab-banner form{background:rgba(6,16,8,.82);border:1px solid rgba(226,209,154,.55);border-radius:999px;padding:3px 3px 3px 8px}
+.lab-banner input{background:transparent;color:var(--lab-text)}
+.lab-banner input::placeholder{color:#b7c7b9!important}
+.lab-banner button{background:var(--lab-action);color:#061008;border-radius:999px}
+.lab-nav button{background:var(--lab-action);color:#061008}
+.lab-quick a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--lab-line);background:var(--lab-elevated);color:#dff5cf}
+.lab-quick{gap:8px!important}
+.lab-heading h2,.lab-heading h2{color:var(--lab-gold)}
+.lab-grid a{border-radius:14px}
+.lab-grid small{color:#c9d8c9}
+.lab-grid a:hover{border-color:rgba(226,209,154,.55)!important;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.lab-grid span:after{color:var(--lab-accent)}
+.lab-more>summary{color:var(--lab-text)}
+.lab-more:target>summary{border-color:var(--lab-accent)!important}
+.tool-search input,.tool-search select{background:#07130a!important;color:var(--lab-text)!important}
+#toolSearchEmpty{background:var(--lab-panel)!important;border-color:var(--lab-line)!important;color:var(--lab-text)}
+
+/* ---------- Root-zone diagnostics (cream page) ---------- */
+body.rz-lab main{color:var(--lab-text)}
+body.rz-lab .hero,body.rz-lab .panel{background:linear-gradient(180deg,var(--lab-panel-2),#07130a)!important;border-color:var(--lab-line)!important}
+body.rz-lab h1{background:var(--lab-silver);-webkit-background-clip:text;background-clip:text;color:#e6e1d6}
+body.rz-lab h2{color:var(--lab-gold)}
+body.rz-lab p,body.rz-lab li,body.rz-lab .caption{color:#c9d8c9}
+body.rz-lab .eyebrow{color:var(--lab-gold)!important}
+body.rz-lab .visual{background:#07130a;border-color:var(--lab-line)}
+body.rz-lab .back,body.rz-lab .button{color:#dff5cf}
+body.rz-lab .button{background:var(--lab-elevated)!important;border-color:var(--lab-line)!important;border-radius:999px}
+body.rz-lab .warn{color:var(--lab-text);border-left-color:var(--lab-gold)}
+
+@media print{
+  html body{color-scheme:light}
+}
+
+/* Sticky mode strip and hub directory bars */
+.modebar-wrap{background:rgba(6,16,8,.94)!important;border-bottom-color:var(--lab-line)!important}
+.quickbar{background:var(--lab-bg)!important}
+
+/* Remaining light surfaces found by the light-surface scan */
+.tool-search,.workflow-entry,.workflow-route a,.learn-rail article,.feature-card,.tool-feature{
+  background:linear-gradient(180deg,var(--lab-panel-2),#07130a)!important;
+  border-color:var(--lab-line)!important;
+  color:var(--lab-text);
+}
+.workflow-entry .label,.status-pill,.scale-badge{
+  background:var(--lab-elevated)!important;
+  border:1px solid var(--lab-line);
+  color:#dff5cf!important;
+}
+.calibration-status,.schedule-summary{background:var(--lab-panel)!important;border-color:var(--lab-line)!important;color:var(--lab-text)}
+.clock{background:#0d2011!important}
+.skip-link{background:var(--lab-panel)!important;color:var(--lab-text)!important}
+.lab-grid i{mix-blend-mode:normal;border-radius:10px;background-color:#f3efe3;background-blend-mode:multiply}
+
+/* Inline science diagrams: dark label text becomes light; shapes keep their colours. */
+svg text[fill="#112b1c"],svg text[fill="#405449"]{fill:#e6efe6}
+svg [stroke="#49685a"]{stroke:#9fb8a4}
+svg text[fill="#49685a"],svg [fill="#49685a"]:not(text){fill:#9fb8a4}
+svg rect[fill="#edf4fb"]{fill:#10243a}
+svg rect[fill="#f0f6f0"],svg rect[fill="#fffdf8"],svg rect[fill="#edf5ef"]{fill:#0d2011}
+svg rect[fill="#fff9e8"]{fill:#2a2412}
+svg rect[fill="#fff"]{fill:#0d2011}
+
+/* ---------- Plant Atlas (/atlas/) and Terpene Atlas (/terpene-atlas/) ----------
+ * Both are already dark; align their palettes to the THC Lab tokens. */
+html body.atlas-lab{
+  --atlas-bg:#061008;
+  --atlas-surface:#0b1b0f;
+  --atlas-surface-2:#0d2011;
+  --atlas-surface-soft:#0e1f12;
+  --atlas-text:#f4f8f4;
+  --atlas-text-2:#a3b8a6;
+  --atlas-text-3:#8fa394;
+  --atlas-border:rgba(126,217,87,.24);
+  --atlas-border-soft:rgba(126,217,87,.14);
+  --atlas-accent:#7ee02c;
+  --atlas-accent-2:#c9f2a6;
+  --atlas-gold:#e2d19a;
+}
+body.atlas-lab{background:radial-gradient(circle at 18% -8%,rgba(126,217,87,.10),transparent 30rem),linear-gradient(180deg,#061008 0%,#08160b 38%,#061008 100%)!important;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+body.atlas-lab .hero h1{background:var(--lab-silver);-webkit-background-clip:text;background-clip:text;color:#e6e1d6}
+body.atlas-lab .topbar{background:rgba(6,16,8,.92)}
+
+html body.terp-lab{
+  --bg:#061008;
+  --panel:#0b1b0f;
+  --panel2:#0d2011;
+  --line:rgba(126,217,87,.24);
+  --text:#f4f8f4;
+  --muted:#a3b8a6;
+  --accent:#7ee02c;
+  --gold:#e2d19a;
+}
+body.terp-lab{background:radial-gradient(circle at 70% 0,rgba(126,217,87,.10) 0,transparent 32%),#061008!important}
+body.terp-lab .hero h1{background:var(--lab-silver);-webkit-background-clip:text;background-clip:text;color:#e6e1d6}
+body.terp-lab .topbar{background:rgba(6,16,8,.94)}
+body.terp-lab .primary{background:var(--lab-action);color:#061008}
+
+/* THC Lab hub disclosure controls: replace white marker tiles with dark elevated controls. */
+body .tool-group>summary:after{background:var(--lab-elevated)!important;border-color:var(--lab-line)!important;color:var(--lab-accent)!important}
+body .lab-more>summary{background:var(--lab-panel)!important;border-color:var(--lab-line)!important;color:var(--lab-text)!important}
+body #expanded-tools .tool-group>summary{background:var(--lab-panel)!important;color:var(--lab-text)!important}
+
+/* Featured-application bullet lists on the hub kept dark-green text. */
+body .feature-list li{color:var(--lab-muted)!important}
