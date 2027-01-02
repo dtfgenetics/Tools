@@ -5,11 +5,33 @@ export const VISUAL_BASE_PATH = './assets/';
 // Honest medium label for captions: simulated micrographs are generated
 // imagery in a microscopy style, never authentic/calibrated microscopy.
 export function mediumHonestyLabel(slot) {
-  const medium = slot?.medium ?? 'generated imagery';
+  const medium = slot?.medium ?? null;
+  if (!medium) return 'generated image (medium not recorded in the manifest)';
   if (String(medium).includes('simulated')) {
     return 'simulated micrograph (generated imagery, not authentic microscopy)';
   }
+  if (medium === 'photorealistic-generated-imagery') return 'photorealistic generated image';
+  if (medium === 'generated-illustration') return 'generated illustration';
   return String(medium).replace(/-/g, ' ');
+}
+const PICTURE_TIER_PLAIN = {
+  measured: 'picture confidence: measured',
+  supported_representation: 'picture confidence: supported',
+  illustrative_approximation: 'picture confidence: illustrative',
+};
+// Improve9 image-honesty audit: every approved placement gets one plain
+// label from manifest/content fields only. A missing tier is reported
+// as not recorded — never defaulted up to supported.
+export function imageHonestyLabel(slot, content = null) {
+  const tier = content?.tier ?? slot?.evidenceTier ?? null;
+  return `${mediumHonestyLabel(slot)} · ${PICTURE_TIER_PLAIN[tier] ?? 'picture confidence not recorded'}`
+    + ' · not a photograph · not authentic or calibrated microscopy · no scale claimed';
+}
+export function honestAltText(slot) {
+  const alt = String(slot?.alt ?? '').trim();
+  if (!alt) return `${mediumHonestyLabel(slot)}: ${slot?.title ?? slot?.slotId ?? 'Plant Atlas picture'}`;
+  if (/generated|illustrat|simulat|diagram/i.test(alt)) return alt;
+  return `Generated image. ${alt}`;
 }
 export function getApprovedVisuals(manifest, structureId = null) {
   return (manifest?.slots ?? []).filter((s) => {
@@ -45,7 +67,7 @@ export function renderVisualSlotCard(slot, doc = globalThis.document, content = 
   fig.dataset.slotId = slot.slotId;
   fig.id = `plate-${slot.slotId.toLowerCase()}`;
   const img = doc.createElement('img');
-  img.alt = slot.alt ?? '';
+  img.alt = honestAltText(slot);
   if (slot.widthPx) img.width = slot.widthPx;
   if (slot.heightPx) img.height = slot.heightPx;
   img.loading = eager ? 'eager' : 'lazy'; img.decoding = 'async';
@@ -74,7 +96,7 @@ export function renderVisualSlotCard(slot, doc = globalThis.document, content = 
     fig.appendChild(svg);
   }
   const cap = doc.createElement('figcaption');
-  const tier = (content?.tier ?? slot.evidenceTier ?? 'supported_representation').replace(/_/g, ' ');
+  const honesty = imageHonestyLabel(slot, content);
   const title = doc.createElement('strong'); title.textContent = slot.title ?? slot.slotId;
   cap.appendChild(title);
   if (content?.copy) { const p = doc.createElement('span'); p.textContent = content.copy; cap.appendChild(p); }
@@ -86,7 +108,7 @@ export function renderVisualSlotCard(slot, doc = globalThis.document, content = 
   }
   if (content?.limits) { const s = doc.createElement('small'); s.textContent = `Limits: ${content.limits}`; cap.appendChild(s); }
   const meta = doc.createElement('small');
-  meta.textContent = `${slot.slotId} · ${tier} · ${mediumHonestyLabel(slot)} · not a photograph · not calibrated microscopy · no scale claimed · Approved visual (Donald, ${slot.approvedAt ?? '2026-12-25'}) · DTF Genetics / THC — Teaching Healthy Cultivation`;
+  meta.textContent = `${slot.slotId} · ${honesty} · Approved visual (${slot.approvedBy ?? 'approver not recorded'}${slot.approvedAt ? `, ${slot.approvedAt}` : ''}) · DTF Genetics / THC — Teaching Healthy Cultivation`;
   cap.appendChild(meta);
   fig.appendChild(cap);
   return fig;

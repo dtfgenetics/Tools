@@ -6,6 +6,7 @@
 // because they are not approved slots in the manifest.
 import { getApprovedVisuals, getApprovedVisualsByTag, renderVisualSlotCard } from './atlas-visual-assets-v1.mjs';
 import { CONCEPTS, STAGE_KEYFRAMES, SEXES, MORPHOTYPES } from './atlas-standard-features-v1.mjs';
+import { evidenceIdForHotspot } from './atlas-specimen-controller-v1.js';
 
 // Close-ups first, whole-plant reference plates last; within a family the
 // plate whose first listed structure is this part leads.
@@ -260,7 +261,7 @@ export function extraTopicById(id, systems = []) {
   if (t.id === 'disorders' && !copy) {
     const diag = (systems ?? []).find((s) => s.id === 'diagnostics');
     copy = diag?.summary
-      ? `${diag.summary} A photograph is a starting point, not a complete diagnosis. The last picture is a healthy baseline for comparison.`
+      ? `${diag.summary} A generated picture is a starting point, not a complete diagnosis. The last picture is a healthy baseline for comparison.`
       : 'Generated sign plates, not proof of a diagnosis. The last picture is a healthy baseline for comparison.';
   }
   const tools = toolLinksForSystems(TOPIC_SYSTEMS[t.id] ?? [], systems);
@@ -311,6 +312,56 @@ export function extraTopicsForSlot(slot, systems = []) {
 const TIER_PLAIN = { measured: 'Measured on real plants', supported_representation: 'Backed by published sources', illustrative_approximation: 'Illustrative — drawn to explain, not measured' };
 const REVIEW_PLAIN = { approved: 'checked by a person', in_review: 'being checked by a person', unreviewed: 'not yet checked by a person' };
 
+// Improve9: sources one tap away in every pop-up. Entries come only
+// from the evidence registry (passed in as evidenceById): a topic's own
+// evidenceId first, otherwise the shared entries of its parts; a
+// picture uses the manifest slot's explicit evidenceIds. Citations are
+// verbatim, review status is never upgraded, and an empty registry
+// result says so instead of inventing a source.
+export function evidenceEntriesForTopic(topic, evidenceById) {
+  if (!evidenceById?.get) return [];
+  const ids = [];
+  if (topic?.evidenceId) ids.push(topic.evidenceId);
+  for (const id of topic?.structures ?? []) ids.push(evidenceIdForHotspot(id));
+  return [...new Set(ids)].map((id) => evidenceById.get(id)).filter(Boolean);
+}
+export function evidenceEntriesForSlot(slot, evidenceById) {
+  if (!evidenceById?.get) return [];
+  return [...new Set(slot?.evidenceIds ?? [])]
+    .map((id) => evidenceById.get(id)).filter(Boolean);
+}
+export function renderSourcesDisclosure(doc, entries, heading = 'Sources') {
+  const list = (entries ?? []).filter(Boolean);
+  const details = doc.createElement('details');
+  details.className = 'atlas-sources-disclosure';
+  const summary = doc.createElement('summary');
+  const total = list.reduce((n, e) => n + (e.sources?.length ?? 0), 0);
+  summary.textContent = total ? `${heading} (${total}) — tap to open` : `${heading} — none added yet`;
+  details.appendChild(summary);
+  if (!total) {
+    const p = doc.createElement('p');
+    p.textContent = 'No sources have been added in the evidence registry yet. Treat this as a plain-words overview.';
+    details.appendChild(p);
+    return details;
+  }
+  for (const entry of list) {
+    const head = doc.createElement('p');
+    head.className = 'atlas-sources-entry';
+    head.textContent = `${entry.displayName} — ${TIER_PLAIN[entry.evidenceTier] ?? entry.evidenceTier}; this entry is ${REVIEW_PLAIN[entry.reviewStatus ?? 'unreviewed']}.`;
+    details.appendChild(head);
+    const ul = doc.createElement('ul');
+    ul.className = 'atlas-topic-list';
+    for (const src of entry.sources ?? []) {
+      if (!src.citation) continue;
+      const li = doc.createElement('li');
+      li.textContent = src.citation;
+      ul.appendChild(li);
+    }
+    details.appendChild(ul);
+  }
+  return details;
+}
+
 // Shared topic view (dialog pop-up and plate panel section): title, copy,
 // sections, parts, evidence, links, related systems, then pictures —
 // matched pairs side by side for comparisons, thumbnails otherwise.
@@ -337,18 +388,20 @@ export function buildTopicView(doc, { manifest, content = null, topic, systems =
     parts.push(row);
   }
   const entry = topic.evidenceId ? evidenceById?.get?.(topic.evidenceId) : null;
+  const topicEntries = evidenceEntriesForTopic(topic, evidenceById);
+  parts.push(el('h4', 'atlas-gallery-heading', 'Evidence — How sure are we?'));
   if (entry) {
-    parts.push(el('h4', 'atlas-gallery-heading', 'Evidence — How sure are we?'));
     parts.push(el('p', 'atlas-gallery-topic-copy',
       `${TIER_PLAIN[entry.evidenceTier] ?? entry.evidenceTier}. This entry is ${REVIEW_PLAIN[entry.reviewStatus ?? 'unreviewed']}.`
       + (entry.notes ? ` ${entry.notes}` : '')));
-    const cites = (entry.sources ?? []).map((s) => s.citation).filter(Boolean);
-    if (cites.length) {
-      const ul = el('ul', 'atlas-topic-list');
-      for (const c of cites) ul.append(el('li', null, c));
-      parts.push(ul);
-    }
+  } else if (topicEntries.length) {
+    parts.push(el('p', 'atlas-gallery-topic-copy',
+      'This topic has no evidence entry of its own. The sources below are the shared registry entries for the parts in this topic, shown with their review status.'));
+  } else {
+    parts.push(el('p', 'atlas-gallery-topic-copy',
+      'No evidence-registry entry covers this topic yet. Treat this as a plain-words overview.'));
   }
+  parts.push(renderSourcesDisclosure(doc, topicEntries, 'Sources'));
   if (topic.relatedSystems?.length && onTopic) {
     const row = el('div', 'atlas-gallery-topics');
     row.append(el('span', 'atlas-gallery-topics-label', 'Related systems:'));
@@ -628,7 +681,9 @@ export function renderStructureGallery(doc, { manifest, content = null, structur
         a.href = explore.lesson.href; exploreRow.appendChild(a);
       }
     }
-    const parts = [closeBtn(), backBtn(), card, zoom, topicRow, exploreRow].filter(Boolean);
+    const pictureSources = renderSourcesDisclosure(doc,
+      evidenceEntriesForSlot(slot, explore?.evidenceById ?? null), 'Sources for this picture');
+    const parts = [closeBtn(), backBtn(), card, zoom, pictureSources, topicRow, exploreRow].filter(Boolean);
     if (inGallery >= 0 && slots.length > 1) {
       const step = (d) => { fillPicture(slots[(index + d + slots.length) % slots.length], false);
         dialog.querySelector(d < 0 ? '.atlas-gallery-dprev' : '.atlas-gallery-dnext')?.focus?.(); };

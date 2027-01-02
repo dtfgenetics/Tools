@@ -18,6 +18,11 @@ export const TIER_LABELS_PLAIN = {
   supported_representation: 'Backed by published sources',
   illustrative_approximation: 'Illustrative — drawn to explain, not measured',
 };
+export const CONFIDENCE_LABELS_PLAIN = {
+  measured: 'Confidence: Measured',
+  supported_representation: 'Confidence: Supported',
+  illustrative_approximation: 'Confidence: Illustrative',
+};
 export const REVIEW_LABELS_PLAIN = {
   approved: 'checked by a person',
   in_review: 'being checked by a person',
@@ -85,7 +90,19 @@ export function buildPanelModel(id, { hotspots = [], anatomy = [], evidenceById 
     evidence: entry ? { tier: entry.evidenceTier ?? null, reviewStatus: entry.reviewStatus ?? 'unreviewed', notes: entry.notes ?? null } : null,
     evidenceEmpty: !entry,
     evidenceName: entry?.displayName ?? null,
+    evidenceEntry: entry ?? null,
     tierLabel: entry ? (TIER_LABELS_PLAIN[entry.evidenceTier] ?? entry.evidenceTier) : null,
+    confidenceLabel: entry ? (CONFIDENCE_LABELS_PLAIN[entry.evidenceTier] ?? `Confidence: ${entry.evidenceTier}`) : 'Confidence: No evidence entry yet',
+    // Improve9 honesty: most parts share a broader registry entry (for
+    // example root tip -> root system). Say so plainly instead of
+    // implying a dedicated entry was measured for this exact part.
+    evidenceShared: !!entry && hotspots.filter((h) => evidenceIdFor(h.id) === evidenceIdFor(id)).length > 1,
+    evidenceEntryName: entry?.displayName ?? null,
+    confidenceNote: !entry
+      ? 'No evidence-registry entry covers this part yet. Treat this as a plain-words overview.'
+      : `${TIER_LABELS_PLAIN[entry.evidenceTier] ?? entry.evidenceTier}. Entry: ${entry.displayName}. This entry is ${REVIEW_LABELS_PLAIN[entry.reviewStatus ?? 'unreviewed']}.`
+        + (hotspots.filter((h) => evidenceIdFor(h.id) === evidenceIdFor(id)).length > 1
+          ? ' This entry is shared by several parts of the plant, not a separate entry for this exact part.' : ''),
     reviewLabel: REVIEW_LABELS_PLAIN[entry?.reviewStatus ?? 'unreviewed'],
     representation: reg?.representation ?? null,
     representationLabel: REPRESENTATION_LABELS[reg?.representation] ?? 'How this part is shown is not recorded yet',
@@ -102,6 +119,49 @@ export function buildPanelModel(id, { hotspots = [], anatomy = [], evidenceById 
 // learning panel: terminology, location, development, function, common
 // identification mistakes, then evidence and sources exactly as the
 // registry states them (tier + review status, never upgraded).
+export function renderConfidenceBadge(doc, m) {
+  const n = doc.createElement('p');
+  n.className = 'atlas-confidence-badge';
+  n.dataset.tier = m.tier ?? 'none';
+  n.textContent = `${m.confidenceLabel} — ${m.reviewLabel}`
+    + (m.evidenceShared ? ' · shared evidence entry' : '');
+  return n;
+}
+// Sources one tap away: a native disclosure, citations verbatim from
+// the evidence registry only, with tier + review status never upgraded.
+export function renderSourcesDisclosure(doc, entries, heading = 'Sources') {
+  const list = (entries ?? []).filter(Boolean);
+  const details = doc.createElement('details');
+  details.className = 'atlas-sources-disclosure';
+  const summary = doc.createElement('summary');
+  const total = list.reduce((n, e) => n + (e.sources?.length ?? 0), 0);
+  summary.textContent = total
+    ? `${heading} (${total}) — tap to open`
+    : `${heading} — none added yet`;
+  details.appendChild(summary);
+  if (!total) {
+    const p = doc.createElement('p');
+    p.textContent = 'No sources have been added in the evidence registry yet. Treat this as a plain-words overview.';
+    details.appendChild(p);
+    return details;
+  }
+  for (const entry of list) {
+    const head = doc.createElement('p');
+    head.className = 'atlas-sources-entry';
+    head.textContent = `${entry.displayName} — ${TIER_LABELS_PLAIN[entry.evidenceTier] ?? entry.evidenceTier}; this entry is ${REVIEW_LABELS_PLAIN[entry.reviewStatus ?? 'unreviewed']}.`;
+    details.appendChild(head);
+    const ul = doc.createElement('ul');
+    ul.className = 'atlas-panel-citations';
+    for (const src of entry.sources ?? []) {
+      if (!src.citation) continue;
+      const li = doc.createElement('li');
+      li.textContent = src.citation;
+      ul.appendChild(li);
+    }
+    details.appendChild(ul);
+  }
+  return details;
+}
 export function renderScienceSections(doc, m) {
   const el = (tag, cls, text) => { const n = doc.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
   const out = [];
@@ -116,17 +176,12 @@ export function renderScienceSections(doc, m) {
   section('Check it on a real plant', m.science?.observe);
   section('How it connects', m.science?.connects);
   out.push(el('h4', 'atlas-panel-heading', 'Evidence — How sure are we?'));
-  out.push(el('p', 'atlas-panel-evidence', m.evidenceEmpty
-    ? 'No sources have been added for this part yet. Treat this as a plain-words overview.'
-    : `${m.tierLabel}. This entry is ${m.reviewLabel}.` + (m.notes ? ` ${m.notes}` : '')));
+  out.push(renderConfidenceBadge(doc, m));
+  out.push(el('p', 'atlas-panel-evidence', m.confidenceNote + (m.notes ? ` ${m.notes}` : '')));
   out.push(el('p', 'atlas-panel-representation',
     m.representationLabel + '.' + (m.limitation ? ` ${m.limitation}` : '')));
-  if (m.citations?.length) {
-    out.push(el('h4', 'atlas-panel-heading', 'Sources'));
-    const ul = el('ul', 'atlas-panel-citations');
-    for (const c of m.citations) ul.append(el('li', null, c));
-    out.push(ul);
-  }
+  out.push(renderSourcesDisclosure(doc,
+    m.evidenceEntry ? [m.evidenceEntry] : [], 'Sources'));
   return out;
 }
 export function mountLearningPanel(host, { loadJSON, evidenceIdFor, context = null, updateUrl = true } = {}) {
@@ -167,7 +222,7 @@ export function mountLearningPanel(host, { loadJSON, evidenceIdFor, context = nu
     close.type = 'button';
     close.setAttribute('aria-label', 'Close learning panel');
     close.addEventListener('click', () => { host.hidden = true; lastFocus?.focus?.(); });
-    host.append(close, el('h3', null, m.title));
+    host.append(close, el('h3', null, m.title), renderConfidenceBadge(document, m));
     host.append(el('p', 'atlas-panel-detail', m.definition ?? ''));
     host.append(el('p', 'atlas-panel-stage', m.stageNote));
     host.appendChild(renderStructureGallery(document, {

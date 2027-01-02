@@ -2,7 +2,7 @@
 // polygons traced over the plant replace the old numbered pins. Modes:
 // wire map, transparent, internal anatomy, and an exploded schematic.
 // Percent coordinates refer to the full untrimmed PNG.
-import { buildPanelModel, RELATED_STRUCTURES, renderScienceSections } from './atlas-learning-panel-v1.mjs';
+import { buildPanelModel, RELATED_STRUCTURES, renderConfidenceBadge, renderScienceSections } from './atlas-learning-panel-v1.mjs';
 import { renderStructureGallery, buildTopicView, EXTRA_TOPICS, extraTopicById, systemTopic, crossLinksForStructure } from './atlas-structure-gallery-v1.mjs';
 import { structureInfo } from './atlas-structure-info-v1.mjs';
 import { PLATE_REGIONS, WIRE_MAP_MODES, polygonPoints, regionCentroid, regionsForMode, isMode } from './atlas-wire-map-v1.mjs';
@@ -664,7 +664,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     close.type = 'button'; close.setAttribute('aria-label', 'Close part details');
     close.addEventListener('click', closePanel);
     panel.append(close); const tb = tourBar(); if (tb) panel.appendChild(tb);
-    panel.append(el('h3', null, m.title), el('p', 'plate-panel-def', m.definition ?? ''), shareButton(id, 'part'));
+    panel.append(el('h3', null, m.title), renderConfidenceBadge(doc, m), el('p', 'plate-panel-def', m.definition ?? ''), shareButton(id, 'part'));
     panel.append(journeyButton(id));
     panel.append(el('p', 'plate-panel-note', m.stageNote));
     panel.appendChild(renderStructureGallery(doc, {
