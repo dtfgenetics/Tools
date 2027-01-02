@@ -57,6 +57,8 @@ jobs:
           java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.RawWorkerTest
           javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/{RawStats,LiveRawEngine,NativeSpectralAnalysis,RelativePhotonIndex,S8ReferenceQualification,S8SpectralDemo,AbsolutePpfdGuard}.java tests/S8SpectralDemoTest.java
           java -cp "$RUNNER_TEMP/raw-tests" com.dtfgenetics.lightlab.S8SpectralDemoTest
+          javac -d "$RUNNER_TEMP/raw-tests" app/src/main/java/com/dtfgenetics/lightlab/{NativeSpectralAnalysis,HpcsUsbProtocol}.java tests/HpcsUsbProtocolTest.java
+          java -cp "$RUNNER_TEMP/raw-tests" HpcsUsbProtocolTest
           python3 - <<'PY'
           import hashlib, json, pathlib
           root = pathlib.Path('app/src/main/assets')
@@ -67,6 +69,16 @@ jobs:
           assert json.loads(data)['provenance'] == s['provenance'] == 'SYNTHETIC_FIXTURE'
           assert p['absoluteCalibration']['required'] and not p['absoluteCalibration']['hasAbsoluteK']
           print('Bundled synthetic source hash verified; absolute calibration unavailable')
+          driver = pathlib.Path('app/src/main/java/com/hoho/android/usbserial')
+          manifest = json.loads(pathlib.Path('USB_SERIAL_UPSTREAM.json').read_text())
+          assert len(manifest['files']) == 8
+          for entry in manifest['files']:
+              blob = (driver / entry['path']).read_bytes()
+              actual = hashlib.sha1(b'blob ' + str(len(blob)).encode() + b'\0' + blob).hexdigest()
+              assert actual == (entry['vendoredSha'] if entry['modified'] else entry['originalSha']), entry['path']
+          for name in ['HPCS330_MIT.txt', 'USB_HEXDUMP_APACHE2.txt', 'USB_SERIAL_MIT.txt']:
+              assert (root / 'licenses' / name).stat().st_size > 0, name
+          print('Pinned CDC/ACM driver blobs and packaged license files verified')
           PY
       - uses: actions/setup-node@v7
         with:

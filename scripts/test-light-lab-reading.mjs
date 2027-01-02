@@ -219,3 +219,24 @@ console.log('Survey report and saved-metric validity passed: missing is not zero
  assert.match(html,/'verification','provenance','sensor_source'/);
 }
 console.log('Light logger provenance and bounded estimated dose: modeled, legacy, copied and incompatible readings cannot create an estimated dose segment.');
+
+// Full, malformed, mixed-basis and duplicate history must remain recoverable.
+{
+ const {inspectLightLog,appendStoredLightLog,clearStoredLightLogBasis,isStoredLightLogRow}=await import('../site/public-route-patch/assets/thc-light-lab-reading-v1.mjs');
+ const row={id:'old',at:'2026-01-01T00:00:00Z',basis:'ppfd',value:0,method:'quantum',source:'manual',provenance:'operator-reported-measurement',sourceLabel:'meter'};
+ assert.equal(inspectLightLog(null).ok,true);
+ for(const raw of [undefined,'{broken','null','{}','3','"text"']){
+  const state=inspectLightLog(raw);assert.equal(state.ok,false);
+  assert.equal(appendStoredLightLog(state,row).ok,false);assert.equal(clearStoredLightLogBasis(state,'ppfd').ok,false);
+ }
+ for(const value of [null,false,true,[],[100],{},' ',Infinity,3001,-1])assert.equal(isStoredLightLogRow({...row,value}),false);
+ const state=inspectLightLog(JSON.stringify([row,{...row,id:'bad',value:[]},{...row,id:'epar',basis:'epar',value:500}]));
+ assert.equal(state.invalidCount,1);assert.equal(state.readings.length,2);
+ const next=appendStoredLightLog(state,{...row,id:'new',value:400});assert.ok(next.ok);assert.deepEqual(next.records.slice(0,3),state.records);
+ const clear=clearStoredLightLogBasis(state,'ppfd');assert.deepEqual(clear.records,[state.records[1],state.records[2]]);
+ const full=inspectLightLog(JSON.stringify(Array.from({length:2000},(_,i)=>({...row,id:'row-'+i}))));
+ assert.equal(appendStoredLightLog(full,row).ok,false);assert.equal(full.records.length,2000);
+ const copied=inspectLightLog(JSON.stringify([{...row,readingId:'sample'}]));
+ assert.match(appendStoredLightLog(copied,{...row,readingId:'sample'}).reason,/already saved/);
+ console.log('Light Lab history recovery: malformed roots, invalid values, capacity, provenance, duplicate and scoped clear passed.');
+}
