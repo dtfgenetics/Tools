@@ -43,11 +43,23 @@
 </nav></div></section>
 <main class="shell" id="mainContent" tabindex="-1"><section class="print-summary" aria-hidden="true"><h2>THC Light Lab — Survey Report</h2><div class="print-grid" id="printSummaryGrid"></div></section>
 <div id="meter" class="lightlab-view" data-light-view="meter" aria-labelledby="meterViewTitle"><h2 id="meterViewTitle" class="lightlab-view-title" tabindex="-1">Meter</h2>
+<section id="lightLabQuickConnect" class="panel" hidden aria-label="Connect and calibrate">
+<button type="button" id="lightLabConnect" class="toolbtn primary" aria-describedby="lightLabConnectStatus">Connect &amp; calibrate</button>
+<p id="lightLabConnectStatus" class="session-status" role="status">Find a compatible measurement source.</p>
+<div id="lightLabQuickMeasure" hidden>
+<div class="field"><label for="lightLabQuickLightType">Light type</label><select id="lightLabQuickLightType"><option value="">Choose your light type</option><option value="led-warm">White LED — warm</option><option value="led-neutral">White LED — neutral</option><option value="led-cool">White LED — cool</option><option value="sun">Sunlight / daylight</option><option value="hps">HPS / sodium</option><option value="fluorescent">Fluorescent (cool white)</option><option value="red-blue">Red/blue LED — reference calibration needed</option><option value="other">Other — reference calibration needed</option><option value="reference">Reference-calibrated setup (advanced)</option></select></div>
+<p class="muted">Choose the light type to estimate PPFD and DLI. This is an experimental conversion, not a calibrated quantum-meter reading.</p>
+</div>
+<button type="button" id="lightLabCameraCheck" class="toolbtn" hidden>Check camera framing</button>
+<a id="lightLabCalibrationLink" class="toolbtn" href="#luxCalibrationWizard" hidden>Continue reference calibration</a>
+</section>
 <section class="panel lightlab-grower" id="lightLabGrower" aria-labelledby="lightLabGrowerTitle">
-<h2 id="lightLabGrowerTitle">Point the camera at the lights</h2>
+<h2 id="lightLabGrowerTitle">Light meter</h2>
 <video id="phoneCameraPreview" aria-label="Live camera preview" muted playsinline hidden></video>
-<p id="lightLabGrowerStatus" class="session-status" role="status">Allow the camera, then hold the phone at canopy height with the rear camera facing the lights.</p>
-<button type="button" id="lightLabAllowCamera" class="toolbtn primary">Allow camera</button>
+<p id="lightLabGrowerStatus" class="session-status" role="status">Connect a supported sensor or meter, enter a measured PPFD, or open camera diagnostics.</p>
+<button type="button" id="lightLabAllowCamera" class="toolbtn primary">Check camera (diagnostics only)</button>
+<button id="lightLabStopCamera" type="button" class="toolbtn" hidden>Stop camera</button>
+<a class="toolbtn" href="#ppfd">Enter measured PPFD</a>
 <div class="lightlab-grower-readout" aria-live="polite">
 <p class="lightlab-grower-ppfd"><b id="lightLabGrowerPpfd">—</b><span>PPFD · µmol·m⁻²·s⁻¹</span></p>
 <p class="lightlab-grower-dli"><b id="lightLabGrowerDli">—</b><span>DLI · mol/m²/day</span></p>
@@ -56,22 +68,15 @@
 <div class="field"><label for="lightLabGrowerHours">Light hours per day</label><input id="lightLabGrowerHours" type="number" min="1" max="24" step="0.25" value="12" inputmode="decimal"></div>
 <div class="field"><label for="lightLabGrowerStage">Plant stage</label><select id="lightLabGrowerStage"><option value="seedling">Seedling / young plant</option><option value="earlyveg">Early vegetative</option><option value="veg">Established vegetative</option><option value="transition">Transition</option><option value="flower" selected>Flowering</option><option value="finish">Late flower / finish</option></select></div>
 </div>
+<p id="lightLabDetectedSource" class="lightlab-detected-source">Camera diagnostics: not started</p>
 <p id="lightLabVerdict" class="lightlab-verdict" role="status">A stage verdict appears when a reading is ready.</p>
-<p id="lightLabAccuracyNote" class="muted">Uncalibrated phone estimate. Typical error can be large. Use a quantum meter when the number must be trusted.</p>
+<p id="lightLabAccuracyNote" class="muted">Camera brightness and color are image diagnostics only. PPFD and DLI require a measured or reference-calibrated input; estimates remain labeled by source.</p>
 <button class="toolbtn primary lightlab-save" id="meterSaveReading" type="button">Save reading</button>
 <p class="session-status" id="meterSaveStatus" role="status"></p>
 </section>
 <details class="lightlab-disclosure" id="lightLabAdvanced"><summary>Advanced</summary><div class="lightlab-disclosure-body">
-<section id="lightLabQuickConnect" class="panel" hidden aria-label="Phone measurement">
-<button type="button" id="lightLabConnect" class="toolbtn primary" aria-describedby="lightLabConnectStatus">Measure with phone</button>
-<p id="lightLabConnectStatus" class="session-status" role="status">Find a compatible measurement source.</p>
-<div id="lightLabQuickMeasure" hidden>
-<div class="field"><label for="lightLabQuickLightType">Light type</label><select id="lightLabQuickLightType"><option value="">Choose your light type</option><option value="led-warm">White LED — warm</option><option value="led-neutral">White LED — neutral</option><option value="led-cool">White LED — cool</option><option value="sun">Sunlight / daylight</option><option value="hps">HPS / sodium</option><option value="fluorescent">Fluorescent (cool white)</option><option value="red-blue">Red/blue LED — reference calibration needed</option><option value="other">Other — reference calibration needed</option><option value="reference">Reference-calibrated setup (advanced)</option></select></div>
-<p class="muted">Choose the light type to estimate PPFD and DLI. This is an experimental conversion, not a calibrated quantum-meter reading.</p>
-</div>
-<button type="button" id="lightLabCameraCheck" class="toolbtn" hidden>Check camera framing</button>
-<a id="lightLabCalibrationLink" class="toolbtn" href="#luxCalibrationWizard" hidden>Optional quantum-meter calibration</a>
-</section>
+<div class="field"><label for="lightLabSourceOverride">Image color comparison (diagnostic only)</label><select id="lightLabSourceOverride"><option value="auto">Automatic image color hint</option><option value="sun">Sunlight / daylight</option><option value="led-white">White LED</option><option value="red-blue">Red/blue LED</option><option value="hps">HPS</option><option value="cmh">CMH</option><option value="fluorescent">Fluorescent / T5</option></select></div>
+
 <details class="lightlab-disclosure" id="lightLabOtherSources"><summary>Other measurement options</summary>
 <nav class="lightlab-source-links" aria-label="Reading sources">
 <a class="toolbtn" href="#ppfd">Enter PPFD</a>
@@ -210,7 +215,7 @@ import {timeSeriesStats} from '/assets/thc-timeseries-core-v1.mjs';
 import {renderTimeSeriesChart} from '/assets/thc-timeseries-chart-v1.mjs';
 import {csvTable} from '/assets/thc-history-core-v1.mjs';
 import {normalizeLightReading,loggerBasis,snapshotLogFields,lightLogProvenance,classifyLightLogRow,lightLogQuality,inspectLightLog,appendStoredLightLog,clearStoredLightLogBasis} from '/assets/thc-light-lab-reading-v1.mjs?v=d6e2e1e965b73115';
-import {mountWebDeviceAssessment,reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=3da816d2da705e6a';
+import {mountWebDeviceAssessment,reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=61091973535c2cc5';
 const THC=window.THC,$=id=>document.getElementById(id);
 mountWebDeviceAssessment();
 const ppfd=$('ppfd'),hours=$('hours'),stage=$('stage'),method=$('method'),targetMin=$('targetMin'),targetMax=$('targetMax'),targetDli=$('targetDli'),lightPattern=$('lightPattern'),readingOut=$('readingOut'),pointer=$('pointer'),clockfill=$('clockfill');
@@ -246,7 +251,7 @@ function renderReading(){
  renderGrowerMeter(p,surveyLight.dli);
 }
 const STAGE_BANDS={seedling:[100,300],earlyveg:[200,450],veg:[400,700],transition:[500,800],flower:[600,1000],finish:[500,900]};
-let hoursTouched=false,cameraLive=true;
+let hoursTouched=false;
 function renderGrowerMeter(p,dli){
  const growerPpfd=$('lightLabGrowerPpfd'),growerDli=$('lightLabGrowerDli'),verdict=$('lightLabVerdict');
  if(!growerPpfd||!growerDli||!verdict)return;
@@ -276,23 +281,19 @@ $('lightLabGrowerStage')?.addEventListener('change',()=>{
 });
 hours.addEventListener('input',()=>{if($('lightLabGrowerHours')&&$('lightLabGrowerHours').value!==hours.value)$('lightLabGrowerHours').value=hours.value;});
 stage.addEventListener('change',()=>{if($('lightLabGrowerStage')&&$('lightLabGrowerStage').value!==stage.value)$('lightLabGrowerStage').value=stage.value;});
-document.addEventListener('lightlab:camera-estimate',event=>{
- if(!cameraLive)return;
- const value=event.detail?.ppfd;
- if(!Number.isFinite(value)||value<0||value>3000)return;
- applyingSnapshot=true;
- ppfd.value=String(value);
- method.value='phone';
- ppfd.dispatchEvent(new Event('input',{bubbles:true}));
- applyingSnapshot=false;
- renderReading();
- const status=$('lightLabGrowerStatus');
- if(status)status.textContent=event.detail?.saturated?'Camera image is clipped. Move back or shade the lens, then hold still.':'Hold still at canopy height. This is an uncalibrated camera estimate.';
- $('readingSourceStatus').textContent='Uncalibrated camera estimate · not a quantum-meter reading.';
+document.addEventListener('lightlab:camera-diagnostic',event=>{
+ const status=$('lightLabGrowerStatus'),detected=$('lightLabDetectedSource');
+ const sample=event.detail?.observation,source=event.detail?.source;
+ if(!sample||sample.clipped){
+  if(status)status.textContent=sample?.clipped?'Camera image clipped. Adjust framing; no light measurement.':'No fresh camera image. Use a meter or reference calibration.';
+  if(detected)detected.textContent='Camera diagnostics: no usable image';
+  return;
+ }
+ if(status)status.textContent='Image brightness '+sample.brightness.toFixed(1)+' / 255 (not PPFD). Connect a meter or use reference calibration.';
+ if(detected)detected.textContent=source?'Image color hint: '+source.label+' (not fixture identification)':'Camera image diagnostic only';
 });
-$('lightLabAllowCamera')?.addEventListener('click',()=>{cameraLive=true;});
 
-ppfd.addEventListener('input',()=>{if(!applyingSnapshot){cameraLive=false;activeSnapshot=null;$('readingSourceStatus').textContent='Manual entry · no connected reading selected.'}});
+ppfd.addEventListener('input',()=>{if(!applyingSnapshot){activeSnapshot=null;$('readingSourceStatus').textContent='Manual entry · no connected reading selected.'}});
 method.addEventListener('change',()=>{activeSnapshot=null;$('readingSourceStatus').textContent='Manual source selection · no connected reading selected.'});
 [ppfd,hours,targetMin,targetMax,targetDli].forEach(x=>x.addEventListener('input',renderReading));[stage,method,lightPattern].forEach(x=>x.addEventListener('change',renderReading));
 
@@ -880,8 +881,8 @@ diary.addEventListener('click',()=>{
 });
 </script>
 <script type="module">
-import {reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=3da816d2da705e6a';
-import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession,estimateUncalibratedCameraPpfd} from '/assets/thc-light-lab-optical-v1.mjs?v=78de472266aaae83';
+import {reportDeviceObservation} from '/assets/thc-light-lab-device-policy-v1.mjs?v=61091973535c2cc5';
+import {analyzeOpticalFrame,analyzeFrameChromaticity,classifyLightSource,lightSourceLabel,spectrumFactorForSource,planCameraHandshake,confirmCameraHandshake,summarizeOpticalWindow,readExposureMetadata,cameraSettingsKey,createCameraReferenceSession,cameraImageObservation} from '/assets/thc-light-lab-optical-v1.mjs?v=b9b54c824b27382c';
 (() => {
   const el=id=>document.getElementById(id);
   const start=el('startPhoneCamera'),stop=el('stopPhoneCamera'),video=el('phoneCameraPreview'),
@@ -957,7 +958,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
  return ['exposureTime','iso'].every(key=>Number.isFinite(plan[key])&&plan[key]>0&&Number.isFinite(settings[key])&&Math.abs(settings[key]-plan[key])<=Math.max(1e-9,plan[key]*1e-6));
 }
   const lock=el('lockCameraExposure'),unlock=el('unlockCameraExposure'),exposureStatus=el('cameraExposureStatus');
-  let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0,heldExposure=null,exposureBusy=false,exposureFault='';
+  let generation=0,stream=null,timer=null,lastFrame=null,lastFrameAt=0,heldExposure=null,exposureBusy=false,exposureFault='',cameraHandshake=null,sourceVotes=[];
   const tracksPresentedFrames=typeof video.requestVideoFrameCallback==='function'&&typeof video.cancelVideoFrameCallback==='function';
   let frameCallback=null,presentedFrame=null,startupTimer=null;
   function clearStartupTimer(){if(startupTimer!==null){clearTimeout(startupTimer);startupTimer=null}}
@@ -1088,7 +1089,7 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
   lock.addEventListener('click',()=>changeExposure(true));
   unlock.addEventListener('click',()=>changeExposure(false));
   const say=message=>{if(status.textContent!==message)status.textContent=message};
-  const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality();cameraEstimate=null;renderCameraCalibration()};
+  const clear=()=>{brightness.textContent='—';clipping.textContent='—';resetQuality();cameraEstimate=null;renderCameraCalibration();document.dispatchEvent(new CustomEvent('lightlab:camera-diagnostic',{detail:{observation:null}}))};
   const release=s=>{if(s)for(const track of s.getTracks())track.stop()};
   function end(message='Camera off. No images are saved or uploaded.'){
     reportDeviceObservation(document,'camera-diagnostic',message.startsWith('Camera off.')?'stopped':'failed');
@@ -1102,9 +1103,10 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
     const old=stream;stream=null;release(old);clearCameraDevices();
     video.pause();video.srcObject=null;video.hidden=true;
     lastFrame=null;lastFrameAt=0;clear();
-    heldExposure=null;exposureBusy=false;exposureFault='';refreshExposure();
+    heldExposure=null;exposureBusy=false;exposureFault='';cameraHandshake=null;sourceVotes=[];refreshExposure();
+    const detected=el('lightLabDetectedSource');if(detected)detected.textContent='Camera diagnostics: not started';
     start.disabled=false;stop.disabled=true;qualityText('Start camera to check frame quality.');say(message);
-    const allow=el('lightLabAllowCamera');if(allow)allow.hidden=false;
+    const allow=el('lightLabAllowCamera');if(allow)allow.hidden=false;el('lightLabStopCamera').hidden=true;
   }
   function sample(){
     if(!stream)return;
@@ -1133,9 +1135,19 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       reportDeviceObservation(document,'camera-diagnostic',!summary?'waiting':summary.passesProvisionalQuality?'screened':'unstable');
       qualityText(!summary?'Collecting fresh frames for image diagnostics.':summary.passesProvisionalQuality?'Image quality screening passed; not a calibrated light measurement.':'Image quality flags: '+summary.reasons.map(x=>x.replaceAll('-',' ')).join(', ')+'; not a calibrated light measurement.');
       const settings=track()?.getSettings?.()||{};
-      const estimate=estimateUncalibratedCameraPpfd({mean:diagnostic.mean,exposureTime:settings.exposureTime,iso:settings.iso,aperture:settings.aperture,nearWhiteFraction:diagnostic.nearWhiteFraction});
-      if(estimate)document.dispatchEvent(new CustomEvent('lightlab:camera-estimate',{detail:estimate}));
-      say(estimate?'Camera active. Showing an uncalibrated PPFD estimate.':'Camera active. Waiting for a usable frame.');
+      const chroma=analyzeFrameChromaticity(data,64,64);
+      let source=chroma?classifyLightSource(chroma,{whiteBalanceLocked:cameraHandshake?.whiteBalanceLocked===true,nearWhiteFraction:diagnostic.nearWhiteFraction}):null;
+      if(source){
+        sourceVotes.push(source.id);if(sourceVotes.length>5)sourceVotes.shift();
+        const counts={};for(const id of sourceVotes)counts[id]=(counts[id]||0)+1;
+        const winner=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]||a.localeCompare(b))[0];
+        if(winner&&winner!==source.id)source={...source,id:winner,label:lightSourceLabel(winner),factor:spectrumFactorForSource(winner,source.cct),lowConfidence:true};
+      }
+      const override=el('lightLabSourceOverride')?.value||'auto';
+      if(override!=='auto'&&lightSourceLabel(override))source={id:override,label:lightSourceLabel(override),confidence:1,lowConfidence:false,cct:source?.cct??null,factor:spectrumFactorForSource(override,source?.cct),override:true};
+      const observation=cameraImageObservation(diagnostic);
+      document.dispatchEvent(new CustomEvent('lightlab:camera-diagnostic',{detail:{observation,source:observation?.clipped?null:source}}));
+      say('Camera active. Image diagnostics only; no PPFD without reference calibration.');
     }catch{end('Camera frames could not be processed. Use manual lux or a compatible sensor.')}
   }
   async function begin(deviceId=''){
@@ -1152,11 +1164,24 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
       const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints});
       if(request!==generation||document.hidden){release(acquired);if(request===generation)end();return}
       if(deviceId&&acquired.getVideoTracks()[0]?.getSettings?.().deviceId!==deviceId){release(acquired);end('The requested camera could not be verified. Choose automatic camera preference and retry.');return}
-      stream=acquired;reportDeviceObservation(document,'camera-diagnostic','waiting');armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');refreshExposure();renderCameraCalibration();
+      stream=acquired;reportDeviceObservation(document,'camera-diagnostic','waiting');armStartupTimer(request,15000,'Camera preview did not start. Close other camera apps and retry.');
+      const liveTrack=acquired.getVideoTracks()[0];
+      const handshakePlan=planCameraHandshake(liveTrack?.getCapabilities?.()||{},liveTrack?.getSettings?.()||{});
+      if(liveTrack&&(handshakePlan.requestContinuousExposure||handshakePlan.lockWhiteBalance)){
+        const advanced={};
+        if(handshakePlan.requestContinuousExposure)advanced.exposureMode='continuous';
+        if(handshakePlan.lockWhiteBalance){advanced.whiteBalanceMode='manual';if(handshakePlan.colorTemperature)advanced.colorTemperature=handshakePlan.colorTemperature}
+        try{await liveTrack.applyConstraints({advanced:[advanced]})}
+        catch{if(handshakePlan.lockWhiteBalance){try{await liveTrack.applyConstraints({advanced:[{whiteBalanceMode:'manual'}]})}catch{}}}
+      }
+      if(request!==generation||stream!==acquired)return;
+      cameraHandshake=confirmCameraHandshake(handshakePlan,liveTrack?.getSettings?.()||{});
+      sourceVotes=[];
+      refreshExposure();renderCameraCalibration();
       for(const track of acquired.getVideoTracks())track.addEventListener('ended',()=>{if(stream===acquired)end('Camera disconnected. Start again or use manual lux.')},{once:true});
       video.srcObject=acquired;video.hidden=false;
-      const allow=el('lightLabAllowCamera');if(allow)allow.hidden=true;
-      const growerStatus=el('lightLabGrowerStatus');if(growerStatus)growerStatus.textContent='Point the rear camera at the lights and hold still.';
+      const allow=el('lightLabAllowCamera');if(allow)allow.hidden=true;el('lightLabStopCamera').hidden=false;
+      const growerStatus=el('lightLabGrowerStatus');if(growerStatus)growerStatus.textContent='Camera preview connected; image diagnostics only.';
       await video.play();
       if(request!==generation)return;
       clearStartupTimer();
@@ -1165,14 +1190,16 @@ import {analyzeOpticalFrame,summarizeOpticalWindow,readExposureMetadata,cameraSe
     }catch(error){
       if(request!==generation)return;
       const reasons={NotAllowedError:'Camera permission denied or blocked. Check site permissions and retry.',NotFoundError:'No available camera was found. Try a different device.',NotReadableError:'Camera is busy or could not be opened. Close other camera apps and retry.',OverconstrainedError:'Requested camera settings are unavailable. Select automatic camera preference and retry.',SecurityError:'Camera access is blocked by browser or site security settings.',AbortError:'Camera startup was interrupted. Retry.'};
-      const allow=el('lightLabAllowCamera');if(allow)allow.hidden=false;
+      const allow=el('lightLabAllowCamera');if(allow)allow.hidden=false;el('lightLabStopCamera').hidden=true;
       const growerStatus=el('lightLabGrowerStatus');if(growerStatus)growerStatus.textContent=reasons[error?.name]||'Camera unavailable. You can still enter a meter reading in Advanced.';
       end(reasons[error?.name]||'Camera unavailable. Try your phone browser or use manual lux.');
     }
   }
+  el('lightLabSourceOverride')?.addEventListener('change',()=>{sourceVotes=[]});
   start.addEventListener('click',()=>begin());
-  el('lightLabAllowCamera')?.addEventListener('click',()=>{if(!start.disabled)begin();});
-  if(el('lightLabGrower')&&!start.disabled)queueMicrotask(()=>begin());
+  el('lightLabAllowCamera')?.addEventListener('click',()=>{if(!start.disabled){if(!el('stopPhoneLux').disabled)el('stopPhoneLux').click();begin();}});
+  el('lightLabStopCamera')?.addEventListener('click',()=>end());
+  // Permission and acquisition begin only after the explicit camera action.
   deviceChoice.addEventListener('change',()=>{
     if(!stream)return;
     const selected=deviceChoice.value;end('Switching camera…');void begin(selected);

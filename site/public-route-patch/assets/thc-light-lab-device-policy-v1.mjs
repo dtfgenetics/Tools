@@ -91,6 +91,7 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
  const REFERENCE_TYPES=new Set(['red-blue','other','reference']);
  const element=id=>doc.getElementById(id);
  function pickPhone(){
+  if(element('stopPhoneCamera')?.disabled===false)element('stopPhoneCamera').click();
   element('phoneOptions').open=true;
   const source=element('phoneLightSource');
   if(source.value!=='sensor'){
@@ -116,7 +117,7 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
   const state=phone.state;
   const running=element('stopPhoneLux')?.disabled===false;
   const idleRoute=quickConnectRoute(inspectWebCapabilities(env));
-  const idleLabel=idleRoute==='hardware-lux'?'Measure with phone':idleRoute==='external-ble'?'Connect meter':'Enter a meter reading';
+  const idleLabel=idleRoute==='hardware-lux'?'Connect & calibrate':idleRoute==='external-ble'?'Connect meter':'Enter a meter reading';
   const label=running?'Disconnect phone sensor':idleLabel;
   if(connect.textContent!==label)connect.textContent=label;
   if(quickMeasure)quickMeasure.hidden=!running;
@@ -205,13 +206,14 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
     element('externalMeterPanel').querySelector('[data-ble-connect]').click();
    }else{
     phoneRequested=false;render();
-    element('phoneOptions').open=true;
+    element('lightLabAdvanced').open=true;
     element('ppfd').focus();
    }
   });
   quickType?.addEventListener('change',()=>applyLightType(quickType.value));
   element('phoneLightType')?.addEventListener('change',syncQuickType);
   cameraCheck?.addEventListener('click',()=>{
+   element('lightLabAdvanced').open=true;
    element('phoneOptions').open=true;
    element('phoneCameraDiagnostics').open=true;
    element('startPhoneCamera')?.click();

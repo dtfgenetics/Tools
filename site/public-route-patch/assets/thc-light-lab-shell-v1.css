@@ -69,6 +69,7 @@ html{scroll-behavior:auto}
 .lightlab-grower-ppfd,.lightlab-grower-dli{margin:0;padding:14px 10px;border-radius:14px;background:#14271c;color:#f4fff7;text-align:center}
 .lightlab-grower-ppfd b,.lightlab-grower-dli b{display:block;font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.1}
 .lightlab-grower-ppfd span,.lightlab-grower-dli span{color:#c5dacc;font-size:.82rem}
+.lightlab-detected-source{margin:0;font-weight:700}
 .lightlab-verdict{margin:0;padding:12px 14px;border-radius:12px;background:#eef4ef;font-weight:750}
 .lightlab-verdict[data-level="low"],.lightlab-verdict[data-level="high"]{background:#f4edc5}
 .lightlab-verdict[data-level="good"]{background:#dff1df}
@@ -80,3 +81,5 @@ html{scroll-behavior:auto}
 @media(max-width:840px){.lightlab-app .topin{flex-direction:row;align-items:center;justify-content:space-between}.lightlab-app .top .nav.open{top:54px}}
 @media(max-width:430px){.lightlab-app .shell{width:calc(100% - 20px)}.lightlab-app .lightlab-heading{padding:12px 0 10px}.lightlab-app .lightlab-heading .eyebrow{font-size:.62rem;letter-spacing:.08em}.lightlab-app .panel{padding:12px}.lightlab-disclosure-body{padding:10px}.lightlab-app .field.full{grid-column:1/-1}.lightlab-app .field select{font-size:16px}.lightlab-nav a{font-size:.86rem}.lightlab-app .toolbar{grid-template-columns:minmax(0,1fr)}.lightlab-app .gridwrap{max-width:100%}.lightlab-app .researchgrid,.lightlab-app .education{grid-template-columns:minmax(0,1fr)}}
 @media print{.lightlab-app .lightlab-nav,.lightlab-app .lightlab-back,.lightlab-app .lightlab-view-title,.lightlab-app [data-light-view]:not([data-light-view="map"]){display:none!important}.lightlab-app [data-light-view="map"]{display:block!important}.lightlab-app .lightlab-disclosure{border:0}.lightlab-app .lightlab-disclosure>summary{display:none}.lightlab-app .lightlab-disclosure-body{display:block!important}}
+
+#lightLabStopCamera[hidden],#lightLabAllowCamera[hidden]{display:none!important}

@@ -22,16 +22,14 @@ try{
  assert.equal(response?.status(),200,'Light Lab HTML must load');
  await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.trim().length>0,{timeout:12000});
  await page.waitForFunction(()=>document.querySelector('#lightLabGrowerPpfd')?.textContent.trim().length>0,{timeout:12000});
- await page.waitForFunction(()=>{
-   const ppfd=document.querySelector('#lightLabGrowerPpfd')?.textContent.trim();
-   const verdict=document.querySelector('#lightLabVerdict')?.textContent||'';
-   return ppfd && ppfd!=='—' && /Too low|Good|Too high/.test(verdict);
- },{timeout:15000});
+ assert.equal(await page.$eval('#lightLabGrowerPpfd',el=>el.textContent),'—');
+ assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject),null);
+ assert.equal(await page.$eval('#lightLabSourceOverride',el=>el.closest('#lightLabAdvanced')!==null),true);
  const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
  const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
  await openDisclosure('lightLabAdvanced');
  const initialPpfd=await page.$eval('#ppfd',el=>el.value);
- assert.ok(initialPpfd===''||Number(initialPpfd)>=0,'Initial PPFD must be empty or a live camera estimate');
+ assert.equal(initialPpfd,'','Initial PPFD must be empty');
  assert.equal(await page.$eval('#phoneOptions',el=>el.open),false);
  await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
@@ -55,7 +53,7 @@ try{
  await page.waitForFunction(()=>document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject.getAudioTracks().length),0);
  assert.equal(await page.$eval('#ppfd',el=>el.value),'500','A typed meter reading must stay in place while the camera is only being inspected');
- assert.match(await page.$eval('#lightLabAccuracyNote',el=>el.textContent),/Uncalibrated phone estimate/);
+ assert.match(await page.$eval('#lightLabAccuracyNote',el=>el.textContent),/image diagnostics only/);
  // Inject hardware capability responses on the real stream track to exercise unsupported,
  // ignored, confirmed and drifting settings without pretending fake-camera optical accuracy.
  await page.evaluate(()=>{
@@ -302,3 +300,4 @@ try{
 
 // Exercise the dedicated database on the same existing browser CI server.
 await import('./test-light-lab-history-db-browser.mjs');
+await import('./test-light-lab-source-browser.mjs');

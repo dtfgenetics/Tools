@@ -172,7 +172,7 @@ try{
   await q.click('#lightLabConnect');
   await q.waitForFunction(()=>location.hash==='#externalMeterPanel'&&window.bleStarts===1);await viewReady(q,'more');
   await q.waitForFunction(()=>document.querySelector('[data-ble-status]').textContent.includes('cancelled'));
-  assert.ok(await q.evaluate(()=>cameraStarts)>=1,'Opening the meter requests the camera for the grower reading');
+  assert.equal(await q.evaluate(()=>cameraStarts),0,'A sensor handshake never requests the camera');
   await openView(q,'meter');
   await q.evaluate(()=>Object.defineProperty(navigator,'bluetooth',{configurable:true,value:undefined}));
   await q.click('#lightLabConnect');

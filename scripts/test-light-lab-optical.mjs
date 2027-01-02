@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readExposureMetadata,analyzeOpticalFrame,summarizeOpticalWindow,estimateUncalibratedCameraPpfd,exposureTimeToSeconds} from '../site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
+import {readExposureMetadata,analyzeOpticalFrame,analyzeFrameChromaticity,classifyLightSource,spectrumFactorForSource,planCameraHandshake,confirmCameraHandshake,summarizeOpticalWindow,cameraImageObservation} from '../site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
 function fixture(le=true){
  const bytes=new ArrayBuffer(84),v=new DataView(bytes);
  v.setUint16(0,0xffd8);v.setUint16(2,0xffe1);v.setUint16(4,80);v.setUint32(6,0x45786966);v.setUint16(10,0);
@@ -32,13 +32,35 @@ function run(assert){
  assert(summarizeOpticalWindow(frames.slice(0,4))===null);
  assert(summarizeOpticalWindow(frames.map(f=>({...f,timeMs:0})))===null);
  assert(summarizeOpticalWindow(frames.map((f,i)=>({...f,timeMs:i*100})))===null);
- assert(exposureTimeToSeconds(100)===0.01);
- const exposed=estimateUncalibratedCameraPpfd({mean:118,exposureTime:100,iso:100,aperture:2,nearWhiteFraction:0});
- assert(exposed?.method==='exposure'&&exposed.ppfd>0&&exposed.ppfd<=3000&&exposed.status==='uncalibrated-camera-estimate');
- const brighter=estimateUncalibratedCameraPpfd({mean:118,exposureTime:50,iso:100,aperture:2,nearWhiteFraction:0});
- assert(brighter.ppfd>exposed.ppfd);
- const fallback=estimateUncalibratedCameraPpfd({mean:160,nearWhiteFraction:0});
- assert(fallback?.method==='brightness'&&fallback.ppfd>0);
- assert(estimateUncalibratedCameraPpfd({mean:300})===null);
+ const diagnostic=cameraImageObservation({mean:128,nearWhiteFraction:0,channelNearLimitFraction:0,exposureTime:100,iso:100});
+ assert(diagnostic.brightness===128&&diagnostic.status==='image-diagnostic-only'&&!('ppfd' in diagnostic));
+ assert(cameraImageObservation({mean:255,nearWhiteFraction:1,channelNearLimitFraction:1}).brightness===null);
+ assert(cameraImageObservation({mean:80,nearWhiteFraction:0,channelNearLimitFraction:.2}).clipped);
+ assert(cameraImageObservation({mean:128})===null);
+ assert(cameraImageObservation({mean:300,nearWhiteFraction:0,channelNearLimitFraction:0})===null);
+ const framesBySource={
+  sun:[188,204,228],
+  'led-white':[214,210,198],
+  'red-blue':[176,26,196],
+  hps:[230,136,24],
+  cmh:[228,176,126],
+  fluorescent:[150,196,168]
+ };
+ for(const [id,rgb] of Object.entries(framesBySource)){
+  const rgba=new Uint8ClampedArray(16*16*4);
+  for(let i=0;i<rgba.length;i+=4){rgba[i]=rgb[0];rgba[i+1]=rgb[1];rgba[i+2]=rgb[2];rgba[i+3]=255}
+  const detected=classifyLightSource(analyzeFrameChromaticity(rgba,16,16),{whiteBalanceLocked:true});
+  assert(detected?.id===id&&detected.label&&detected.status==='camera-source-heuristic');
+ }
+ const white=new Uint8ClampedArray(16*16*4);
+ for(let i=0;i<white.length;i+=4){white[i]=214;white[i+1]=210;white[i+2]=198;white[i+3]=255}
+ const unlocked=classifyLightSource(analyzeFrameChromaticity(white,16,16),{whiteBalanceLocked:false});
+ assert(unlocked?.id==='led-white'&&unlocked.lowConfidence===true);
+ const plan=planCameraHandshake({whiteBalanceMode:['manual','continuous'],exposureMode:['continuous','manual'],colorTemperature:{min:2800,max:6500}},{});
+ assert(plan.lockWhiteBalance&&plan.requestContinuousExposure&&plan.colorTemperature===5000);
+ const confirmed=confirmCameraHandshake(plan,{whiteBalanceMode:'manual',exposureTime:100,iso:120});
+ assert(confirmed.whiteBalanceLocked&&confirmed.exposureReported&&confirmed.status==='camera-handshake-confirmed');
+ const limited=confirmCameraHandshake(planCameraHandshake({},{}),{});
+ assert(limited.status==='camera-handshake-limited'&&limited.exposureReported===false);
 }
 let count=0;run(value=>{assert.ok(value,'optical assertion '+(count+1));count++});console.log(count+' optical assertions passed');
