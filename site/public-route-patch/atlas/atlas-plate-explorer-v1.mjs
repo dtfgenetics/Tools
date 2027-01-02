@@ -3,7 +3,7 @@
 // wire map, transparent, internal anatomy, and an exploded schematic.
 // Percent coordinates refer to the full untrimmed PNG.
 import { buildPanelModel, RELATED_STRUCTURES, renderScienceSections } from './atlas-learning-panel-v1.mjs';
-import { renderStructureGallery, buildTopicView, EXTRA_TOPICS, extraTopicById, systemTopic } from './atlas-structure-gallery-v1.mjs';
+import { renderStructureGallery, buildTopicView, EXTRA_TOPICS, extraTopicById, systemTopic, crossLinksForStructure } from './atlas-structure-gallery-v1.mjs';
 import { structureInfo } from './atlas-structure-info-v1.mjs';
 import { PLATE_REGIONS, WIRE_MAP_MODES, polygonPoints, regionCentroid, regionsForMode, isMode } from './atlas-wire-map-v1.mjs';
 
@@ -34,15 +34,69 @@ export const PLATE_HOTSPOTS = Object.freeze([
 export { PLATE_REGIONS, WIRE_MAP_MODES };
 
 // --- Improve7: numbered annotation pins --------------------------------
-// Optional overlay (default off, plate stays clean). Each pin sits at the
-// measured centroid of its traced wire-map region — a teaching guide at
-// the region centre, not an exact anatomical point. Numbers are stable
-// (region order) across modes; internal-layer pins only show in modes
-// where internal regions are visible/clickable, and pins follow the
-// exploded offset in exploded mode.
+// Optional overlay (default off, plate stays clean). Each pin's anchor
+// is the measured centroid of its traced wire-map region — a teaching
+// guide at the region centre, not an exact anatomical point. Numbers
+// are stable (region order) across modes; internal-layer pins only show
+// in modes where internal regions are visible/clickable, and anchors
+// follow the exploded offset in exploded mode.
+//
+// --- Improve8: pin cluster declutter -----------------------------------
+// Where anchors sit close together (the stem cluster in transparent /
+// internal modes) the numbered discs would overlap. Anchors never move:
+// declutterPins() moves only the disc, by deterministic iterative
+// separation in percent space, and the UI draws a leader line from the
+// disc back to a dot on the true centroid. No anatomy is invented — a
+// moved disc is a label position, and the caption says so.
+// Percent space is aspect-adjusted (the plate is taller than wide, so a
+// y percent is a longer pixel distance than an x percent).
+export const PIN_ASPECT = 1.5;
+export const PIN_MIN_DISTANCE = 6.5;
+export function declutterPins(pins, { minDistance = PIN_MIN_DISTANCE, iterations = 300 } = {}) {
+  const visible = pins.filter((p) => p.visible);
+  const pts = visible.map((p) => ({ x: p.x, y: p.y }));
+  const clampDisc = (pt) => {
+    pt.x = Math.min(97, Math.max(3, pt.x));
+    pt.y = Math.min(98, Math.max(2, pt.y));
+  };
+  pts.forEach(clampDisc);
+  for (let iter = 0; iter < iterations; iter++) {
+    // Weak spring back to the anchor, so discs stay near their part.
+    pts.forEach((pt, i) => {
+      pt.x += (visible[i].x - pt.x) * 0.02;
+      pt.y += (visible[i].y - pt.y) * 0.02;
+    });
+    let moved = 0;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        let dx = pts[j].x - pts[i].x;
+        let dy = (pts[j].y - pts[i].y) * PIN_ASPECT;
+        let d = Math.hypot(dx, dy);
+        if (d >= minDistance) continue;
+        if (d < 1e-6) { // coincident anchors: deterministic split angle
+          const angle = i * 2.399963;
+          dx = Math.cos(angle); dy = Math.sin(angle); d = 1;
+        }
+        const push = ((minDistance - d) / 2) * 0.9;
+        const ux = dx / d; const uy = dy / d;
+        pts[i].x -= ux * push; pts[i].y -= (uy * push) / PIN_ASPECT;
+        pts[j].x += ux * push; pts[j].y += (uy * push) / PIN_ASPECT;
+        moved += push;
+      }
+    }
+    pts.forEach(clampDisc);
+    if (moved < 1e-4) break;
+  }
+  const discById = new Map(visible.map((p, i) => [p.id, pts[i]]));
+  return pins.map((p) => {
+    const disc = discById.get(p.id) ?? { x: p.x, y: p.y };
+    const offset = Math.hypot(disc.x - p.x, (disc.y - p.y) * PIN_ASPECT);
+    return { ...p, discX: disc.x, discY: disc.y, offset, decluttered: offset > 0.8 };
+  });
+}
 export function platePinData(mode = 'wire') {
   const visible = new Set(regionsForMode(mode).map((r) => r.id));
-  return PLATE_REGIONS.map((r, i) => {
+  const anchors = PLATE_REGIONS.map((r, i) => {
     const c = regionCentroid(r);
     const ex = mode === 'exploded' ? r.explode : { dx: 0, dy: 0 };
     // Clamp to the plate so an exploded pin at the very top/bottom edge
@@ -54,6 +108,21 @@ export function platePinData(mode = 'wire') {
       visible: visible.has(r.id),
     };
   });
+  // x/y stay the true anchor (centroid, plus exploded offset); discX/
+  // discY are the decluttered label positions drawn in the UI.
+  return declutterPins(anchors);
+}
+// --- Improve8: zoom to the selected region ------------------------------
+// Pure transform: scale the plate and translate so the selected region
+// anchor moves toward the centre, clamped so the scaled plate always
+// covers the frame (no empty edges, no page overflow). Percent
+// translation is relative to the plate element on each axis.
+export const PLATE_ZOOM_SCALE = 1.9;
+export function plateZoomTransform(anchor, scale = PLATE_ZOOM_SCALE) {
+  const clampT = (v) => Math.min(0, Math.max(100 - 100 * scale, v));
+  const tx = clampT(50 - scale * anchor.x);
+  const ty = clampT(50 - scale * anchor.y);
+  return { scale, tx, ty, css: `translate(${tx}%, ${ty}%) scale(${scale})` };
 }
 
 
@@ -127,6 +196,39 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
   panel.setAttribute('aria-label', 'Plant part details');
   host.append(stage, panel);
   let data = null; let lastRegion = null; let selected = null; let mode = 'wire'; let tour = null; let tourReturnFocus = null;
+  // Improve8 zoom-to-part state. plateEls is filled once the plate is
+  // built; the panel is outside the zoomed frame and never transforms.
+  let zoomed = false; let plateEls = null;
+  const selectedAnchor = () => (selected && !String(selected).startsWith('topic:')
+    ? platePinData(mode).find((p) => p.id === selected && p.visible)
+      ?? platePinData(mode).find((p) => p.id === selected)
+    : null);
+  function updateZoomBtn() {
+    if (!plateEls?.zoomBtn) return;
+    const anchor = selectedAnchor();
+    plateEls.zoomBtn.disabled = !anchor;
+    plateEls.zoomBtn.textContent = zoomed ? 'Reset view' : 'Zoom to part';
+    plateEls.zoomBtn.classList.toggle('is-on', zoomed);
+    plateEls.zoomBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+  }
+  function applyZoom() {
+    if (!plateEls?.inner) return;
+    const anchor = zoomed ? selectedAnchor() : null;
+    plateEls.inner.style.transform = anchor ? plateZoomTransform(anchor).css : '';
+    plateEls.wrap.classList.toggle('is-zoomed', Boolean(anchor));
+    updateZoomBtn();
+  }
+  function resetZoom() { zoomed = false; applyZoom(); }
+  function toggleZoom() {
+    if (!selectedAnchor()) return;
+    zoomed = !zoomed;
+    applyZoom();
+    if (host._plateStatus) {
+      host._plateStatus.textContent = zoomed
+        ? 'Zoomed to the selected part. Reset view or press Escape to see the whole plant.'
+        : 'Whole plant view.';
+    }
+  }
   const params = new URLSearchParams(doc.location?.search ?? '');
   if (isMode(params.get('atlasMode'))) mode = params.get('atlasMode');
   const validPartIds = () => (data?.hotspots ?? []).map((h) => h.id);
@@ -177,7 +279,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     panel.querySelector('.plate-tour-head')?.focus?.({ preventScroll: true });
   }
   function endTour(restoreFocus = false, message = null) {
-    const id = tour?.id; tour = null; selected = null; showIntro(message);
+    const id = tour?.id; tour = null; selected = null; resetZoom(); showIntro(message);
     // Intro re-renders, so restore focus to the new matching tour button.
     if (restoreFocus) (panel.querySelector(`[data-tour="${id}"]`) ?? panel.querySelector('.plate-search-input'))?.focus?.();
   }
@@ -220,6 +322,15 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
       updatePins();
     });
     modeBar.appendChild(pinsBtn);
+    // Zoom to part / Reset view (44px via .plate-mode-btn). Disabled
+    // until a part with a traced region is selected; while zoomed,
+    // selecting another part re-centres on it.
+    const zoomBtn = el('button', 'plate-mode-btn plate-zoom-toggle', 'Zoom to part');
+    zoomBtn.type = 'button';
+    zoomBtn.disabled = true;
+    zoomBtn.setAttribute('aria-pressed', 'false');
+    zoomBtn.addEventListener('click', toggleZoom);
+    modeBar.appendChild(zoomBtn);
     const img = el('img', 'plate-img');
     img.alt = 'Flowering cannabis illustration with exposed roots';
     img.width = 1024; img.height = 1536; img.decoding = 'async';
@@ -231,7 +342,11 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     img.src = '/atlas/specimen/specimen.png';
     const wrap = el('div', 'plate-wrap');
     wrap.dataset.mode = mode;
-    wrap.appendChild(img);
+    // Zoom frame: the inner element scales/translates inside the
+    // clipped wrap, so zooming never overflows the page or the panel.
+    const inner = el('div', 'plate-zoom-inner');
+    inner.appendChild(img);
+    wrap.appendChild(inner);
     // Wire-map overlay: one polygon per region, small regions painted last
     // so they win clicks where outlines overlap.
     const svg = doc.createElementNS(SVG_NS, 'svg');
@@ -287,10 +402,36 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
       poly.addEventListener('focus', announce);
       svg.append(poly, text);
     }
-    wrap.appendChild(svg);
+    inner.appendChild(svg);
+    // Leader lines for decluttered pins: from the moved disc back to a
+    // dot on the true region centroid. Decorative (aria-hidden); the
+    // pin buttons carry the labels.
+    const leaders = doc.createElementNS(SVG_NS, 'svg');
+    leaders.setAttribute('class', 'plate-pin-leaders');
+    leaders.setAttribute('viewBox', '0 0 100 100');
+    leaders.setAttribute('preserveAspectRatio', 'none');
+    leaders.setAttribute('aria-hidden', 'true');
+    leaders.hidden = true;
+    const leaderEls = platePinData(mode).map((pin) => {
+      const line = doc.createElementNS(SVG_NS, 'line');
+      line.setAttribute('class', `plate-pin-leader plate-pin-leader--${pin.layer}`);
+      line.setAttribute('vector-effect', 'non-scaling-stroke');
+      line.dataset.structure = pin.id;
+      // Ellipse radii compensate the non-uniform viewBox scaling so
+      // the anchor dot renders round on the taller-than-wide plate.
+      const dot = doc.createElementNS(SVG_NS, 'ellipse');
+      dot.setAttribute('class', `plate-pin-anchor-dot plate-pin-anchor-dot--${pin.layer}`);
+      dot.setAttribute('rx', '0.7');
+      dot.setAttribute('ry', '0.47');
+      dot.dataset.structure = pin.id;
+      leaders.append(line, dot);
+      return { line, dot };
+    });
+    inner.appendChild(leaders);
     // Numbered annotation pins: real buttons in an HTML overlay, one per
-    // traced region, positioned at the region centroid (percent). Later
-    // (smaller) regions paint on top, matching wire-map hit order.
+    // traced region. The anchor is the region centroid (percent); the
+    // disc may be decluttered aside with a leader line back to it.
+    // Later (smaller) regions paint on top, matching wire-map hit order.
     const pinsOverlay = el('div', 'plate-pins');
     pinsOverlay.setAttribute('role', 'group');
     pinsOverlay.setAttribute('aria-label', 'Numbered pins for plant parts');
@@ -311,22 +452,40 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
       pinsOverlay.appendChild(b);
       return b;
     });
-    wrap.appendChild(pinsOverlay);
+    inner.appendChild(pinsOverlay);
     // Pins follow layer visibility and the exploded transform of their
     // region in the current mode; hidden entirely while toggled off.
+    // Discs sit at the decluttered position; a leader line and anchor
+    // dot mark the true centroid whenever the disc was moved aside.
     function updatePins() {
       pinsOverlay.hidden = !pinsOn;
-      const byId = new Map(platePinData(mode).map((p) => [p.id, p]));
+      leaders.hidden = !pinsOn;
+      const pins = platePinData(mode);
+      const byId = new Map(pins.map((p) => [p.id, p]));
       for (const b of pinBtns) {
         const pin = byId.get(b.dataset.structure);
         b.hidden = !pinsOn || !pin.visible;
-        b.style.left = `${pin.x}%`;
-        b.style.top = `${pin.y}%`;
+        b.style.left = `${pin.discX}%`;
+        b.style.top = `${pin.discY}%`;
+        b.classList.toggle('is-decluttered', pin.decluttered);
       }
+      pins.forEach((pin, i) => {
+        const { line, dot } = leaderEls[i];
+        const show = pinsOn && pin.visible && pin.decluttered;
+        line.style.display = show ? '' : 'none';
+        dot.style.display = show ? '' : 'none';
+        line.setAttribute('x1', String(pin.discX));
+        line.setAttribute('y1', String(pin.discY));
+        line.setAttribute('x2', String(pin.x));
+        line.setAttribute('y2', String(pin.y));
+        dot.setAttribute('cx', String(pin.x));
+        dot.setAttribute('cy', String(pin.y));
+      });
     }
+    plateEls = { wrap, inner, zoomBtn, updatePins };
     fig.append(modeBar, modeNote, wrap, status);
     const cap = el('figcaption', 'plate-caption',
-      'Region outlines are teaching guides traced over the plant, not exact boundaries. Numbered pins (Show pins) sit at the centres of the traced regions — teaching guides, not exact anatomy. Photorealistic generated imagery, not a photograph; sizes are illustrative. Microscopic parts (trichome head and stalk) open from Related parts and picture pop-ups.');
+      'Region outlines are teaching guides traced over the plant, not exact boundaries. Numbered pins (Show pins): the small dot marks the centres of the traced regions; where numbered discs would overlap, a disc is moved aside and a line points back to that centre — teaching guides, not exact anatomy. Zoom to part enlarges the plate around the selected part; Reset view shows the whole plant again. Photorealistic generated imagery, not a photograph; sizes are illustrative. Microscopic parts (trichome head and stalk) open from Related parts and picture pop-ups.');
     fig.appendChild(cap);
     const compare = el('a', 'plate-related-btn', 'Compare flower types');
     compare.href = '/plant-atlas-video/#flower-types';
@@ -354,6 +513,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
         if (label?.classList?.contains('plate-region-label')) label.setAttribute('transform', t);
       }
       updatePins();
+      if (zoomed) applyZoom(); // re-centre on the anchor in this mode
     }
     host._setPlateMode = setMode;
     setMode(mode);
@@ -478,6 +638,10 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     const m = buildPanelModel(id, data);
     if (!m) return null;
     selected = id; writeVisited(markVisited(readVisited(), id));
+    // Zoom follows selection: re-centre while zoomed; parts with no
+    // traced region (microscopic) reset to the whole plant.
+    if (PLATE_REGIONS.some((r) => r.id === id)) { updateZoomBtn(); if (zoomed) applyZoom(); }
+    else resetZoom();
     try { const u = new URL(doc.location.href); u.searchParams.set('atlasPart', id);
       doc.defaultView?.history?.replaceState(null, '', u); } catch {}
     lastRegion = region ?? host.querySelector(`.plate-region[data-structure="${id}"]`);
@@ -531,6 +695,30 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
       const a = el('a', 'plate-lesson', `Open the full ${m.label} lesson →`);
       a.href = m.route; panel.appendChild(a);
     }
+    // Cross-links: lesson (above), the tools this part's plant systems
+    // already name in systems.json, and its comparison/topic views.
+    // Hrefs are copied from that data only, never constructed.
+    const cross = crossLinksForStructure(id, { systems: data.systems, hotspots: data.hotspots });
+    if (cross.tools.length || cross.topics.length) {
+      panel.append(el('h4', null, 'Keep exploring'));
+      const row = el('div', 'plate-related plate-cross-links');
+      for (const tool of cross.tools.slice(0, 4)) {
+        const a = el('a', 'plate-related-btn plate-cross-link', tool.label);
+        a.href = tool.href;
+        if (tool.note) a.title = tool.note;
+        row.appendChild(a);
+      }
+      for (const topic of cross.topics) {
+        const b = el('button', 'plate-related-btn', topic.label);
+        b.type = 'button'; b.dataset.topic = topic.id;
+        b.addEventListener('click', () => showTopic(topic.id));
+        row.appendChild(b);
+      }
+      panel.appendChild(row);
+      for (const tool of cross.tools.slice(0, 4)) {
+        if (tool.note) panel.append(el('p', 'plate-cross-link-note', `${tool.label} — ${tool.note}`));
+      }
+    }
     const reduced = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     panel.scrollIntoView?.({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
     return m;
@@ -545,6 +733,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
       : extraTopicById(key, data.systems ?? []);
     if (!topic) return null;
     selected = `topic:${key}`;
+    resetZoom(); // topics have no single region to zoom to
     try { const u = new URL(doc.location.href); u.searchParams.set('atlasPart', `topic:${key}`);
       doc.defaultView?.history?.replaceState(null, '', u); } catch {}
     if (host._plateStatus) host._plateStatus.textContent = `Selected: ${topic.label}`;
@@ -563,7 +752,7 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     return topic;
   }
   function closePanel() {
-    tour = null; selected = null;
+    tour = null; selected = null; resetZoom();
     for (const p of host.querySelectorAll('.plate-region')) {
       p.classList.remove('is-selected');
       p.setAttribute('aria-expanded', 'false');
@@ -577,9 +766,14 @@ export function mountPlateExplorer(host, { loadJSON, evidenceIdFor = (x) => x, c
     }
     showIntro(); lastRegion?.focus?.();
   }
-  const onKey = (e) => { if (e.key === 'Escape' && selected && !doc.querySelector('dialog[open]')) { if (tour) endTour(true); else closePanel(); } };
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || doc.querySelector('dialog[open]')) return;
+    // Escape first resets a zoomed plate, then closes the panel.
+    if (zoomed) { resetZoom(); plateEls?.zoomBtn?.focus?.(); return; }
+    if (selected) { if (tour) endTour(true); else closePanel(); }
+  };
   window.addEventListener('keydown', onKey);
-  return { ready, select, showTopic, closePanel, startTour, endTour, readVisited, setMode: (m) => host._setPlateMode?.(m), dispose: () => window.removeEventListener('keydown', onKey) };
+  return { ready, select, showTopic, closePanel, startTour, endTour, readVisited, toggleZoom, resetZoom, isZoomed: () => zoomed, setMode: (m) => host._setPlateMode?.(m), dispose: () => window.removeEventListener('keydown', onKey) };
 }
 
 // Plate / 3D toggle: one clear choice, 44px, aria-pressed.
