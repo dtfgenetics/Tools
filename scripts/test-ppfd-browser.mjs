@@ -146,6 +146,34 @@ try{
  assert.equal(await page.$eval('#lightLogCount',el=>el.textContent),'1',
    'Restoring the valid log must restore the original measurement count');
 
+ // Do not silently evict the first reading when the legacy store is full.
+ const fullLog=await page.evaluate(()=>{
+  const key='thc-light-lab-time-log-v1',before=JSON.parse(localStorage.getItem(key));
+  const rows=Array.from({length:2000},(_,i)=>({...before[0],id:'capacity-'+i,at:new Date(1767225600000+i*1000).toISOString()}));
+  const raw=JSON.stringify(rows);localStorage.setItem(key,raw);return raw;
+ });
+ await page.click('#logCurrentReading');
+ assert.match(await page.$eval('#lightLogStatus',el=>el.textContent),/No older reading was removed/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('thc-light-lab-time-log-v1')),fullLog);
+ await page.click('#startLightAutoLog');
+ assert.equal(await page.$eval('#stopLightAutoLog',el=>el.disabled),true);
+ await page.evaluate(()=>localStorage.setItem('thc-light-lab-time-log-v1','{broken'));
+ await page.click('#logCurrentReading');
+ assert.match(await page.$eval('#lightLogStatus',el=>el.textContent),/Saved history is unreadable/);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('thc-light-lab-time-log-v1')),'{broken');
+ await page.evaluate(()=>{window.THC.downloadText=(name,text)=>{window.recoveryProof={name,text}}});
+ await page.click('#backupLightLogRaw');
+ assert.deepEqual(await page.evaluate(()=>window.recoveryProof),{name:'thc-light-log-recovery.txt',text:'{broken'});
+ const invalid={id:'invalid-recovery',basis:'ppfd',at:'2026-01-01T00:00:00Z',value:[500]};
+ const epar={...storedLog[0],id:'separate-basis',basis:'epar'};
+ await page.evaluate(rows=>window.THC.save('thc-light-lab-time-log-v1',rows),[...storedLog,invalid,epar]);
+ await page.click('#logCurrentReading');
+ const appended=await page.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));
+ assert.equal(appended.length,4);assert.deepEqual(appended[1],invalid);assert.deepEqual(appended[2],epar);
+ await page.evaluate(rows=>window.THC.save('thc-light-lab-time-log-v1',rows),storedLog);
+ await page.select('#logMeasurementType','epar');await page.select('#logMeasurementType','ppfd');
+ assert.equal(await page.$eval('#lightLogCount',el=>el.textContent),'1');
+
  await gotoView('meter');
  assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Changing views preserves current reading');
  await openDisclosure('scheduleOptions');
