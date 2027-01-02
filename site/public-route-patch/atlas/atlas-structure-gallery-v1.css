@@ -61,3 +61,11 @@
 .atlas-sign-card .atlas-plate-labels li,.atlas-compare-cell .atlas-plate-labels li{border:1px solid rgba(142,224,138,.55);border-radius:999px;padding:.15rem .55rem;font-size:.85rem}
 .atlas-pair-note{opacity:.9;line-height:1.5;margin:.15rem 0 .4rem}
 .atlas-cross-link-note{opacity:.88;font-size:.92rem;line-height:1.5;margin:.2rem 0}
+/* Improve9: confidence badge + one-tap sources. */
+.atlas-confidence-badge{display:inline-block;margin:.35rem 0;padding:.3rem .7rem;border:1px solid rgba(142,224,138,.6);border-radius:999px;font-weight:600;line-height:1.4}
+.atlas-confidence-badge[data-tier="illustrative_approximation"]{border-color:#f2c14e}
+.atlas-confidence-badge[data-tier="none"]{border-color:rgba(127,127,127,.7)}
+.atlas-sources-disclosure{margin:.6rem 0;border:1px solid rgba(127,127,127,.4);border-radius:10px;padding:.4rem .7rem}
+.atlas-sources-disclosure summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.atlas-sources-disclosure summary:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
+.atlas-sources-entry{font-weight:600;margin:.6rem 0 .2rem}
