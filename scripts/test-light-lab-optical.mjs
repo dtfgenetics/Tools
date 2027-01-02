@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {readExposureMetadata,analyzeOpticalFrame,summarizeOpticalWindow} from '../site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
+import {readExposureMetadata,analyzeOpticalFrame,summarizeOpticalWindow,estimateUncalibratedCameraPpfd,exposureTimeToSeconds} from '../site/public-route-patch/assets/thc-light-lab-optical-v1.mjs';
 function fixture(le=true){
  const bytes=new ArrayBuffer(84),v=new DataView(bytes);
  v.setUint16(0,0xffd8);v.setUint16(2,0xffe1);v.setUint16(4,80);v.setUint32(6,0x45786966);v.setUint16(10,0);
@@ -32,5 +32,13 @@ function run(assert){
  assert(summarizeOpticalWindow(frames.slice(0,4))===null);
  assert(summarizeOpticalWindow(frames.map(f=>({...f,timeMs:0})))===null);
  assert(summarizeOpticalWindow(frames.map((f,i)=>({...f,timeMs:i*100})))===null);
+ assert(exposureTimeToSeconds(100)===0.01);
+ const exposed=estimateUncalibratedCameraPpfd({mean:118,exposureTime:100,iso:100,aperture:2,nearWhiteFraction:0});
+ assert(exposed?.method==='exposure'&&exposed.ppfd>0&&exposed.ppfd<=3000&&exposed.status==='uncalibrated-camera-estimate');
+ const brighter=estimateUncalibratedCameraPpfd({mean:118,exposureTime:50,iso:100,aperture:2,nearWhiteFraction:0});
+ assert(brighter.ppfd>exposed.ppfd);
+ const fallback=estimateUncalibratedCameraPpfd({mean:160,nearWhiteFraction:0});
+ assert(fallback?.method==='brightness'&&fallback.ppfd>0);
+ assert(estimateUncalibratedCameraPpfd({mean:300})===null);
 }
 let count=0;run(value=>{assert.ok(value,'optical assertion '+(count+1));count++});console.log(count+' optical assertions passed');

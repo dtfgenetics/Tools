@@ -23,7 +23,9 @@ try{
  await page.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
  console.log('Light Lab loaded.');
  assert.match(await page.title(),/Light Lab/);
+ await page.click('#lightLabAdvanced > summary');
  await page.click('#phoneOptions > summary');await page.click('#phoneCameraDiagnostics > summary');
+ if(await page.$eval('#stopPhoneCamera',e=>e.disabled)===false)await page.click('#stopPhoneCamera');
  // Accelerate only the new startup watchdogs; retain the real camera lifecycle.
  await page.evaluate(()=>{
   const originalTimeout=window.setTimeout.bind(window);window.__lightLabOriginalTimeout=originalTimeout;
@@ -82,7 +84,7 @@ try{
   await page.evaluate(x=>{window.__signal=x},x);
   await page.waitForFunction(()=>document.querySelector('#cameraCalResult').textContent.includes('outside the checked range'),{timeout:10000});
   assert.equal(await page.$eval('#cameraCalUse',e=>e.disabled),true);
-  assert.equal(await page.$eval('#ppfd',e=>e.value),'');
+  assert.notEqual(await page.$eval('#ppfd',e=>e.value),'500');
  }
  await page.evaluate(()=>{window.__signal=100});
  await page.waitForFunction(()=>document.querySelector('#cameraCalResult').textContent.startsWith('500.0'),{timeout:10000});
