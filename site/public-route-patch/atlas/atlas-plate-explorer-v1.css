@@ -92,3 +92,20 @@
 .plate-annotation-pin:focus-visible .plate-annotation-pin-num{transform:scale(1.25)}
 .plate-pins-toggle{min-height:44px}
 @media (prefers-reduced-motion:reduce){.plate-annotation-pin,.plate-annotation-pin-num{transition:none}.plate-annotation-pin:hover .plate-annotation-pin-num,.plate-annotation-pin:focus-visible .plate-annotation-pin-num,.plate-annotation-pin.is-selected .plate-annotation-pin-num{transform:none}}
+/* Improve8: declutter leader lines + zoom-to-part frame. The wrap clips
+   the scaled inner plate, so zooming never overflows the page; the
+   panel sits outside the frame and is unaffected. */
+.plate-wrap{overflow:hidden;border-radius:12px}
+.plate-zoom-inner{position:relative;transform-origin:0 0;transition:transform .45s ease}
+.plate-wrap.is-zoomed .plate-zoom-inner{will-change:transform}
+.plate-zoom-toggle{min-height:44px}
+.plate-zoom-toggle:disabled{opacity:.45;cursor:default}
+.plate-pin-leaders{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.plate-pin-leaders[hidden]{display:none}
+.plate-pin-leader{stroke:rgba(255,255,255,.9);stroke-width:1.6;stroke-dasharray:3 2}
+.plate-pin-leader--internal{stroke:#bfe3ff}
+.plate-pin-anchor-dot{fill:#f2c14e;stroke:rgba(0,0,0,.65);stroke-width:.25}
+.plate-pin-anchor-dot--internal{fill:#bfe3ff}
+a.plate-cross-link{display:inline-flex;align-items:center;text-decoration:none}
+.plate-cross-link-note{opacity:.88;font-size:.92rem;line-height:1.5;margin:.35rem 0}
+@media (prefers-reduced-motion:reduce){.plate-zoom-inner{transition:none}}

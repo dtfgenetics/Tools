@@ -52,3 +52,12 @@
 .atlas-compare-cell .atlas-visual-slot{margin:0}
 .atlas-compare-cell .atlas-gallery-topic{margin-top:.4rem}
 @media (max-width:640px){.atlas-compare-grid{grid-template-columns:1fr}}
+/* Improve8: sign cards, pair notes, cross-links. */
+.atlas-sign-card{border:1px solid rgba(127,127,127,.4);border-radius:12px;padding:.75rem;margin:.75rem 0}
+.atlas-sign-card .atlas-visual-slot{margin:0}
+.atlas-sign-card img{display:block;width:100%;max-width:100%;height:auto;border-radius:8px}
+.atlas-check-first{border-left:4px solid #f2c14e;padding:.35rem .6rem;margin:.1rem 0 .6rem;line-height:1.5}
+.atlas-sign-card .atlas-plate-labels,.atlas-compare-cell .atlas-plate-labels{display:flex;flex-wrap:wrap;gap:.35rem;list-style:none;margin:.45rem 0;padding:0}
+.atlas-sign-card .atlas-plate-labels li,.atlas-compare-cell .atlas-plate-labels li{border:1px solid rgba(142,224,138,.55);border-radius:999px;padding:.15rem .55rem;font-size:.85rem}
+.atlas-pair-note{opacity:.9;line-height:1.5;margin:.15rem 0 .4rem}
+.atlas-cross-link-note{opacity:.88;font-size:.92rem;line-height:1.5;margin:.2rem 0}

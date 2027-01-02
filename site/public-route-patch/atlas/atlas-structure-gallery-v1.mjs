@@ -152,6 +152,15 @@ export const EXTRA_TOPICS = Object.freeze([
       { label: 'Flower', slots: ['ANA-038', 'ANA-033'] },
       { label: 'Node & internode', slots: ['ANA-039', 'ANA-034'] },
       { label: 'Seed', slots: ['ANA-040', 'ANA-035'] },
+      // Improve8: genetics-by-environment crops already tagged
+      // morphotypes indica/sativa in the manifest. Same environment on
+      // both sides; labels name the leaf type shown, nothing more.
+      { label: 'Broad-leaf vs narrow-leaf, warm environment', slots: ['PHY-009', 'PHY-010'],
+        labels: ['Indica-type (broad-leaf, warm)', 'Sativa-type (narrow-leaf, warm)'],
+        note: 'Broad-leaf and narrow-leaf pictures in the same environment. Generated pictures, not photographs.' },
+      { label: 'Broad-leaf vs narrow-leaf, cold environment', slots: ['PHY-011', 'PHY-012'],
+        labels: ['Indica-type (broad-leaf, cold)', 'Sativa-type (narrow-leaf, cold)'],
+        note: 'Broad-leaf and narrow-leaf pictures in the same environment. Generated pictures, not photographs.' },
     ],
     pairLabels: ['Indica-type', 'Sativa-type'],
     structures: ['leaf-module', 'leaflet', 'flower-anatomy', 'internode'],
@@ -162,6 +171,15 @@ export const EXTRA_TOPICS = Object.freeze([
       { label: 'Preflower', slots: ['ANA-021', 'ANA-022'] },
       { label: 'Whole plant', slots: ['ANA-023', 'ANA-024'] },
       { label: 'Flower dissection', slots: ['ANA-029', 'ANA-030'] },
+      // Improve8: approved flower plates and monoecious crops already
+      // in the manifest, paired side by side with their own labels.
+      { label: 'Flower plate', slots: ['ANA-006', 'ANA-005'] },
+      { label: 'Both sexes on one plant', slots: ['ANA-026', 'ANA-041'],
+        labels: ['Monoecious node', 'Monoecious stem'],
+        note: 'Monoecious plants carry male and female flowers on the same individual, unlike the usual separate male and female cannabis plants. Generated pictures, not photographs.' },
+      { label: 'Mixed flowers', slots: ['ANA-015', 'ANA-026'],
+        labels: ['Female, male and mixed flowers', 'Monoecious node'],
+        note: 'Generated pictures, not photographs, and not proof of a plant\u2019s sex on their own.' },
     ],
     pairLabels: ['Male', 'Female'],
     structures: ['preflower-site', 'reproductive-biology', 'pistillate-flower'],
@@ -169,7 +187,14 @@ export const EXTRA_TOPICS = Object.freeze([
   { kind: 'compare', id: 'compare-seeded-unseeded', label: 'Compare: seeded vs unseeded flower',
     // Reused: atlas-structure-info-v1.mjs reproductive-biology overview.
     copy: 'Males release pollen; females catch pollen on their stigmas, and a fertilized ovule inside the ovary can grow into a seed. Without pollen, female flowers keep growing but make no seeds. Generated pictures, not photographs.',
-    pairs: [{ label: 'Flower', slots: ['ANA-027', 'ANA-028'] }],
+    pairs: [
+      { label: 'Flower', slots: ['ANA-027', 'ANA-028'] },
+      // Improve8: a sequence pair, labelled as a sequence rather than
+      // a seeded-versus-unseeded contrast.
+      { label: 'Where the seed forms', slots: ['ANA-012', 'DEV-007'],
+        labels: ['Ovary & ovule', 'Seed development'],
+        note: 'A sequence, not a seeded-versus-unseeded contrast. Generated pictures, not photographs.' },
+    ],
     pairLabels: ['Seeded', 'Unseeded'],
     structures: ['bract', 'ovary-ovule', 'stigma', 'flower-anatomy'],
     links: [{ label: 'Open the full Sex, Pollen, Fertilization & Seed lesson →', href: '/atlas/reproductive-biology/' }] },
@@ -187,16 +212,91 @@ export const EXTRA_TOPICS = Object.freeze([
     structures: ['trichomes-resin', 'trichome-gland-head', 'bract', 'stigma', 'flower-anatomy'],
     links: [{ label: 'Open the full Trichomes & Secretory Biology lesson →', href: '/atlas/trichomes-resin/' }] },
 ].map(Object.freeze));
+// Improve8: richer topic cards and cross-links, built only from fields
+// already in systems.json (summary/observe/cautions/interactions and the
+// connectedTools routes) and routes already present in this file or in
+// hotspots data. No new science copy is written here: section items and
+// tool notes are the systems.json text itself, and every href is copied
+// from that data, never constructed.
+const TOPIC_SYSTEMS = Object.freeze({
+  'male-flower-pollen': ['reproductive-biology'],
+  'seed-and-germination': ['seed-germination'],
+  stipules: ['nodes-branching'],
+  'compare-indica-sativa': ['genetics-phenotype'],
+  'compare-male-female': ['reproductive-biology'],
+  'compare-seeded-unseeded': ['reproductive-biology'],
+  disorders: ['diagnostics'],
+  'maturity-signs': ['trichomes-resin', 'flower-anatomy'],
+});
+export function toolLinksForSystems(systemIds, systems = []) {
+  const seen = new Set(); const out = [];
+  for (const id of systemIds ?? []) {
+    const sys = (systems ?? []).find((s) => s.id === id);
+    for (const t of sys?.connectedTools ?? []) {
+      if (!t.route || seen.has(t.route)) continue;
+      seen.add(t.route);
+      out.push({ label: `Tool: ${t.label}`, href: t.route, note: t.note ?? null });
+    }
+  }
+  return out;
+}
+function topicSections(t, systems) {
+  if (t.kind !== 'compare' && t.kind !== 'collection') return t.sections ?? [];
+  const mine = (TOPIC_SYSTEMS[t.id] ?? [])
+    .map((id) => (systems ?? []).find((s) => s.id === id)).filter(Boolean);
+  if (!mine.length) return t.sections ?? [];
+  const collect = (field) => [...new Set(mine.flatMap((s) => s[field] ?? []))];
+  return [
+    { heading: 'Check first — what to observe', items: collect('observe') },
+    { heading: 'Cautions', items: collect('cautions') },
+    ...(t.id === 'disorders'
+      ? [{ heading: 'Why signs can overlap', items: collect('interactions') }] : []),
+  ].filter((s) => s.items.length);
+}
 export function extraTopicById(id, systems = []) {
   const t = EXTRA_TOPICS.find((x) => x.id === id);
   if (!t) return null;
-  if (t.id === 'disorders' && !t.copy) {
+  let copy = t.copy;
+  if (t.id === 'disorders' && !copy) {
     const diag = (systems ?? []).find((s) => s.id === 'diagnostics');
-    return { ...t, copy: diag?.summary
+    copy = diag?.summary
       ? `${diag.summary} A photograph is a starting point, not a complete diagnosis. The last picture is a healthy baseline for comparison.`
-      : 'Generated sign plates, not proof of a diagnosis. The last picture is a healthy baseline for comparison.' };
+      : 'Generated sign plates, not proof of a diagnosis. The last picture is a healthy baseline for comparison.';
   }
-  return t;
+  const tools = toolLinksForSystems(TOPIC_SYSTEMS[t.id] ?? [], systems);
+  const links = [...(t.links ?? [])];
+  for (const tool of tools) if (!links.some((l) => l.href === tool.href)) links.push(tool);
+  return { ...t, copy, sections: topicSections(t, systems), links };
+}
+// Cross-links for one plant part: its lesson route (hotspots data), the
+// tools its plant systems already name (systems.json connectedTools),
+// and the comparison/topic views that already list this part. Hrefs are
+// copied from that data only.
+export function crossLinksForStructure(structureId, { systems = [], hotspots = [] } = {}) {
+  const hotspot = (hotspots ?? []).find((h) => h.id === structureId);
+  const systemIds = (systems ?? [])
+    .filter((s) => (SYSTEM_STRUCTURES[s.id] ?? []).includes(structureId))
+    .map((s) => s.id);
+  return {
+    lesson: hotspot?.route
+      ? { label: `Open the full ${hotspot.label} lesson \u2192`, href: hotspot.route } : null,
+    tools: toolLinksForSystems(systemIds, systems),
+    topics: extraTopicsForStructure(structureId, systems)
+      .map((t) => ({ id: t.id, label: t.label })),
+  };
+}
+// "Check first" guidance surfaced verbatim from a plate's existing copy:
+// the last sentence that already tells the reader to check, compare,
+// look or inspect. Falls back to the plate's own limits sentence when
+// the copy has none. Returns null rather than inventing guidance.
+export function checkFirstText(plateContent) {
+  const sentences = (text) => String(text ?? '').match(/[^.!?]+[.!?]+/g)?.map((s) => s.trim()) ?? [];
+  const fromCopy = sentences(plateContent?.copy)
+    .filter((s) => /\b(check|checking|compare|comparing|look|inspect)\b/i.test(s));
+  if (fromCopy.length) return fromCopy[fromCopy.length - 1];
+  const fromLimits = sentences(plateContent?.limits)
+    .filter((s) => /\balone\b|does not prove|not proof/i.test(s));
+  return fromLimits[0] ?? null;
 }
 export function extraTopicsForStructure(structureId, systems = []) {
   return EXTRA_TOPICS.filter((t) => t.structures.includes(structureId))
@@ -261,23 +361,32 @@ export function buildTopicView(doc, { manifest, content = null, topic, systems =
     if (row.children.length > 1) parts.push(row);
   }
   if (topic.links?.length) {
-    const row = el('div', 'atlas-gallery-topics');
+    const row = el('div', 'atlas-gallery-topics atlas-cross-links');
+    row.append(el('span', 'atlas-gallery-topics-label', 'Keep exploring:'));
     for (const link of topic.links) {
       const a = el('a', 'atlas-gallery-topic atlas-gallery-lesson', link.label);
-      a.href = link.href; row.appendChild(a);
+      a.href = link.href;
+      if (link.note) a.title = link.note;
+      row.appendChild(a);
     }
     parts.push(row);
+    // Tool notes are the systems.json text, shown so the reader knows
+    // what the tool is for before leaving the Atlas.
+    for (const link of topic.links) {
+      if (link.note) parts.push(el('p', 'atlas-cross-link-note', `${link.label} — ${link.note}`));
+    }
   }
   const pics = picturesForTopic(manifest, topic);
   if (topic.pairs?.length) {
     const byId = new Map(pics.map((s) => [s.slotId, s]));
     for (const pair of topic.pairs) {
       parts.push(el('h4', 'atlas-gallery-heading', pair.label));
+      if (pair.note) parts.push(el('p', 'atlas-pair-note', pair.note));
       const grid = el('div', 'atlas-compare-grid');
       pair.slots.forEach((slotId, i) => {
         const slot = byId.get(slotId);
         const cell = el('div', 'atlas-compare-cell');
-        cell.append(el('p', 'atlas-compare-label', topic.pairLabels?.[i] ?? slot?.title ?? slotId));
+        cell.append(el('p', 'atlas-compare-label', pair.labels?.[i] ?? topic.pairLabels?.[i] ?? slot?.title ?? slotId));
         if (slot) {
           const card = renderVisualSlotCard(slot, doc, content?.plates?.[slot.slotId], basePath, { eager: false });
           if (card) { card.removeAttribute('id'); cell.append(card); }
@@ -297,9 +406,26 @@ export function buildTopicView(doc, { manifest, content = null, topic, systems =
   }
   if (!onPicture) {
     // Panel section: show the pictures themselves, not just thumbnails.
+    // Disorder/maturity collections become sign cards: the plate's own
+    // check-first sentence (verbatim from its existing copy or limits)
+    // sits above the card, whose caption already carries the signs
+    // shown, the full copy and the limits. Nothing is diagnosed here.
     for (const slot of pics) {
-      const card = renderVisualSlotCard(slot, doc, content?.plates?.[slot.slotId], basePath, { eager: false });
-      if (card) { card.removeAttribute('id'); parts.push(card); }
+      const plateContent = content?.plates?.[slot.slotId];
+      const card = renderVisualSlotCard(slot, doc, plateContent, basePath, { eager: false });
+      if (!card) continue;
+      card.removeAttribute('id');
+      if (topic.kind !== 'collection') { parts.push(card); continue; }
+      const wrap = el('div', 'atlas-sign-card');
+      wrap.dataset.slotId = slot.slotId;
+      const check = checkFirstText(plateContent);
+      if (check) {
+        const callout = el('p', 'atlas-check-first');
+        callout.append(el('strong', null, 'Check first: '), doc.createTextNode(check));
+        wrap.appendChild(callout);
+      }
+      wrap.appendChild(card);
+      parts.push(wrap);
     }
     return parts;
   }
