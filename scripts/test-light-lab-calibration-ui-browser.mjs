@@ -13,6 +13,7 @@ try{
  });
  await page.setViewport({width:390,height:844});
  await page.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
+ await page.click('#lightLabAdvanced > summary');
  await page.click('#phoneOptions > summary');await page.select('#phoneLightSource','sensor');await page.click('#startPhoneLux');
  await page.evaluate(()=>window.__testSensor.reading(1000));
  await page.click('#luxCalibrationWizard > summary');
@@ -61,6 +62,7 @@ try{
  });
  await nativePage.setViewport({width:390,height:844});
  await nativePage.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
+ await nativePage.click('#lightLabAdvanced > summary');
  await nativePage.click('#phoneOptions > summary');await nativePage.select('#phoneLightSource','sensor');await nativePage.click('#startPhoneLux');
  await nativePage.evaluate(()=>window.__state(1000,100));
  await nativePage.click('#luxCalibrationWizard > summary');

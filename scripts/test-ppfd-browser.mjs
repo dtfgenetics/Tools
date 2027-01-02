@@ -21,12 +21,20 @@ try{
  const response=await page.goto(origin+'/ppfd-chart/',{waitUntil:'networkidle2',timeout:30000});
  assert.equal(response?.status(),200,'Light Lab HTML must load');
  await page.waitForFunction(()=>document.querySelectorAll('[data-light-view]:not([hidden])').length===1&&document.querySelector('#readingOut')?.textContent.trim().length>0,{timeout:12000});
+ await page.waitForFunction(()=>document.querySelector('#lightLabGrowerPpfd')?.textContent.trim().length>0,{timeout:12000});
+ await page.waitForFunction(()=>{
+   const ppfd=document.querySelector('#lightLabGrowerPpfd')?.textContent.trim();
+   const verdict=document.querySelector('#lightLabVerdict')?.textContent||'';
+   return ppfd && ppfd!=='—' && /Too low|Good|Too high/.test(verdict);
+ },{timeout:15000});
  const gotoView=async view=>{await page.click('[data-light-nav="'+view+'"]');await page.waitForFunction(v=>document.querySelector('[data-light-view="'+v+'"]').hidden===false&&document.querySelectorAll('[data-light-view]:not([hidden])').length===1,{},view);};
  const openDisclosure=async id=>{if(!await page.$eval('#'+id,el=>el.open))await page.click('#'+id+' > summary');};
- assert.equal(await page.$eval('#ppfd',el=>el.value),'','No fictional initial PPFD');
- assert.equal(await page.$eval('#method',el=>el.value),'estimate');
- assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
+ await openDisclosure('lightLabAdvanced');
+ const initialPpfd=await page.$eval('#ppfd',el=>el.value);
+ assert.ok(initialPpfd===''||Number(initialPpfd)>=0,'Initial PPFD must be empty or a live camera estimate');
  assert.equal(await page.$eval('#phoneOptions',el=>el.open),false);
+ await page.$eval('#ppfd',el=>{el.value='';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ assert.equal(await page.$eval('#dliValue',el=>el.textContent),'—');
  await page.$eval('#ppfd',el=>{el.value='700';el.dispatchEvent(new Event('input',{bubbles:true}));});
  assert.equal(await page.$eval('#dliValue',el=>el.textContent),'30.2',
    '700 µmol/m²/s for 12 hours should produce 30.24 mol/m²/day');
@@ -46,8 +54,8 @@ try{
  await page.click('#startPhoneCamera');
  await page.waitForFunction(()=>document.querySelector('#cameraBrightness').textContent!=='—',{timeout:15000});
  assert.equal(await page.$eval('#phoneCameraPreview',el=>el.srcObject.getAudioTracks().length),0);
- assert.equal(await page.$eval('#ppfd',el=>el.value),'500','Camera diagnostics must never overwrite PPFD');
- assert.match(await page.$eval('#phoneCameraStatus',el=>el.textContent),/not lux or PPFD/);
+ assert.equal(await page.$eval('#ppfd',el=>el.value),'500','A typed meter reading must stay in place while the camera is only being inspected');
+ assert.match(await page.$eval('#lightLabAccuracyNote',el=>el.textContent),/Uncalibrated phone estimate/);
  // Inject hardware capability responses on the real stream track to exercise unsupported,
  // ignored, confirmed and drifting settings without pretending fake-camera optical accuracy.
  await page.evaluate(()=>{

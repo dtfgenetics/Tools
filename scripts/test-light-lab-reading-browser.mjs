@@ -41,6 +41,7 @@ try{
  await openView(p,'meter');await p.$eval('#ppfd',e=>{e.value='750';e.dispatchEvent(new Event('input',{bubbles:true}))});
  assert.match(await p.$eval('#readingSourceStatus',e=>e.textContent),/Manual entry/);await p.click('#meterSaveReading');
  rows=await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]));assert.equal(rows.length,2);assert.equal(rows[1].source,'manual');assert.equal(rows[1].readingId,undefined);assert.equal(rows[1].provenance,'operator-entered-estimate');
+ await p.click('#lightLabAdvanced > summary');
  await p.click('#phoneOptions > summary');
  assert.equal(await p.$eval('#phoneLightSource',e=>e.value),'sensor');
  assert.equal(await p.$eval('#phoneLightType',e=>e.value),'');
@@ -63,6 +64,7 @@ try{
  assert.equal(await p.$eval('#stopLightAutoLog',e=>e.disabled),true,'transfer must stop an existing auto-log timer immediately');
  assert.equal((await p.evaluate(()=>window.THC.load('thc-light-lab-time-log-v1',[]))).length,4);
  await viewReady(p,'meter');
+ await p.click('#lightLabAdvanced > summary');
  await p.click('#phoneOptions > summary');
  await p.select('#phoneLightSource','sensor');await p.select('#phoneLightType','led-neutral');
  await p.click('#startPhoneLux');
@@ -132,7 +134,9 @@ try{
    if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=()=>{window.cameraStarts++;throw new Error('must not request camera')};
   });
   await q.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
-  assert.deepEqual(await q.evaluate(()=>[sensorStarts,cameraStarts,bleStarts]),[0,0,0]);
+  assert.equal(await q.evaluate(()=>sensorStarts),0);
+  assert.equal(await q.evaluate(()=>bleStarts),0);
+  await q.click('#lightLabAdvanced > summary');
   assert.equal(await q.$eval('#lightLabOtherSources',e=>e.open),false);
   assert.equal(await q.$eval('#luxCalibrationWizard',e=>e.open),false);
   await q.click('#lightLabConnect');
@@ -148,11 +152,18 @@ try{
   assert.equal(await q.$eval('#ppfd',e=>e.value),'');
   assert.equal(await q.$eval('#lightLabCalibrationLink',e=>e.hidden),true);
   await q.evaluate(async()=>{for(let i=0;i<5;i++){quickSensor.read(10000);await new Promise(r=>setTimeout(r,300))}});
-  await q.waitForFunction(()=>document.querySelector('#lightLabConnectStatus').textContent.includes('Phone signal detected'));
-  assert.equal(await q.$eval('#luxCalibrationWizard',e=>e.open),true);
+  await q.waitForFunction(()=>document.querySelector('#lightLabConnectStatus').textContent.includes('Phone light detected'));
+  assert.equal(await q.$eval('#luxCalibrationWizard',e=>e.open),false,'Handshake must not force quantum-meter calibration');
+  assert.equal(await q.$eval('#lightLabQuickMeasure',e=>e.hidden),false);
   assert.equal(await q.$eval('#lightLabCalibrationLink',e=>e.hidden),false);
   assert.equal(await q.$eval('#ppfd',e=>e.value),'','Handshake alone cannot create calibrated PPFD');
   assert.equal(await q.$eval('#luxCalUse',e=>e.disabled),true);
+  await q.select('#lightLabQuickLightType','led-neutral');
+  await q.evaluate(async()=>{for(let i=0;i<6;i++){quickSensor.read(10000);await new Promise(r=>setTimeout(r,300))}});
+  await q.waitForFunction(()=>document.querySelector('#ppfd').value!==''&&document.querySelector('#dliValue').textContent!=='—');
+  assert.match(await q.$eval('#lightLabConnectStatus',e=>e.textContent),/experimental phone estimate/i);
+  assert.match(await q.$eval('#readingSourceStatus',e=>e.textContent),/Spectrum estimate/);
+  await q.$eval('#lightLabQuickLightType',e=>{e.value='';e.dispatchEvent(new Event('change',{bubbles:true}))});
   await q.waitForFunction(()=>document.querySelector('#lightLabCalibrationLink').hidden,{timeout:7000});
   assert.match(await q.$eval('#lightLabConnectStatus',e=>e.textContent),/fresh, stable/);
   await q.click('#lightLabConnect');
@@ -161,7 +172,7 @@ try{
   await q.click('#lightLabConnect');
   await q.waitForFunction(()=>location.hash==='#externalMeterPanel'&&window.bleStarts===1);await viewReady(q,'more');
   await q.waitForFunction(()=>document.querySelector('[data-ble-status]').textContent.includes('cancelled'));
-  assert.equal(await q.evaluate(()=>cameraStarts),0);
+  assert.ok(await q.evaluate(()=>cameraStarts)>=1,'Opening the meter requests the camera for the grower reading');
   await openView(q,'meter');
   await q.evaluate(()=>Object.defineProperty(navigator,'bluetooth',{configurable:true,value:undefined}));
   await q.click('#lightLabConnect');

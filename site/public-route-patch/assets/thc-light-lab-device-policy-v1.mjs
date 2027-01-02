@@ -84,7 +84,11 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
  const assessment=createWebDeviceAssessment(env);
  const quick=doc.getElementById('lightLabQuickConnect'),connect=doc.getElementById('lightLabConnect');
  const status=doc.getElementById('lightLabConnectStatus'),calibrate=doc.getElementById('lightLabCalibrationLink');
- let recommended='manual',phoneRequested=false,wizardOpened=false;
+ const quickMeasure=doc.getElementById('lightLabQuickMeasure'),quickType=doc.getElementById('lightLabQuickLightType');
+ const cameraCheck=doc.getElementById('lightLabCameraCheck');
+ let recommended='manual',phoneRequested=false,lightTypePrompted=false;
+ const SPECTRUM_TYPES=new Set(['led-warm','led-neutral','led-cool','sun','hps','fluorescent']);
+ const REFERENCE_TYPES=new Set(['red-blue','other','reference']);
  const element=id=>doc.getElementById(id);
  function pickPhone(){
   element('phoneOptions').open=true;
@@ -94,28 +98,59 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
    source.dispatchEvent(new env.Event('change',{bubbles:true}));
   }
  }
+ function syncQuickType(){
+  const source=element('phoneLightType');
+  if(!quickType||!source)return;
+  if(quickType.value!==source.value)quickType.value=source.value;
+ }
+ function applyLightType(value){
+  const source=element('phoneLightType');
+  if(!source||source.value===value)return;
+  source.value=value;
+  source.dispatchEvent(new env.Event('change',{bubbles:true}));
+ }
  function renderQuick(plan){
   if(!quick||!connect||!status||!calibrate)return;
   const phone=plan.routes.find(r=>r.id==='hardware-lux');
+  const camera=plan.routes.find(r=>r.id==='camera-diagnostic');
   const state=phone.state;
   const running=element('stopPhoneLux')?.disabled===false;
-  const label=running?'Disconnect phone sensor':'Connect & calibrate';
+  const idleRoute=quickConnectRoute(inspectWebCapabilities(env));
+  const idleLabel=idleRoute==='hardware-lux'?'Measure with phone':idleRoute==='external-ble'?'Connect meter':'Enter a meter reading';
+  const label=running?'Disconnect phone sensor':idleLabel;
   if(connect.textContent!==label)connect.textContent=label;
+  if(quickMeasure)quickMeasure.hidden=!running;
+  if(cameraCheck)cameraCheck.hidden=!(!running&&camera?.available);
+  syncQuickType();
+  const lightType=element('phoneLightType')?.value||quickType?.value||'';
   calibrate.hidden=!(running&&state==='screened');
-  let message='Automatically find an available phone sensor or compatible Bluetooth meter.';
+  let message=quickConnectRoute(inspectWebCapabilities(env))==='hardware-lux'
+   ?'Start the phone light sensor, then choose the light type. Estimated PPFD and DLI stay experimental until checked against a quantum meter.'
+   :'Automatically find a compatible Bluetooth meter, or enter a measured PPFD.';
   if(phoneRequested||running){
    if(state==='screened'&&running){
-    message='Phone signal detected. Reference calibration requires a calibrated quantum meter and the same setup.';
-    if(phoneRequested&&!wizardOpened){
-     wizardOpened=true;
-     element('luxCalibrationWizard').open=true;
+    if(!lightType){
+     message='Phone light detected. Choose the light type to estimate PPFD and DLI. This conversion is experimental and unverified.';
+     if(phoneRequested&&!lightTypePrompted){
+      lightTypePrompted=true;
+      element('phoneOptions').open=true;
+      (quickType&&quickMeasure&&!quickMeasure.hidden?quickType:element('phoneLightType'))?.focus();
+     }
+    }else if(REFERENCE_TYPES.has(lightType)){
+     message='This light type needs a quantum-meter reference. Open reference calibration, or choose a general light type for an experimental estimate.';
+    }else if(SPECTRUM_TYPES.has(lightType)){
+     message='Experimental phone estimate is updating Meter and DLI. Accuracy is unverified without a quantum meter.';
+    }else{
+     message='Phone light detected. Choose a supported light type to estimate PPFD and DLI.';
     }
    }else if(state==='failed')message='Phone sensor unavailable or permission denied. Retry or use another measurement option.';
    else if(state==='stopped'&&!running)message='Phone sensor disconnected. Reconnect for a fresh reading.';
    else if(state==='unstable'||state==='stale')message='Waiting for a fresh, stable light signal. Uncover the sensor and hold still.';
    else message='Connecting to phone sensor and checking signal…';
   }else if(quickConnectRoute(inspectWebCapabilities(env))==='manual'){
-   message='No compatible automatic sensor detected. Enter a meter reading below.';
+   message=camera?.available
+    ?'This browser cannot read a phone light sensor. Enter a meter PPFD, or use phone options for manual lux. Camera images cannot provide calibrated PPFD.'
+    :'No compatible automatic sensor detected. Enter a meter reading below.';
   }
   // Do not repeatedly announce identical status on every sensor event.
   if(status.textContent!==message)status.textContent=message;
@@ -156,7 +191,7 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
    }
    const route=quickConnectRoute(inspectWebCapabilities(env));
    if(route==='hardware-lux'){
-    phoneRequested=true;wizardOpened=false;
+    phoneRequested=true;lightTypePrompted=false;
     pickPhone();
     element('startPhoneLux').click();
     render();
@@ -170,8 +205,16 @@ export function mountWebDeviceAssessment(doc=document,env=globalThis){
     element('externalMeterPanel').querySelector('[data-ble-connect]').click();
    }else{
     phoneRequested=false;render();
+    element('phoneOptions').open=true;
     element('ppfd').focus();
    }
+  });
+  quickType?.addEventListener('change',()=>applyLightType(quickType.value));
+  element('phoneLightType')?.addEventListener('change',syncQuickType);
+  cameraCheck?.addEventListener('click',()=>{
+   element('phoneOptions').open=true;
+   element('phoneCameraDiagnostics').open=true;
+   element('startPhoneCamera')?.click();
   });
  }
  env.setInterval(()=>{if(!doc.hidden)render()},1000);
