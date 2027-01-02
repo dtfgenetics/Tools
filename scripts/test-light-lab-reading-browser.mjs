@@ -110,4 +110,61 @@ try{
  assert.deepEqual(errors,[]);
  console.log('Synthetic iPhone V2 browser transfer, calculated DLI and pause clearing passed.');
  console.log('Connected-meter browser flow passed: actual protocol decode → fresh transfer → DLI → provenance/history; duplicate and frozen auto-log rejection; manual override and reload. Hardware transport is simulated.');
+ // Single-click connection on actual responsive markup, with simulated sensors.
+ for(const width of [390,1280]){
+  const q=await browser.newPage(),errs=[];q.on('pageerror',e=>errs.push(e.message));
+  await q.setViewport({width,height:844});
+  await q.evaluateOnNewDocument(()=>{
+   window.sensorStarts=0;window.cameraStarts=0;window.bleStarts=0;
+   window.AmbientLightSensor=class extends EventTarget{
+    constructor(){super();window.quickSensor=this}
+    start(){window.sensorStarts++}
+    stop(){this.stopped=true}
+    read(lux){this.illuminance=lux;this.timestamp=performance.now();this.dispatchEvent(new Event('reading'))}
+   };
+   Object.defineProperty(navigator,'bluetooth',{configurable:true,value:{requestDevice:async()=>{window.bleStarts++;throw new DOMException('cancelled','NotFoundError')}}});
+   if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia=()=>{window.cameraStarts++;throw new Error('must not request camera')};
+  });
+  await q.goto((process.env.PPFD_BROWSER_ORIGIN||'http://127.0.0.1:8765')+'/ppfd-chart/',{waitUntil:'networkidle2'});
+  assert.deepEqual(await q.evaluate(()=>[sensorStarts,cameraStarts,bleStarts]),[0,0,0]);
+  assert.equal(await q.$eval('#lightLabOtherSources',e=>e.open),false);
+  assert.equal(await q.$eval('#luxCalibrationWizard',e=>e.open),false);
+  await q.click('#lightLabConnect');
+  assert.equal(await q.evaluate(()=>sensorStarts),1);
+  assert.equal(await q.$eval('#phoneOptions',e=>e.open),true);
+  await q.evaluate(()=>quickSensor.dispatchEvent(new Event('error')));
+  await q.waitForFunction(()=>document.querySelector('#lightLabConnectStatus').textContent.includes('permission denied'));
+  assert.equal(await q.$eval('#ppfd',e=>e.value),'');
+  await q.click('#lightLabConnect');
+  assert.equal(await q.evaluate(()=>sensorStarts),2);
+
+  await q.evaluate(()=>quickSensor.read(0));
+  assert.equal(await q.$eval('#ppfd',e=>e.value),'');
+  assert.equal(await q.$eval('#lightLabCalibrationLink',e=>e.hidden),true);
+  await q.evaluate(async()=>{for(let i=0;i<5;i++){quickSensor.read(10000);await new Promise(r=>setTimeout(r,300))}});
+  await q.waitForFunction(()=>document.querySelector('#lightLabConnectStatus').textContent.includes('Phone signal detected'));
+  assert.equal(await q.$eval('#luxCalibrationWizard',e=>e.open),true);
+  assert.equal(await q.$eval('#lightLabCalibrationLink',e=>e.hidden),false);
+  assert.equal(await q.$eval('#ppfd',e=>e.value),'','Handshake alone cannot create calibrated PPFD');
+  assert.equal(await q.$eval('#luxCalUse',e=>e.disabled),true);
+  await q.waitForFunction(()=>document.querySelector('#lightLabCalibrationLink').hidden,{timeout:7000});
+  assert.match(await q.$eval('#lightLabConnectStatus',e=>e.textContent),/fresh, stable/);
+  await q.click('#lightLabConnect');
+  assert.equal(await q.evaluate(()=>quickSensor.stopped),true);
+  await q.evaluate(()=>{window.AmbientLightSensor=undefined});
+  await q.click('#lightLabConnect');
+  await q.waitForFunction(()=>location.hash==='#externalMeterPanel'&&window.bleStarts===1);
+  await q.waitForFunction(()=>document.querySelector('[data-ble-status]').textContent.includes('cancelled'));
+  assert.equal(await q.evaluate(()=>cameraStarts),0);
+  await q.click('[data-light-nav="meter"]');
+  await q.waitForFunction(()=>!document.querySelector('#meter').hidden);
+  await q.evaluate(()=>Object.defineProperty(navigator,'bluetooth',{configurable:true,value:undefined}));
+  await q.click('#lightLabConnect');
+  assert.equal(await q.evaluate(()=>document.activeElement.id),'ppfd');
+  assert.equal(await q.$eval('#ppfd',e=>e.value),'');
+  assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.deepEqual(errs,[]);
+  await q.close();
+ }
+ console.log('One-click handshake: phone, zero/stale rejection, reference setup, disconnect, Bluetooth chooser cancellation and manual fallback passed at 390/1280 widths.');
 }finally{await browser.close()}
